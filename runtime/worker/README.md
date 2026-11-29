@@ -55,4 +55,4 @@ browser still needs the AliRTC Web SDK loaded as `window.AliRtcEngine` to join
 the returned channel, publish the microphone and subscribe to the avatar media.
 Sandbox chat streams NDJSON and records transcript/TTS events in KV.
 
-This adapter is intentionally not registered as a Site or deployed automatically in this change.
+The production KV Worker is deployed at `https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev`. The static portfolio points its Companion transport at that endpoint. Vidu remains Sandbox until the Worker Secret Store contains a valid API key and avatar ID.
