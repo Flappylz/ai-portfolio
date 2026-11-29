@@ -16,22 +16,6 @@ export const apps = [
     accent: 'violet'
   },
   {
-    id: 'airline',
-    productTitle: '航空票面助手',
-    value: '把用户的自然口述转换成可核对的票面字段和规则。',
-    result: '4 类票面输入字段',
-    type: 'INBOUND',
-    avatar: { image: 'assets/avatars/airline-lina.png', speakingImage: 'assets/avatars/airline-lina-speaking.png', roleCode: 'LINA / 02', shortRole: '航旅票面助手', alt: 'Lina，航空票面查询客服原创角色', accent: 'ice', signal: '航班 · 日期 · 权益' },
-    caseRoute: '#/projects/airline',
-    number: '02',
-    title: '航空票面信息查询',
-    label: '航空票面查询',
-    description: '输入或说出航班、日期和乘机人信息，展示票面字段抽取、规则校验和结果播报。',
-    tags: ['字段提取', '规则校验', '结果播报'],
-    route: '#/apps/voice?scenario=airline',
-    accent: 'lime'
-  },
-  {
     id: 'football',
     productTitle: '足球人格语音测试',
     value: '用连续语音问答验证状态衔接、进度和结果解释。',
@@ -94,32 +78,6 @@ export const voiceScenarios = [
     knowledge: [['家庭宽带套餐 KB-021', '套餐资费、速率和合约期'], ['宽带故障排查 KB-044', '光猫、线路和预约上门规则'], ['人工转接策略 KB-008', '高风险和多次失败的升级条件']],
     examples: ['我想查一下家用宽带套餐', '我的宽带今天一直断线', '帮我转人工客服'],
     reply: '我先确认你的咨询类型，再从运营商知识库检索对应规则。如果是连续故障或需要修改合同，我会把上下文一起交给人工客服。'
-  },
-  {
-    id: 'airline',
-    caseStudy: {
-      problem: '旅客会用自然语言说出日期、航段或行李问题，表达容易漏字段。产品需要帮旅客确认他问的是通用规则，还是某张票的具体权益。',
-      decision: '我把票面输入分为航班号、日期、航段和乘机人 4 类，在演示中用规则解释行李与退改差异，并为字段缺失保留澄清口径。简历中记录的实时语音链路设计和交付验收是这个案例的方法来源。',
-      tradeoff: '我用快路径回答通用规则，含航班、票面权益的具体问题走字段澄清和慢核验。开启打断后，旅客可以纠正日期或航段。票价、库存、出票等操作保留真实航司系统边界。',
-      result: '演示展示 4 类输入字段，以及随身行李和托运行李的规则解释。抽取验收需要逐字段比较转写与预期，播报验收检查解释是否完整。站点使用模拟票面和规则，不查询真实订单。',
-    },
-    title: '航空票面信息查询',
-    direction: 'inbound',
-    defaultVoice: 'Matilda · professional',
-    defaultVoiceId: 'XrExE9yKIg1WjnnlVkGX',
-    defaultVoiceName: 'Matilda · Knowledgable, Professional',
-    voiceGender: 'female',
-    subtitle: '航班、日期、乘机人和票面规则',
-    agentName: 'Lina · 航空客服',
-    agentRole: '呼入客服 · 票面查询',
-    avatar: { image: 'assets/avatars/airline-lina.png', speakingImage: 'assets/avatars/airline-lina-speaking.png', roleCode: 'LINA / 02', shortRole: '航旅票面助手', alt: 'Lina，航空票面查询客服原创角色', accent: 'ice', signal: '航班 · 日期 · 权益' },
-    welcome: '您好，这里是航空票面查询客服 Lina。请告诉我您的姓名、手机号或 PNR，我会先核对身份，再为您播报票面信息。',
-    accent: 'lime',
-    prompt: '例如：帮我查 6 月 18 日从北京飞巴林的航班票面信息。',
-    workflow: ['接收语音', '抽取票面字段', '校验航班规则', '组织结果', '播报与确认'],
-    knowledge: [['航班票面字段 KB-A12', '航班号、日期、航段和乘机人字段'], ['变更与退改规则 KB-A44', '票价类型、行李额和改签限制'], ['机场服务 KB-A08', '值机、登机口和特殊服务提示']],
-    examples: ['查 6 月 18 日北京到巴林的航班', '这个票面包含多少行李额', '如果改签要怎么处理'],
-    reply: '我会先把航班日期、出发地、到达地和乘机人信息抽出来，再校验票面规则。涉及价格和最终出票时，需要回到真实航司系统确认。'
   },
   {
     id: 'football',

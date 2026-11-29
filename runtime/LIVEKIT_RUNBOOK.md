@@ -122,7 +122,7 @@ curl -sS 'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/heal
 ElevenLabs 探针应该返回 \`verified:true\`。LiveKit 配好后：
 
 \`\`\`bash
-curl -sS -X POST \\+  'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/voice/session' \\+  -H 'content-type: application/json' \\+  --data '{"scenario":"airline","direction":"inbound","language":"zh","runtimeMode":"live"}'
+curl -sS -X POST \\+  'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/voice/session' \\+  -H 'content-type: application/json' \\+  --data '{"scenario":"carrier","direction":"inbound","language":"zh","runtimeMode":"live"}'
 \`\`\`
 
 返回体必须同时有：

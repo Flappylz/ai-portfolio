@@ -23,14 +23,6 @@ const SCENARIOS = {
     greeting: '用自然、简短的中文问候来电用户，并询问他要咨询套餐、账单还是宽带故障。不要自称模型，不要一次说太长。',
     knowledge: '运营商公开演示知识库：家庭宽带套餐、账单解释、宽带故障排查、人工转接条件。不要编造真实资费、客户信息或库存。',
   },
-  airline: {
-    direction: 'inbound',
-    greetingText: '你好，我是航班票面助手。请告诉我航班号、日期或乘机人信息，我会逐项帮你核对。',
-    greetingEn: 'Hello, I can help you check your ticket. What flight number would you like to look up?',
-    greetingAr: 'مرحبًا، يمكنني مساعدتك في التحقق من تفاصيل تذكرتك. ما رقم الرحلة التي ترغب في الاستعلام عنها؟',
-    greeting: '用自然、简短的中文问候旅客，并逐项询问航班号、日期和乘机人。一次只确认一个关键字段。',
-    knowledge: '航空公开演示知识库：航班号、日期、出发地、到达地、行李额和退改规则。价格、出票和实时库存必须说明需要接入真实航司系统。',
-  },
   football: {
     direction: 'outbound',
     greetingText: '你好，我是足球人格测试助手。这是一轮轻松的非官方风格测试，现在方便接听并回答五个问题吗？',
@@ -60,7 +52,6 @@ const ELEVENLABS_TTS_MODELS = [
 ];
 const SCENARIO_DEFAULT_VOICES = {
   carrier: 'EXAVITQu4vr4xnSDxMaL',
-  airline: 'XrExE9yKIg1WjnnlVkGX',
   football: 'CwhRBWXzGAHq8TQ4Fs17'
 };
 const TTS_ENCODINGS = ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_32', 'mp3_44100_64', 'mp3_44100_96', 'mp3_44100_128', 'mp3_44100_192'];
@@ -151,7 +142,7 @@ function modelName(meta, key, fallback, envName) {
     : env(envName || (key === 'asrModel' ? 'LIVEKIT_STT_MODEL' : 'LIVEKIT_LLM_MODEL'), fallback);
 }
 
-const DEEP_QUERY_HINT = /套餐|账单|故障|断线|航班|票面|日期|行李|退改|PNR|价格|库存|账号|人工|转接|投诉|人格|测试|结果|规则|改签/i;
+const DEEP_QUERY_HINT = /套餐|账单|故障|断线|价格|库存|账号|人工|转接|投诉|人格|测试|结果|规则/i;
 
 function shouldUseDeepLane(query) {
   const text = String(query || '').trim();
@@ -208,9 +199,6 @@ function createKnowledgeTool(scenario, publish, slowLane) {
         };
       }
       await publish('knowledge_hit', { query: normalized, source: 'demo-kb', confidence: 0.92 });
-      if (scenario === SCENARIOS.airline) {
-        return { source: 'demo-kb', answer: '已命中航空票面演示规则。实时价格、出票和库存需要接入真实航司系统。' };
-      }
       if (scenario === SCENARIOS.football) {
         return { source: 'demo-kb', answer: '已命中足球人格演示题库和解释规则。结果仅用于非官方风格演示。' };
       }

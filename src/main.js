@@ -144,9 +144,9 @@ function appCard(item) {
 
 function appLauncher() {
   const facts = portfolioStats.map(([value, label]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('');
-  return shell('<section class="mission-console section-pad"><div class="mission-topline"><span><i></i> PORTFOLIO CONTROL ROOM / 2026</span><span>03 CALLS + 01 LAB READY</span></div>' +
-    '<div class="mission-hero"><div><p class="portfolio-kicker">AI PRODUCT BUILDER · REALTIME VOICE</p><h1>把 AI 变成<br><em>可交付的通话。</em></h1><p class="portfolio-lede">三个可直接拨打的 Voice Agent，展示我如何从业务问题、角色设定和知识库，做到实时交互、可观测和可验收。</p><div class="mission-actions"><a class="button primary" href="#/apps/voice?scenario=carrier">启动第一个 Demo <span aria-hidden="true">↗</span></a><a class="button ghost" href="#/method">查看技术路线 <span aria-hidden="true">→</span></a></div></div><div class="mission-readout"><span class="readout-label">SYSTEM READOUT</span><strong>03</strong><span>voice applications</span><div class="readout-line"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>LiveKit / ElevenLabs / Agent / Trace</small></div></div>' +
-    '<div class="mission-section-head"><div><span class="section-label">APPLICATION BAY</span><h2>选择一个通话场景</h2></div><p>每个入口都是真实可运行的交互页面。先体验，再打开架构和证据。</p></div>' +
+  return shell('<section class="mission-console section-pad"><div class="mission-topline"><span><i></i> PORTFOLIO CONTROL ROOM / 2026</span><span>02 CALLS + 01 LAB READY</span></div>' +
+    '<div class="mission-hero"><div><p class="portfolio-kicker">AI PRODUCT BUILDER · REALTIME VOICE</p><h1>把 AI 变成<br><em>可交付的通话。</em></h1><p class="portfolio-lede">两个可拨打的 Voice Agent，再加一个桌面数字人实验室，展示我如何从业务问题、角色设定和知识库，做到实时交互、可观测和可验收。</p><div class="mission-actions"><a class="button primary" href="#/apps/voice?scenario=carrier">启动第一个 Demo <span aria-hidden="true">↗</span></a><a class="button ghost" href="#/method">查看技术路线 <span aria-hidden="true">→</span></a></div></div><div class="mission-readout"><span class="readout-label">SYSTEM READOUT</span><strong>02</strong><span>voice applications + 01 companion lab</span><div class="readout-line"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>LiveKit / ElevenLabs / Vidu / Trace</small></div></div>' +
+    '<div class="mission-section-head"><div><span class="section-label">APPLICATION BAY</span><h2>两个通话场景 + 一个 AI 女友</h2></div><p>两个入口直接进入 LiveKit 通话，电子女友进入独立 Sandbox 舞台。</p></div>' +
     '<div class="app-grid">' + apps.map(appCard).join('') + '</div>' +
     '<div class="mission-proof"><div><span class="section-label">DELIVERY SIGNALS</span><h3>从体验到交付证据</h3><p>角色状态、ASR/TTS 字幕、RTC 指标、知识命中和完整 Trace 同时出现，面试官可以沿着一通电话看到产品决策。</p></div><dl class="portfolio-stats" aria-label="关键经历">' + facts + '</dl><div class="mission-proof-links"><a href="#/projects">查看作品拆解 →</a>' + resumeLink() + '</div></div></section>');
 }
@@ -162,7 +162,7 @@ function appsView() {
 function companionView() {
   return shell('<section class="page-intro section-pad portfolio-page"><span class="section-label">TIANGONG / VIDU S2 / LAB</span><h1>' + esc(companionProject.title) + '</h1>' +
     '<p class="portfolio-lede">' + esc(companionProject.value) + '</p>' +
-    '<div class="portfolio-case"><header><div><span class="case-index">04</span><h2>桌面陪伴型实时语音数字人</h2><p>独立于三个 LiveKit 通话 Demo 的实验项目。公开页面先以无密钥 Sandbox 展示数字人舞台、动作指令、实时字幕和事件轨迹，服务端具备 Vidu S2 Live 适配边界。</p></div><a class="button primary" href="#/projects/companion">查看方案拆解 <span aria-hidden="true">→</span></a></header><div class="case-sections"><section><h3>当前可体验</h3><p>桌面数字人窗口、圆形悬浮控制盘、动作 chips、用户与助手字幕气泡、状态与事件面板。</p></section><section><h3>公开边界</h3><p>SANDBOX / 模拟模式不需要密钥。Vidu API Key 只在服务端环境变量中启用，不进入浏览器构建产物。</p></section></div></div></section>');
+    '<div class="portfolio-case"><header><div><span class="case-index">03</span><h2>桌面陪伴型实时语音数字人</h2><p>独立于两个 LiveKit 通话 Demo 的实验项目。公开页面以无密钥 Sandbox 展示数字人舞台、动作指令、实时字幕和事件轨迹，服务端具备 Vidu S2 Live 适配边界。</p></div><a class="button primary" href="#/projects/companion">查看方案拆解 <span aria-hidden="true">→</span></a></header><div class="case-sections"><section><h3>当前可体验</h3><p>桌面数字人窗口、圆形悬浮控制盘、动作 chips、用户与助手字幕气泡、状态与事件面板。</p></section><section><h3>公开边界</h3><p>SANDBOX / 模拟模式不需要密钥。Vidu API Key 只在服务端环境变量中启用，不进入浏览器构建产物。</p></section></div></div></section>');
 }
 
 function aboutView() {
@@ -181,7 +181,9 @@ const caseSections = [
 ];
 
 function caseStudyView(item) {
-  const { caseStudy, workflow } = voiceScenarios.find((scenario) => scenario.id === item.id);
+  const scenario = voiceScenarios.find((entry) => entry.id === item.id);
+  if (!scenario) return item?.companion ? companionCaseView() : '<article class="portfolio-case"><h2>案例暂不可用</h2><p>该案例没有可展示的场景配置。</p></article>';
+  const { caseStudy, workflow } = scenario;
   const sections = caseSections.map(([key, title]) =>
     '<section><h3>' + title + '</h3><p>' + esc(caseStudy[key]) + '</p></section>').join('');
   return '<article class="portfolio-case"><header><div><span class="case-index">' + esc(item.number) + '</span>' +
@@ -200,10 +202,10 @@ function projectsView(id) {
   if (!selected.length) return notFoundView();
   const relatedCases = apps.map((item) => '<a href="' + item.caseRoute + '"' +
     (item.id === id ? ' aria-current="page"' : '') + '>' + esc(item.productTitle) + '</a>').join('');
-  if (id === 'companion') return shell('<section class="page-intro section-pad portfolio-page"><h1>作品</h1><p class="portfolio-lede">四个项目，三个实时通话 Demo 和一个独立的桌面数字人实验。</p><nav class="case-nav" aria-label="浏览案例">' + relatedCases + '</nav>' + companionCaseView() + '</section>');
+  if (id === 'companion') return shell('<section class="page-intro section-pad portfolio-page"><h1>作品</h1><p class="portfolio-lede">两个 LiveKit 通话 Demo 和一个独立的桌面数字人实验。</p><nav class="case-nav" aria-label="浏览案例">' + relatedCases + '</nav>' + companionCaseView() + '</section>');
   return shell('<section class="page-intro section-pad portfolio-page"><h1>作品</h1>' +
-    '<p class="portfolio-lede">三个真实通话 Demo，另有一个独立的桌面数字人实验。</p>' +
-    '<nav class="case-nav" aria-label="浏览案例">' + relatedCases + '</nav>' + selected.map(caseStudyView).join('') + '</section>');
+    '<p class="portfolio-lede">两个 LiveKit 通话 Demo 和一个独立的桌面数字人实验。</p>' +
+    '<nav class="case-nav" aria-label="浏览案例">' + relatedCases + '</nav>' + selected.map((item) => item.companion ? companionCaseView() : caseStudyView(item)).join('') + '</section>');
 }
 
 function companionCaseView() {
@@ -219,7 +221,7 @@ function methodView() {
     '<div class="architecture-split"><article><span class="section-label">实时主链路 · 低延迟</span><h3>听 → 判断 → 说</h3><ol><li><b>VAD</b><span>确认用户是否说完，避免无意义抢话。</span></li><li><b>ASR</b><span>先出 partial，再提交 final，数字和专名进入字段校验。</span></li><li><b>Fast LLM</b><span>优先给出下一问或可核对的规则答案。</span></li><li><b>TTS</b><span>首包优先、可打断，旧音频在插话后立即停止。</span></li></ol></article><article><span class="section-label">业务副链路 · 可审计</span><h3>查 → 验 → 回灌</h3><ol><li><b>Reasoner</b><span>只负责路由和选择工具，不直接越过业务规则。</span></li><li><b>Knowledge / API</b><span>慢查询独立运行，结果带版本、耗时和命中依据。</span></li><li><b>Slow LLM</b><span>核对事实、风险和字段完整性，过期结果不回灌。</span></li><li><b>Trace</b><span>记录输入、事件、工具、字幕、音频和错误原因。</span></li></ol></article></div>' +
     '<div class="technical-route"><div class="technical-route-head"><div><span class="section-label">技术路线 · 可交付路径</span><h2>一条链路对应一组验收证据</h2></div><span class="route-badge">LIVEKIT + ELEVENLABS + KV</span></div><div class="technical-route-table"><div class="technical-route-row technical-route-columns"><span>阶段</span><span>实现</span><span>可观测证据</span><span>交付检查</span></div>' +
     [['01 · 建立', '创建 session、短期 token 和 room', 'session_created / token_issued / room_joined', '连接 ≤ 3s，失败说明原因'], ['02 · 上行', '麦克风 PCM 进入 WebRTC，浏览器采集 RTC stats', 'speech_started / partial_transcript / RTT', '字幕增量出现，静音不乱答'], ['03 · 路由', '快模型先答，慢模型并行核验，工具不阻塞通话', 'intent / knowledge_hit / tool_call / validation', '结果过期丢弃，写操作二次确认'], ['04 · 下行', 'ElevenLabs WebSocket 流式 TTS，首包优先', 'tts_started / tts_first_byte / tts_text', '有效回复首段 ≤ 1.8s，插话停止旧音频'], ['05 · 归档', '事件与完整对话写入 Durable KV，按 session 查询', 'traceId / final_transcript / ended / error', '挂断后可检索，跨实例仍可读']].map((row) => '<div class="technical-route-row"><span>' + row[0] + '</span><span>' + row[1] + '</span><span>' + row[2] + '</span><span>' + row[3] + '</span></div>').join('') + '</div></div>' +
-    '<div class="architecture-boundary"><div><strong>已经接通</strong><span>LiveKit WebRTC、ElevenLabs 流式 TTS、gpt-6.1-sol fast/slow 路由、ASR/TTS 双向字幕、Durable KV 会话 Trace。</span></div><div><strong>公开边界</strong><span>三个 Demo 使用脱敏知识库和模拟业务数据，不查询真实航司库存、运营商账户或生产坐席。电话线路、转人工和写入动作保留服务端接口。</span></div></div></section>' +
+    '<div class="architecture-boundary"><div><strong>已经接通</strong><span>LiveKit WebRTC、ElevenLabs 流式 TTS、gpt-6.1-sol fast/slow 路由、ASR/TTS 双向字幕、Durable KV 会话 Trace。</span></div><div><strong>公开边界</strong><span>两个通话 Demo 使用脱敏知识库和模拟业务数据，不查询运营商账户或生产坐席。电子女友使用独立 Sandbox，Vidu 凭证只在服务端读取。</span></div></div></section>' +
     '<div class="method-grid">' +
     '<article><h2>先定义有效回复</h2><p>我把首段有效回复时延定义为用户停止说话到浏览器播出有用答复的时间。欢迎语和等待话术单独统计。验收先听答复是否解决问题，再测识别、生成、播报首包和整段时延。</p><p>业务交付还会跟踪接通率、有效对话率、任务成功率、转人工率与 P95 端到端时延。每项指标都要带时间窗、样本和分母。</p></article>' +
     '<article><h2>为速度和正确性设边界</h2><p>能被公开规则回答的问题，我用快路径返回可核对的事实，并在确认匹配后播出已合成的语音。涉及实时业务信息、缺字段或高风险动作时，交给模型解释、并行核验或澄清。打断优先停止旧播报，避免用户纠正后还在听旧答案。</p></article>' +
@@ -1132,7 +1134,7 @@ function processVoiceInput(text) {
   const wasDemo = isDemo();
   state.voiceLatency.asr = state.runtimeMode === 'live' ? null : 240 + Math.min(180, value.length * 4);
   state.voiceLatency.intent = state.runtimeMode === 'live' ? null : 28 + (value.length % 19);
-  state.voiceLatency.kb = state.runtimeMode === 'live' ? null : 20 + (scenario.id === 'airline' ? 12 : 6);
+  state.voiceLatency.kb = state.runtimeMode === 'live' ? null : 26;
   state.voiceInsights = state.runtimeMode === 'live'
     ? { emotion: '等待服务端识别', age: '等待服务端识别', gender: '等待服务端识别', confidence: null }
     : { emotion: value.includes('断线') || value.includes('投诉') ? '焦虑 / frustrated' : '平静 / neutral', age: '30–39（模拟）', gender: '未判断（模拟）', confidence: 72 };
@@ -1506,6 +1508,14 @@ function render(preserveScroll = false) {
   const hash = hashParts[0];
   const query = new URLSearchParams(hashParts[1] || '');
   const segments = hash.split('/').filter(Boolean);
+  if (segments[0] === 'projects' && segments[1] === 'airline') {
+    window.location.hash = '#/projects';
+    return;
+  }
+  if (segments[0] === 'apps' && segments[1] === 'voice' && query.get('scenario') === 'airline') {
+    window.location.hash = '#/apps/voice?scenario=carrier';
+    return;
+  }
   activePage = segments[0] === 'apps' ? 'projects' : segments[0] || '';
   const nextCompanion = segments[0] === 'apps' && segments[1] === 'companion';
   const nextDemo = segments[0] === 'apps' && segments[1] === 'voice';

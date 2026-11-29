@@ -22,7 +22,7 @@ const runtimeAgent = await readFile('runtime/agent/agent.mjs', 'utf8');
 const runtimeServer = await readFile('runtime/server.mjs', 'utf8');
 const runtimeWorker = await readFile('runtime/worker/index.js', 'utf8');
 const siteText = main + index + voiceSettings + projects;
-for (const required of ['apps', 'appLauncher', 'mission-console', 'aboutView', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'XrExE9yKIg1WjnnlVkGX', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'sandbox / simulated', 'hashchange', 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'model-voice-panel', 'config.systemPrompt', 'Basic 设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
+for (const required of ['apps', 'appLauncher', 'mission-console', 'aboutView', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'sandbox / simulated', 'hashchange', "segments[1] === 'airline'", "query.get('scenario') === 'airline'", 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'model-voice-panel', 'config.systemPrompt', 'Basic 设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
   if (!siteText.includes(required)) {
     console.error(`Missing required site behavior: ${required}`);
     failed = true;
@@ -60,12 +60,28 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
   failed = true;
 }
 
-for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'airline-lina.png', 'airline-lina-speaking.png', 'football-leo.png', 'football-leo-speaking.png']) {
+for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'football-leo.png', 'football-leo-speaking.png']) {
   try {
     const info = await stat(`public/assets/avatars/${avatar}`);
     if (!info.isFile() || info.size < 1000) throw new Error('invalid avatar asset');
   } catch {
     console.error(`Missing or invalid avatar asset: ${avatar}`);
+    failed = true;
+  }
+}
+
+const { apps, voiceScenarios } = await import('../src/data/projects.js');
+const appIds = apps.map((item) => item.id).join(',');
+const scenarioIds = voiceScenarios.map((item) => item.id).join(',');
+if (appIds !== 'carrier,football,companion' || scenarioIds !== 'carrier,football') {
+  console.error(`Unexpected product scope: apps=${appIds} scenarios=${scenarioIds}`);
+  failed = true;
+}
+const airlineFiles = ['src/data/projects.js', 'src/voice-settings.js', 'runtime/agent/agent.mjs', 'runtime/agent/grounded-replies.mjs', 'runtime/agent/grounded-replies.test.mjs', 'runtime/server.mjs', 'runtime/worker/index.js', 'runtime/.env.example', 'runtime/worker/README.md', 'runtime/LIVEKIT_RUNBOOK.md', 'README.md'];
+for (const file of airlineFiles) {
+  const text = await readFile(file, 'utf8').catch(() => '');
+  if (/airline|lina|航空|票面|XrExE9yKIg1WjnnlVkGX/i.test(text)) {
+    console.error(`Removed product reference found in ${file}`);
     failed = true;
   }
 }

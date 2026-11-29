@@ -1,6 +1,5 @@
 const SCENARIOS = {
   carrier: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_CARRIER', fallbackVoice: 'EXAVITQu4vr4xnSDxMaL' },
-  airline: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_AIRLINE', fallbackVoice: 'XrExE9yKIg1WjnnlVkGX' },
   football: { direction: 'outbound', voiceKey: 'ELEVENLABS_VOICE_ID_FOOTBALL', fallbackVoice: 'CwhRBWXzGAHq8TQ4Fs17' }
 };
 
@@ -38,9 +37,9 @@ const CATALOG_MAX_AGE_MS = 5 * 60 * 1000;
 const TRACE_BATCH_LIMIT = 64;
 const TRACE_BATCH_BYTES = 96 * 1024;
 const PREVIEW_TEXT = {
-  zh: { carrier: '您好，请问有什么可以帮您？', airline: '您好，请问要查询哪一趟航班？', football: '你好，我来问你几个关于踢球的问题。' },
-  en: { carrier: 'Hello, how can I help you today?', airline: 'Hello, which flight can I help you with?', football: 'Hi, let’s talk about the way you play football.' },
-  ar: { carrier: 'أهلاً بك، كيف يمكنني مساعدتك اليوم؟', airline: 'أهلاً بك، ما الرحلة التي تريد الاستفسار عنها؟', football: 'مرحباً، لنتحدث عن أسلوبك في لعب كرة القدم.' }
+  zh: { carrier: '您好，请问有什么可以帮您？', football: '你好，我来问你几个关于踢球的问题。' },
+  en: { carrier: 'Hello, how can I help you today?', football: 'Hi, let’s talk about the way you play football.' },
+  ar: { carrier: 'أهلاً بك، كيف يمكنني مساعدتك اليوم؟', football: 'مرحباً، لنتحدث عن أسلوبك في لعب كرة القدم.' }
 };
 const TRACE_REQUEST_LIMIT = 60;
 const catalogEntries = new Map();

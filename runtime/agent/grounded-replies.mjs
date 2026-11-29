@@ -17,24 +17,6 @@ const carrierRules = [
   },
 ];
 
-const airlineRules = [
-  {
-    id: 'airline.baggage_types',
-    matches: /(?:随身|手提).{0,16}行李.{0,16}托运|托运.{0,16}(?:行李)?.{0,16}(?:随身|手提)/,
-    reply: '随身行李带进客舱。托运行李在柜台交给航司，到达后去行李转盘领取。',
-  },
-  {
-    id: 'airline.baggage_allowance',
-    matches: /(?:行李额|行李|托运).{0,12}(?:重量|几件|限额|多少|上限|公斤)|(?:多少|几件).{0,10}(?:行李|托运)/,
-    reply: '行李额取决于航线、舱位和票价规则，票面通常会按件数或总重量写明。您可以只告诉我票面上的行李额字段，我帮您看它是什么意思。',
-  },
-  {
-    id: 'airline.refund_terms',
-    matches: /退改.{0,12}(?:规则|什么|在哪里|意思)|(?:退票|改签).{0,12}(?:怎么看|在哪里|什么意思)/,
-    reply: '退票和改签的条件可以在票价规则里分别查看，通常会写明办理时限、手续费和是否需要补差价。您想核对退票还是改签？',
-  },
-];
-
 const requestLiveData = /(?:帮我|给我|现在|实时).{0,8}(?:办理|下单|退票|改签|查询订单)|(?:我的|这张|这班).{0,8}(?:订单号|票号|库存|余额)|人工客服|转人工|投诉|不对|你错了/;
 const singleTopic = /另外|顺便|同时|还有一个|以及.{0,10}(?:退|改|账单|故障|托运)/;
 const footballLanes = [
@@ -92,7 +74,7 @@ export function groundedReply({ scenario, language, turns }) {
   const text = turns.at(-1)?.trim() || '';
   if (text.length < 2 || requestLiveData.test(text) || singleTopic.test(text)) return null;
   if (scenario === 'football') return footballReply(turns);
-  const rules = scenario === 'carrier' ? carrierRules : scenario === 'airline' ? airlineRules : [];
+  const rules = scenario === 'carrier' ? carrierRules : [];
   const hits = rules.filter((rule) => rule.matches.test(text));
   return hits.length === 1 ? { id: hits[0].id, text: hits[0].reply } : null;
 }
@@ -100,7 +82,6 @@ export function groundedReply({ scenario, language, turns }) {
 export function initialReplyText(scenario, language) {
   if (!/^zh(?:-|$)/i.test(language)) return null;
   if (scenario === 'carrier') return carrierRules[0].reply;
-  if (scenario === 'airline') return airlineRules[0].reply;
   if (scenario === 'football') return questions[0];
   return null;
 }

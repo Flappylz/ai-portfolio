@@ -11,13 +11,6 @@ test('carrier grounds common billing and troubleshooting questions', () => {
   assert.equal(reply('carrier', '我的流量用完了，顺便我要投诉。'), null);
 });
 
-test('airline distinguishes an answer from a transaction or compound request', () => {
-  assert.match(reply('airline', '托运行李和随身行李有什么不一样？').text, /客舱.*托运行李/);
-  assert.match(reply('airline', '托运行李可以带多少公斤？').text, /票面/);
-  assert.equal(reply('airline', '给我办理退票，票面规则是什么？'), null);
-  assert.equal(reply('airline', '航班现在还有座位吗？'), null);
-});
-
 test('football gives one question per committed answer and scores at five', () => {
   assert.match(reply('football', '可以。').text, /第一题/);
   assert.match(reply('football', '先回防，跟队友商量跑位。').text, /队友.*第二题/);
@@ -28,7 +21,7 @@ test('football gives one question per committed answer and scores at five', () =
 });
 
 test('uncovered languages and unclear turns continue through the default model', () => {
-  assert.equal(groundedReply({ scenario: 'airline', language: 'en', turns: ['How much is baggage?'] }), null);
+  assert.equal(groundedReply({ scenario: 'football', language: 'en', turns: ['How do I play under pressure?'] }), null);
   assert.equal(reply('carrier', '你好。'), null);
 });
 
