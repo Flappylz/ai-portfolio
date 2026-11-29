@@ -34,6 +34,72 @@ function parseJsonLine(line) {
   }
 }
 
+function rtcDescriptor(session) {
+  const rtc = session?.rtc || (session?.websocketUrl || session?.liveId || session?.live_id ? {
+    websocketUrl: session.websocketUrl || session.websocket_url,
+    liveId: session.liveId || session.live_id,
+    connId: session.connId || session.conn_id,
+    clientSecret: session.clientSecret || session.client_secret,
+  } : null);
+  if (!rtc || typeof rtc !== 'object') return null;
+  const offer = rtc.offer || rtc.remoteOffer || rtc.serverOffer || (rtc.sdp && rtc.type ? { type: rtc.type, sdp: rtc.sdp } : null);
+  const answerUrl = rtc.answerUrl || rtc.answer_url || rtc.signalUrl || rtc.signal_url || null;
+  const iceServers = rtc.iceServers || rtc.ice_servers || undefined;
+  const websocketUrl = rtc.websocketUrl || rtc.websocket_url || rtc.wsUrl || rtc.ws_url || null;
+  const liveId = rtc.liveId || rtc.live_id || session?.liveId || session?.live_id || null;
+  const connId = rtc.connId || rtc.conn_id || `web-${Math.random().toString(36).slice(2, 10)}`;
+  const authGrant = rtc.clientSecret || rtc.client_secret || session?.clientSecret || null;
+  return { rtc, offer, answerUrl, iceServers, websocketUrl, liveId, connId, authGrant };
+}
+
+function appendQuery(url, params) {
+  if (!url) return url;
+  const parsed = new URL(url, typeof window !== 'undefined' ? window.location.href : 'http://localhost');
+  Object.entries(params).forEach(([key, value]) => { if (value && !parsed.searchParams.has(key)) parsed.searchParams.set(key, value); });
+  return parsed.toString();
+}
+
+let aliRtcSdkPromise;
+function loadAliRtcSdk() {
+  if (globalThis.AliRtcEngine || globalThis.AliRTC?.AliRtcEngine) return Promise.resolve(true);
+  const src = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ALIRTC_SDK_URL : '';
+  if (!src || typeof document === 'undefined') return Promise.resolve(false);
+  aliRtcSdkPromise ||= new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve(Boolean(globalThis.AliRtcEngine || globalThis.AliRTC?.AliRtcEngine));
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+  return aliRtcSdkPromise;
+}
+
+function downsamplePcm(float32, fromRate, toRate) {
+  if (fromRate === toRate) return float32;
+  const ratio = fromRate / toRate;
+  const length = Math.round(float32.length / ratio);
+  const output = new Float32Array(length);
+  for (let i = 0; i < length; i += 1) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(Math.floor((i + 1) * ratio), float32.length);
+    let sum = 0;
+    for (let j = start; j < end; j += 1) sum += float32[j];
+    output[i] = sum / Math.max(1, end - start);
+  }
+  return output;
+}
+
+function pcm16Bytes(float32) {
+  const bytes = new ArrayBuffer(float32.length * 2);
+  const view = new DataView(bytes);
+  float32.forEach((sample, index) => {
+    const value = Math.max(-1, Math.min(1, sample));
+    view.setInt16(index * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+  });
+  return bytes;
+}
+
 /**
  * Create a small transport adapter for the companion runtime.
  *
@@ -54,6 +120,15 @@ export function createCompanionClient(options = {}) {
   const runtimeConfigured = Boolean(root && root !== COMPANION_RUNTIME_PATH);
   let activeSession = null;
   let socket = null;
+  let peer = null;
+  let mediaStream = null;
+  let audioContext = null;
+  let audioProcessor = null;
+  let realtimeSocket = null;
+  let sendRealtimeSignal = null;
+  let realtimeSeq = 0;
+  let playbackTime = 0;
+  let rtcStatus = 'idle';
 
   const emit = (event) => {
     try {
@@ -120,9 +195,261 @@ export function createCompanionClient(options = {}) {
     }
   };
 
+  /**
+   * Establish a browser WebRTC leg only when the server has returned a
+   * complete, explicit offer + answer endpoint. Vidu's API shape can vary by
+   * provider/region, so missing signalling data is reported as an explicit
+   * unsupported state rather than being labelled LIVE.
+   */
+  const connectRtc = async (session = activeSession, options = {}) => {
+    const descriptor = rtcDescriptor(session);
+    if (!descriptor) {
+      rtcStatus = 'missing_rtc';
+      const event = { type: 'live_rtc_unavailable', reason: 'session.rtc is missing' };
+      emit(event);
+      return { connected: false, status: rtcStatus, reason: event.reason };
+    }
+    if (descriptor.rtc.media === 'alirtc') {
+      return connectViduRealtime(session, descriptor, options);
+    }
+    if (descriptor.websocketUrl && descriptor.liveId) {
+      try {
+        const result = await connectViduSocket(session, descriptor, options);
+        if (result.connected) return result;
+      } catch (error) {
+        emit({ type: 'live_rtc_error', error: asError(error, 'Vidu realtime socket failed').message });
+      }
+    }
+    if (!descriptor.offer || !descriptor.answerUrl || typeof globalThis.RTCPeerConnection !== 'function') {
+      rtcStatus = 'unsupported_signaling';
+      const reason = !descriptor.offer
+        ? 'Vidu session did not return a WebRTC offer'
+        : !descriptor.answerUrl
+          ? 'Vidu session did not return a WebRTC answer endpoint'
+          : 'Browser WebRTC is unavailable';
+      emit({ type: 'live_rtc_unavailable', reason });
+      return { connected: false, status: rtcStatus, reason, websocketUrl: descriptor.websocketUrl };
+    }
+    try {
+      rtcStatus = 'connecting';
+      const config = descriptor.iceServers ? { iceServers: descriptor.iceServers } : undefined;
+      peer = new globalThis.RTCPeerConnection(config);
+      peer.addEventListener('connectionstatechange', () => {
+        rtcStatus = peer.connectionState;
+        emit({ type: 'live_rtc_state', state: peer.connectionState });
+        options.onState?.(peer.connectionState);
+      });
+      peer.addEventListener('track', (event) => options.onTrack?.(event));
+      peer.addEventListener('datachannel', (event) => options.onDataChannel?.(event.channel));
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
+      }
+      await peer.setRemoteDescription(descriptor.offer);
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      const response = await fetchImpl(descriptor.answerUrl, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: session?.sessionId,
+          answer: { type: answer.type, sdp: answer.sdp },
+        }),
+      });
+      if (!response.ok) throw new Error(`Vidu WebRTC signalling returned ${response.status}`);
+      rtcStatus = 'connected';
+      emit({ type: 'live_rtc_connected', transport: 'webrtc' });
+      return { connected: true, status: rtcStatus, peer, mediaStream };
+    } catch (rawError) {
+      const error = asError(rawError, 'Vidu WebRTC connection failed');
+      rtcStatus = 'error';
+      emit({ type: 'live_rtc_error', error: error.message });
+      peer?.close();
+      peer = null;
+      mediaStream?.getTracks?.().forEach((track) => track.stop());
+      mediaStream = null;
+      return { connected: false, status: rtcStatus, reason: error.message };
+    }
+  };
+
+  const connectViduControl = async (session, descriptor, options = {}) => {
+    if (typeof WebSocketImpl !== 'function') return { connected: false, reason: 'WebSocket is unavailable' };
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const base = descriptor.websocketUrl.startsWith('http') ? descriptor.websocketUrl : `${origin}${descriptor.websocketUrl}`;
+    const url = appendQuery(base, { sessionId: session?.sessionId, live_id: descriptor.liveId, conn_id: descriptor.connId });
+    realtimeSocket = new WebSocketImpl(url.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:'));
+    await new Promise((resolve, reject) => {
+      realtimeSocket.addEventListener?.('open', resolve, { once: true });
+      realtimeSocket.addEventListener?.('error', () => reject(new Error('Vidu control WebSocket failed')), { once: true });
+    });
+    realtimeSocket.addEventListener?.('message', (event) => {
+      if (typeof event.data !== 'string') return;
+      const message = parseJsonLine(event.data);
+      const payload = message.payload || {};
+      const text = payload.transcription?.text || payload.input_transcription?.text || payload.output_transcription?.text || payload.text_msg?.content || message.text;
+      if (message.type === 9 && text) emit({ type: 'transcript', data: { role: 'user', phase: 'final', text } });
+      if (message.type === 10 && text) emit({ type: 'transcript', data: { role: 'assistant', phase: 'final', text } });
+      if (message.type === 6) emit({ type: 'live_rtc_closed', reason: payload.hangup?.hangup_reason });
+      options.onSignal?.(message);
+    });
+    realtimeSocket.addEventListener?.('close', () => emit({ type: 'live_rtc_closed' }));
+    sendRealtimeSignal = (type, payload = {}) => {
+      if (realtimeSocket?.readyState !== 1) return false;
+      realtimeSeq += 1;
+      realtimeSocket.send(JSON.stringify({ type, live_id: descriptor.liveId, conn_id: descriptor.connId, seq_id: realtimeSeq, payload }));
+      return true;
+    };
+    sendRealtimeSignal(1, { conn_init: { version: 1 } });
+    emit({ type: 'live_control_connected' });
+    return { connected: true };
+  };
+
+  const connectAliRtc = async (session, descriptor, options = {}) => {
+    await loadAliRtcSdk();
+    const AliRtcEngine = globalThis.AliRtcEngine || globalThis.AliRTC?.AliRtcEngine;
+    if (typeof AliRtcEngine !== 'function') return { connected: false, reason: 'AliRTC Web SDK 未加载' };
+    const rtc = descriptor.rtc;
+    if (!rtc.appId || !rtc.channelId || !rtc.userId || !rtc.token) return { connected: false, reason: 'Vidu RTC 凭证字段不完整' };
+    try {
+      const engine = new AliRtcEngine();
+      peer = engine;
+      engine.on?.('onPublisher', (publisher) => {
+        void engine.subscribe(publisher.userId).then(() => options.onRemotePublisher?.(publisher));
+      });
+      await engine.joinChannel({
+        userid: rtc.userId,
+        channel: rtc.channelId,
+        appid: rtc.appId,
+        token: rtc.token,
+        gslb: rtc.gslb || ['https://rgslb.rtc.aliyuncs.com'],
+        nonce: rtc.nonce || `AK-${Math.random().toString(36).slice(2, 18)}`,
+        timestamp: rtc.timestamp || Math.floor(Number(rtc.tokenExpireAt || Date.now() / 1000)),
+      }, '冯良泽AI · 小满');
+      await engine.publish();
+      emit({ type: 'live_rtc_connected', transport: 'AliRTC' });
+      return { connected: true, status: 'connected', engine };
+    } catch (error) {
+      return { connected: false, reason: error?.message || 'AliRTC join failed' };
+    }
+  };
+
+  const connectViduRealtime = async (session, descriptor, options = {}) => {
+    const control = await connectViduControl(session, descriptor, options);
+    if (!control.connected) return { connected: false, status: 'control_error', reason: control.reason };
+    const media = await connectAliRtc(session, descriptor, options);
+    if (!media.connected) {
+      realtimeSocket?.close?.();
+      realtimeSocket = null;
+      return { connected: false, status: 'media_error', reason: media.reason };
+    }
+    rtcStatus = 'connected';
+    return { connected: true, status: rtcStatus, engine: media.engine };
+  };
+
+  const connectViduSocket = async (session, descriptor, options = {}) => {
+    if (typeof WebSocketImpl !== 'function') return { connected: false, status: 'websocket_unavailable', reason: 'WebSocket is unavailable' };
+    const AudioCtor = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || !AudioCtor) {
+      return { connected: false, status: 'audio_unavailable', reason: '浏览器音频采集不可用' };
+    }
+    let url = appendQuery(descriptor.websocketUrl, {
+      live_id: descriptor.liveId,
+      conn_id: descriptor.connId,
+      client_secret: descriptor.authGrant,
+    });
+    if (url?.startsWith('http://')) url = `ws://${url.slice(7)}`;
+    if (url?.startsWith('https://')) url = `wss://${url.slice(8)}`;
+    rtcStatus = 'connecting';
+    realtimeSocket = new WebSocketImpl(url);
+    realtimeSocket.binaryType = 'arraybuffer';
+    await new Promise((resolve, reject) => {
+      realtimeSocket.addEventListener?.('open', resolve, { once: true });
+      realtimeSocket.addEventListener?.('error', () => reject(new Error('Vidu realtime WebSocket failed')), { once: true });
+    });
+    const sendSignal = (type, payload = {}) => {
+      realtimeSeq += 1;
+      realtimeSocket.send(JSON.stringify({ type, live_id: descriptor.liveId, conn_id: descriptor.connId, seq_id: realtimeSeq, payload }));
+    };
+    realtimeSocket.addEventListener?.('message', (event) => {
+      if (typeof event.data !== 'string') {
+        const bytes = event.data instanceof ArrayBuffer ? event.data : event.data?.buffer;
+        if (bytes && AudioCtor) {
+          try {
+            const pcm = new Int16Array(bytes);
+            audioContext ||= new AudioCtor({ sampleRate: 24000 });
+            const buffer = audioContext.createBuffer(1, pcm.length, 24000);
+            const channel = buffer.getChannelData(0);
+            pcm.forEach((value, index) => { channel[index] = value / 0x8000; });
+            const source = audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioContext.destination);
+            playbackTime = Math.max(playbackTime, audioContext.currentTime);
+            source.start(playbackTime);
+            playbackTime += buffer.duration;
+            emit({ type: 'tts_audio_chunk', durationMs: Math.round(buffer.duration * 1000) });
+          } catch { /* malformed audio frame; keep the socket alive */ }
+        }
+        return;
+      }
+      const message = parseJsonLine(event.data);
+      const payload = message.payload || {};
+      const text = payload.text_msg?.content || payload.transcription?.text || message.text;
+      if (message.type === 9 && text) emit({ type: 'transcript', data: { role: 'user', phase: 'final', text } });
+      if (message.type === 10 && text) emit({ type: 'transcript', data: { role: 'assistant', phase: 'final', text } });
+      if (message.type === 2) emit({ type: 'live_rtc_ready', data: payload });
+      if (message.type === 6) emit({ type: 'live_rtc_closed', reason: payload.hangup?.hangup_reason });
+      options.onSignal?.(message);
+    });
+    realtimeSocket.addEventListener?.('close', () => { rtcStatus = 'closed'; emit({ type: 'live_rtc_closed' }); });
+    sendSignal(1, { conn_init: { version: 1 } });
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioContext = new AudioCtor();
+    const source = audioContext.createMediaStreamSource(mediaStream);
+    audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+    audioProcessor.onaudioprocess = (event) => {
+      if (realtimeSocket?.readyState !== 1) return;
+      const samples = downsamplePcm(event.inputBuffer.getChannelData(0), audioContext.sampleRate, 24000);
+      realtimeSocket.send(pcm16Bytes(samples));
+    };
+    source.connect(audioProcessor);
+    audioProcessor.connect(audioContext.destination);
+    rtcStatus = 'connected';
+    emit({ type: 'live_rtc_connected', transport: 'vidu-websocket-pcm' });
+    return { connected: true, status: rtcStatus, socket: realtimeSocket, mediaStream };
+  };
+
+  const closeRtc = () => {
+    audioProcessor?.disconnect?.();
+    audioProcessor = null;
+    audioContext?.close?.();
+    audioContext = null;
+    if (realtimeSocket?.readyState === 1 && activeSession?.rtc) {
+      const descriptor = rtcDescriptor(activeSession);
+      realtimeSeq += 1;
+      try {
+        realtimeSocket.send(JSON.stringify({ type: 5, live_id: descriptor?.liveId, conn_id: descriptor?.connId, seq_id: realtimeSeq, payload: { hangup: { hangup_reason: 'client_hangup' } } }));
+      } catch { /* socket may already be closing */ }
+    }
+    realtimeSocket?.close?.();
+    realtimeSocket = null;
+    sendRealtimeSignal = null;
+    playbackTime = 0;
+    if (typeof peer?.leaveChannel === 'function') void peer.leaveChannel().catch?.(() => {});
+    else peer?.close?.();
+    peer = null;
+    mediaStream?.getTracks?.().forEach((track) => track.stop());
+    mediaStream = null;
+    rtcStatus = 'closed';
+    emit({ type: 'live_rtc_closed' });
+  };
+
   const chat = async (payload = {}, handlers = {}) => {
     const input = typeof payload === 'string' ? { text: payload } : payload;
     const onText = handlers.onText || (() => {});
+    if (activeSession?.mode === 'live' && sendRealtimeSignal) {
+      const sent = sendRealtimeSignal(99, { text_msg: { content: String(input.text || '').slice(0, 2000) } });
+      if (sent) return { mode: 'live', sent: true, text: '' };
+    }
     try {
       if (typeof fetchImpl !== 'function') throw new Error('Companion runtime requires fetch');
       const response = await fetchImpl(endpoint('/chat'), {
@@ -181,6 +508,10 @@ export function createCompanionClient(options = {}) {
 
   const queueAction = async (action, payload = {}) => {
     const body = typeof action === 'string' ? { ...payload, action } : action;
+    if (activeSession?.mode === 'live' && sendRealtimeSignal) {
+      const sent = sendRealtimeSignal(101, { text_action: { content: String(body.action || '').slice(0, 128) } });
+      if (sent) return { mode: 'live', sent: true };
+    }
     try {
       const result = await request('/action', {
         method: 'POST',
@@ -228,6 +559,7 @@ export function createCompanionClient(options = {}) {
     try {
       const result = await request('/end', { method: 'POST', body: JSON.stringify(body) });
       activeSession = null;
+      closeRtc();
       socket?.close();
       socket = null;
       emit(result);
@@ -235,6 +567,7 @@ export function createCompanionClient(options = {}) {
     } catch (rawError) {
       const error = asError(rawError, 'Companion session end failed');
       activeSession = null;
+      closeRtc();
       socket?.close();
       socket = null;
       if (fallbackProvider?.endSession) return fallbackProvider.endSession(payload);
@@ -246,11 +579,14 @@ export function createCompanionClient(options = {}) {
     baseUrl: root,
     runtimeConfigured,
     createSession,
+    connectRtc,
+    closeRtc,
     chat,
     queueAction,
     connectEvents,
     endSession,
     getSession: () => activeSession,
+    getRtcStatus: () => rtcStatus,
   });
 }
 

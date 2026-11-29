@@ -1,3 +1,5 @@
+import { handleCompanionRequest, companionConfig } from './companion.js';
+
 const SCENARIOS = {
   carrier: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_CARRIER', fallbackVoice: 'EXAVITQu4vr4xnSDxMaL' },
   football: { direction: 'outbound', voiceKey: 'ELEVENLABS_VOICE_ID_FOOTBALL', fallbackVoice: 'CwhRBWXzGAHq8TQ4Fs17' }
@@ -857,11 +859,13 @@ async function probeElevenLabs(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const companion = await handleCompanionRequest(request, env, url);
+    if (companion) return companion;
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env, request.headers.get('Origin') || '') });
     if (request.method === 'GET' && url.pathname === '/') return runtimeLanding(env, request.headers.get('Origin') || '');
     if (request.method === 'GET' && url.pathname === '/favicon.ico') return new Response(null, { status: 204, headers: cors(env) });
     if (request.method === 'GET' && url.pathname === '/api/health') {
-      const body = { ok: true, service: 'voice-runtime-worker', config: { livekit: Boolean(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET && env.LIVEKIT_AGENT_ID), elevenlabs: Boolean(env.ELEVENLABS_API_KEY), traceStore: tracePersistence(env) } };
+      const body = { ok: true, service: 'voice-runtime-worker', config: { livekit: Boolean(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET && env.LIVEKIT_AGENT_ID), elevenlabs: Boolean(env.ELEVENLABS_API_KEY), companion: companionConfig(env), traceStore: tracePersistence(env) } };
       if (url.searchParams.get('probe') === '1') body.elevenlabsProbe = await probeElevenLabs(env);
       return json(body, 200, env);
     }

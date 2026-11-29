@@ -7,6 +7,25 @@ const read = async (response) => ({ status: response.status, body: await respons
 const health = await read(await worker.fetch(request('/api/health'), env));
 if (health.status !== 200 || !health.body.ok) throw new Error('worker health failed');
 
+const companionHealth = await read(await worker.fetch(request('/api/companion/health'), env));
+if (companionHealth.status !== 200 || companionHealth.body.provider.configured !== false) throw new Error('companion health fallback failed');
+const companionCreated = await read(await worker.fetch(request('/api/companion/session', {
+  method: 'POST',
+  body: JSON.stringify({ mode: 'live' })
+}), env));
+if (companionCreated.status !== 201 || companionCreated.body.mode !== 'sandbox' || companionCreated.body.simulated !== true) throw new Error('companion sandbox fallback failed');
+const companionSession = companionCreated.body;
+const companionAction = await read(await worker.fetch(request('/api/companion/action', {
+  method: 'POST',
+  body: JSON.stringify({ sessionId: companionSession.sessionId, action: 'wave' })
+}), env));
+if (companionAction.status !== 202 || companionAction.body.event?.type !== 'action') throw new Error('companion action failed');
+const companionEnd = await read(await worker.fetch(request('/api/companion/end', {
+  method: 'POST',
+  body: JSON.stringify({ sessionId: companionSession.sessionId, reason: 'check' })
+}), env));
+if (companionEnd.status !== 200 || companionEnd.body.status !== 'ended') throw new Error('companion end failed');
+
 const created = await read(await worker.fetch(request('/api/voice/session', {
   method: 'POST',
   body: JSON.stringify({ scenario: 'carrier', runtimeMode: 'sandbox', asrModel: 'Web Speech API / Chrome sandbox' })

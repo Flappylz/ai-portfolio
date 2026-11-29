@@ -130,6 +130,8 @@ const companionState = {
   startedAt: null,
   runtimeLabel: 'SANDBOX / SIMULATED',
   fallbackReason: '',
+  transportMode: 'sandbox',
+  rtcStatus: 'idle',
 };
 let companionSpeech = null;
 let companionSandbox;
@@ -138,6 +140,27 @@ let companionClient;
 function ensureCompanionClient() {
   if (companionClient) return companionClient;
   companionClient = createCompanionClient({
+    onEvent: (event) => {
+      if (event.type === 'live_rtc_state') companionState.rtcStatus = event.state;
+      if (event.type === 'live_rtc_connected') {
+        companionState.connected = true;
+        companionState.transportMode = 'live';
+        companionState.runtimeLabel = 'LIVE · VIDU S2';
+      }
+      if (event.type === 'live_rtc_unavailable' || event.type === 'live_rtc_error') {
+        companionState.rtcStatus = event.type === 'live_rtc_error' ? 'error' : 'unavailable';
+        companionState.runtimeLabel = 'SANDBOX / SIMULATED';
+        companionState.transportMode = 'sandbox';
+        companionState.fallbackReason = event.reason || event.error || 'Vidu RTC 未提供可用信令';
+        companionEvent('rtc', companionState.fallbackReason, 'orange');
+      }
+      if (event.type === 'transcript' && event.data?.text) {
+        const message = { role: event.data.role === 'user' ? 'user' : 'assistant', text: event.data.text };
+        companionState.messages = [...companionState.messages, message].slice(-8);
+        if (message.role === 'user') companionState.subtitleUser = message.text;
+        else companionState.subtitleAssistant = message.text;
+      }
+    },
     fallbackProvider: {
       startSession: () => ensureCompanionSandbox().startSession(),
       chat: (payload) => ensureCompanionSandbox().chat(typeof payload === 'string' ? payload : payload?.text),
@@ -328,12 +351,25 @@ function companionConnect() {
     return;
   }
   void transport.createSession({ mode: 'live', avatarId: 'companion-xiaoman', model: 'vidu-s2' }).then(async (session) => {
-    companionState.runtimeLabel = session.mode === 'live' ? 'LIVE · VIDU S2' : 'SANDBOX / SIMULATED';
+    companionState.runtimeLabel = session.mode === 'live' ? 'LIVE · VIDU S2 / CONNECTING' : 'SANDBOX / SIMULATED';
+    companionState.transportMode = session.mode === 'live' ? 'live' : 'sandbox';
     companionState.fallbackReason = session.fallbackReason || '';
     companionState.sessionId = session.sessionId || companionState.sessionId;
     companionEvent('session', session.mode === 'live' ? 'Vidu Live 会话已创建' : '已降级到 Sandbox', session.mode === 'live' ? 'cyan' : 'orange');
-    if (session.mode === 'live') transport.connectEvents(session.sessionId);
-    else await ensureCompanionSandbox().startSession();
+    if (session.mode === 'live') {
+      transport.connectEvents(session.sessionId);
+      const rtc = await transport.connectRtc(session, {
+        onState: (state) => { companionState.rtcStatus = state; companionRender(); },
+      });
+      if (!rtc.connected) {
+        companionState.transportMode = 'sandbox';
+        companionState.runtimeLabel = 'SANDBOX / SIMULATED';
+        companionState.fallbackReason = rtc.reason || 'Vidu RTC 未建立';
+        await ensureCompanionSandbox().startSession();
+      } else {
+        companionState.connected = true;
+      }
+    } else await ensureCompanionSandbox().startSession();
     companionRender();
   });
 }
@@ -341,14 +377,33 @@ function companionReply(text) {
   const value = String(text || '').trim();
   if (!value) return;
   companionState.input = '';
+  if (companionState.transportMode === 'live') {
+    void ensureCompanionClient().chat({ text: value, sessionId: companionState.sessionId }, {
+      onText: (delta) => { companionState.subtitleAssistant += delta; companionRender(); },
+    }).then((result) => {
+      if (result?.fallbackReason || result?.error) companionState.fallbackReason = result.fallbackReason || result.error;
+      companionRender();
+    });
+    return;
+  }
   void ensureCompanionSandbox().chat(value).then(() => companionRender());
 }
 function companionAction(id) {
   companionState.action = id;
-  ensureCompanionSandbox().queueAction(id);
-  companionRender();
+  if (companionState.transportMode === 'live') {
+    void ensureCompanionClient().queueAction(id, { sessionId: companionState.sessionId }).then(() => companionRender());
+  } else {
+    ensureCompanionSandbox().queueAction(id);
+    companionRender();
+  }
 }
 function companionStartMic() {
+  if (companionState.transportMode === 'live') {
+    companionState.status = companionState.status === 'listening' ? 'idle' : 'listening';
+    companionEvent('mic', companionState.status === 'listening' ? 'LiveKit/Vidu 音频上行已开启' : '音频上行已暂停', 'cyan');
+    companionRender();
+    return;
+  }
   const controller = ensureCompanionSandbox();
   if (companionState.status === 'listening') {
     controller.stopListening();
@@ -380,7 +435,14 @@ function bindCompanionEvents() {
   document.querySelector('[data-companion-mic]')?.addEventListener('click', companionStartMic);
   document.querySelector('[data-companion-action-toggle]')?.addEventListener('click', () => { companionState.actionOpen = !companionState.actionOpen; companionRender(); });
   document.querySelector('[data-companion-subtitles]')?.addEventListener('click', () => { companionState.subtitles = !companionState.subtitles; companionRender(); });
-  document.querySelector('[data-companion-hangup]')?.addEventListener('click', () => { window.speechSynthesis?.cancel(); ensureCompanionSandbox().endSession(); companionState.status = 'ended'; companionRender(); });
+  document.querySelector('[data-companion-hangup]')?.addEventListener('click', () => {
+    window.speechSynthesis?.cancel();
+    if (companionState.transportMode === 'live') void ensureCompanionClient().endSession({ sessionId: companionState.sessionId });
+    else ensureCompanionSandbox().endSession();
+    companionState.status = 'ended';
+    companionState.connected = false;
+    companionRender();
+  });
   const input = document.querySelector('[data-companion-input]');
   if (input) {
     input.addEventListener('input', (event) => { companionState.input = event.target.value; });

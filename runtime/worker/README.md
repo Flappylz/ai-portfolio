@@ -29,4 +29,30 @@ Use a separate Worker project with `runtime/worker/index.js` as `main`. Set secr
 
 `LIVEKIT_AGENT_ID` is the registered Agent Name used in the token's room configuration. Without it, live sessions are rejected instead of connecting to a room with no agent.
 
+## Companion / Vidu S2 Live
+
+The KV Worker also exposes `/api/companion/session`, `/api/companion/chat`,
+`/api/companion/action`, `/api/companion/end`, and the WebSocket
+`/api/companion/events?sessionId=...`. It reuses the `TRACE_KV` binding for
+cross-isolate Companion snapshots when available. Configure these Worker
+variables/secrets (never in the frontend):
+
+```text
+VIDU_API_BASE_URL=https://api.vidu.com
+VIDU_LIVE_PATH=/live/s_avatar/realtime
+VIDU_MODEL=vidu-s2
+VIDU_API_KEY=<secret>
+VIDU_AVATAR_ID=<provider-avatar-id>
+VIDU_AVATAR_PERSONA=<server-side-persona>
+```
+
+Without both Vidu secrets, a `live` request falls back to an explicitly marked
+Sandbox response. Set `strictLive:true` to return an error instead. A live
+response is emitted only after the configured Vidu real-time endpoint returns a
+live ID and AliRTC credentials. The Worker proxies the Vidu App WebSocket at
+`/api/companion/control` so the browser never receives the Vidu API key. The
+browser still needs the AliRTC Web SDK loaded as `window.AliRtcEngine` to join
+the returned channel, publish the microphone and subscribe to the avatar media.
+Sandbox chat streams NDJSON and records transcript/TTS events in KV.
+
 This adapter is intentionally not registered as a Site or deployed automatically in this change.

@@ -73,6 +73,6 @@ npm run companion:check
 
 该检查会验证 Sandbox session、NDJSON 文本流、动作事件、WebSocket 回放，以及 `strictLive` 在缺少凭据时返回结构化错误。
 
-Vidu 会话字段和 RTC 凭证的具体形态以账号可用的 API 为准，适配器会保留上游错误并返回可诊断的 `LIVE_PROVIDER_ERROR`。参考 [Vidu Real-time Avatar Standard](https://platform.vidu.com/docs/api-reference/digital-human/realtime-avatar-standard) 和 [Vidu S2 Component parameters](https://platform.vidu.com/vidu-stream/doc/s2-avatar/component/parameters)。
+Vidu 使用 S2 Avatar Real-time Edition。Worker 通过 `/live/s_avatar/realtime` 创建会话并代理 App WebSocket，浏览器拿到短期 AliRTC 凭证后还需要加载 AliRTC Web SDK 才能发布麦克风和订阅数字人音视频。参考 [Vidu S2 Avatar Real-time parameters](https://platform.vidu.com/vidu-stream/doc/s2-avatar/realtime/parameters) 和 [AliRTC Web 基础流程](https://help.aliyun.com/en/document_detail/126167.html)。
 
 前端使用 `src/companion/client.js` 作为可选传输层。静态站点未设置 `VITE_COMPANION_RUNTIME_URL` 时仍使用本地 Sandbox。部署独立运行时后，可将该变量指向运行时的公开 HTTPS 地址，浏览器只获得短期会话信息，不会接触 Vidu API Key。

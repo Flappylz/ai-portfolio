@@ -37,6 +37,8 @@ jobs:
         run: npm run check
 
       - name: Build
+        env:
+          VITE_COMPANION_RUNTIME_URL: https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/companion
         run: npm run build
 
       - name: Configure Pages
