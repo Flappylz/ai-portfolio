@@ -1,7 +1,7 @@
 const SCENARIOS = {
-  carrier: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_CARRIER', fallbackVoice: 'JBFqnCBsd6RMkjVDRZzb' },
-  airline: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_AIRLINE', fallbackVoice: '21m00Tcm4TlvDq8ikWAM' },
-  football: { direction: 'outbound', voiceKey: 'ELEVENLABS_VOICE_ID_FOOTBALL', fallbackVoice: 'JBFqnCBsd6RMkjVDRZzb' }
+  carrier: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_CARRIER', fallbackVoice: 'EXAVITQu4vr4xnSDxMaL' },
+  airline: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_AIRLINE', fallbackVoice: 'XrExE9yKIg1WjnnlVkGX' },
+  football: { direction: 'outbound', voiceKey: 'ELEVENLABS_VOICE_ID_FOOTBALL', fallbackVoice: 'CwhRBWXzGAHq8TQ4Fs17' }
 };
 
 // The isolate cache keeps active sessions fast. TRACE_KV is the durable

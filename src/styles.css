@@ -968,7 +968,9 @@ body.mission-control-route::before {
   .mission-hero { grid-template-columns: 1fr; gap: 24px; padding-block: 52px 48px; }.mission-readout { min-height: 170px; }.mission-readout strong { font-size: 70px; }.mission-proof { grid-template-columns: 1fr; }.mission-proof-links { justify-items: start; }.mission-control-route .app-grid { grid-template-columns: 1fr; }.mission-control-route .app-card { min-height: 0; }.mission-control-route .app-card-art { height: 220px; }
 }
 @media (max-width: 760px) {
-  .mission-control-route .site-header { height: auto; min-height: 66px; }.mission-console { padding-top: 18px; }.mission-topline { align-items: flex-start; flex-direction: column; gap: 5px; }.mission-hero h1 { font-size: clamp(48px, 17vw, 78px); }.mission-hero .portfolio-lede { font-size: 14px; }.mission-section-head { align-items: flex-start; flex-direction: column; gap: 10px; }.mission-proof { padding: 17px; }.mission-proof .portfolio-stats { grid-template-columns: 1fr 1fr 1fr; gap: 7px; }.mission-proof .portfolio-stats dd { font-size: 17px; }.voice-demo-route .caller-orb { width: 250px; height: 280px; }
+  .mission-control-route .site-header { height: auto; min-height: 66px; }.mission-console { padding-top: 18px; }.mission-topline { align-items: flex-start; flex-direction: column; gap: 5px; }.mission-hero h1 { font-size: clamp(34px, 10vw, 56px); max-width: 100%; overflow-wrap: anywhere; }.mission-hero .portfolio-lede { font-size: 14px; }.mission-section-head { align-items: flex-start; flex-direction: column; gap: 10px; }.mission-proof { padding: 17px; }.mission-proof .portfolio-stats { grid-template-columns: 1fr 1fr 1fr; gap: 7px; }.mission-proof .portfolio-stats dd { font-size: 17px; }.voice-demo-route .caller-orb { width: 180px; height: 205px; }
+  .mission-control-route .site-nav { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding-bottom: 2px; }
+  .mission-control-route .site-nav a { flex: 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mission-control-route *, .voice-demo-route .caller-orb, .voice-demo-route .caller-orb .avatar-rings i { animation: none !important; transition-duration: .01ms !important; }
@@ -1017,6 +1019,22 @@ body.mission-control-route::before {
   }
   .voice-demo-route .voice-stage { min-height: auto; }
 }
+
+@media (max-width: 760px) {
+  .voice-demo-route .architecture-pipeline {
+    grid-template-columns: repeat(4, minmax(112px, 1fr));
+    grid-template-rows: repeat(2, minmax(42px, auto));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(112px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  .voice-demo-route .architecture-pipeline-node { scroll-snap-align: start; }
+  .voice-demo-route .voice-console { grid-template-columns: minmax(0, 1fr); }
+  .voice-demo-route .call-actions { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 8; }
+}
 @media (max-width: 760px) {
   .voice-demo-route .site-header { height: 56px; }
   .voice-demo-route .voice-screen { min-height: calc(100svh - 56px); padding-top: 8px; }
@@ -1052,7 +1070,7 @@ body.mission-control-route::before {
   .voice-demo-route .call-action.answer { min-width: 72px; }
   .voice-demo-route .voice-detail-pages { padding-inline: 14px; }
   .voice-demo-route .voice-detail-page { padding-block: 32px; }
-  .voice-demo-route .architecture-pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .voice-demo-route .architecture-pipeline { grid-template-columns: repeat(4, minmax(112px, 1fr)); grid-template-rows: repeat(2, minmax(42px, auto)); grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); overflow-x: auto; scroll-snap-type: x mandatory; }
   .voice-demo-route .architecture-pipeline-node span { white-space: normal; }
   .voice-demo-route .voice-settings-dialog { padding-inline: 14px; }
 }
@@ -1258,8 +1276,116 @@ body:not(.voice-demo-route) :is(.site-header, .site-footer, .section-pad) { max-
   .app-card { transition: none; }
 }
 
+/* Avatar viewport and mouth-state frames. The PNG stays inside its viewport
+   so the caption and signal never sit underneath the artwork. */
+.voice-demo-route .caller-orb {
+  width: min(330px, 54vw);
+  height: min(360px, 50vh);
+  flex: 0 0 auto;
+  margin: clamp(18px, 3vh, 32px) auto 0;
+  animation: none;
+}
+.voice-demo-route .voice-stage .caller-orb {
+  width: min(300px, 42vw);
+  height: min(310px, 42vh);
+  flex: 0 0 auto;
+  margin: clamp(18px, 3vh, 32px) auto 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.voice-demo-route .caller-orb .avatar-figure {
+  overflow: hidden;
+  transform: none;
+  transition: none;
+}
+.voice-demo-route .caller-orb .avatar-figure::after {
+  pointer-events: none;
+}
+.voice-demo-route .caller-orb .avatar-figure-image {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: contain;
+  object-position: center bottom;
+  opacity: 0;
+  transform: none !important;
+  filter: drop-shadow(0 22px 34px rgba(51,171,218,.2)) saturate(.94);
+  transition: opacity .16s ease, filter .2s ease;
+}
+.voice-demo-route .caller-orb .avatar-figure-image.idle { opacity: 1; }
+.voice-demo-route .caller-orb.speaking .avatar-figure-image.idle { opacity: 0; }
+.voice-demo-route .caller-orb.speaking .avatar-figure-image.speaking { opacity: 1; filter: drop-shadow(0 22px 38px rgba(119,220,255,.32)) saturate(1.04) brightness(1.04); }
+.voice-demo-route .caller-orb .avatar-figure-image.speaking { opacity: 0; }
+.voice-demo-route .caller-orb.listening .avatar-figure-image.idle,
+.voice-demo-route .caller-orb.thinking .avatar-figure-image.idle { filter: drop-shadow(0 22px 34px rgba(119,220,255,.24)) saturate(.98); }
+.voice-demo-route .voice-state-caption { margin: 12px auto 8px; position: relative; z-index: 6; }
+
+@media (max-width: 760px) {
+  .voice-demo-route .voice-stage .caller-orb { width: 180px; height: 205px; flex: 0 0 205px; margin: 14px auto 0; }
+}
+
+@media (max-width: 760px) {
+  body.mission-control-route { overflow-x: hidden; }
+  .mission-control-route .mission-console,
+  .mission-control-route .mission-hero,
+  .mission-control-route .mission-hero > *,
+  .mission-control-route .mission-readout,
+  .mission-control-route .mission-section-head,
+  .mission-control-route .mission-section-head > * { min-width: 0; max-width: 100%; }
+  .mission-control-route .mission-hero .portfolio-lede,
+  .mission-control-route .mission-section-head p { overflow-wrap: anywhere; }
+}
+
 .voice-demo-route .sandbox-entry { width: 100%; margin-top: 8px; font-size: 12px; }
 .voice-demo-route .sandbox-entry summary { cursor: pointer; color: var(--accent); }
 .voice-demo-route .sandbox-entry label { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
 .voice-demo-route .sandbox-entry textarea { width: 100%; padding: 8px; background: var(--canvas); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
 .voice-demo-route .sandbox-entry button { margin-top: 2px; }
+
+/* Final avatar layout guard. Keep the artwork in a reserved box so it cannot
+   cover the waveform, caption, or call controls after the legacy console rules. */
+.voice-demo-route .caller-orb {
+  width: min(330px, 54vw);
+  height: min(360px, 50vh);
+  flex: 0 0 auto;
+  margin: clamp(18px, 3vh, 32px) auto 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.voice-demo-route .caller-orb .avatar-figure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transform: none;
+}
+.voice-demo-route .caller-orb .avatar-figure-image {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: none !important;
+  opacity: 0;
+  transition: opacity .16s ease, filter .2s ease;
+}
+.voice-demo-route .caller-orb .avatar-figure-image.idle { opacity: 1; }
+.voice-demo-route .caller-orb .avatar-figure-image.speaking { opacity: 0; }
+.voice-demo-route .caller-orb.speaking .avatar-figure-image.idle { opacity: 0; }
+.voice-demo-route .caller-orb.speaking .avatar-figure-image.speaking { opacity: 1; }
+.voice-demo-route .voice-state-caption { position: relative; z-index: 6; margin: 12px auto 8px; }
+@media (max-width: 760px) {
+  .voice-demo-route .voice-stage .caller-orb {
+    width: 180px;
+    height: 205px;
+    flex: 0 0 205px;
+    margin: 14px auto 0;
+  }
+}

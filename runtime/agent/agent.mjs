@@ -58,6 +58,11 @@ const ELEVENLABS_TTS_MODELS = [
   'eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_multilingual_v2', 'eleven_flash_v2', 'eleven_turbo_v2',
   'eleven_v3', 'eleven_v3_conversational', 'eleven_v4', 'eleven_v4_turbo',
 ];
+const SCENARIO_DEFAULT_VOICES = {
+  carrier: 'EXAVITQu4vr4xnSDxMaL',
+  airline: 'XrExE9yKIg1WjnnlVkGX',
+  football: 'CwhRBWXzGAHq8TQ4Fs17'
+};
 const TTS_ENCODINGS = ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_32', 'mp3_44100_64', 'mp3_44100_96', 'mp3_44100_128', 'mp3_44100_192'];
 
 const normalizeOpenAIModel = (value, fallback) => {
@@ -390,9 +395,10 @@ export default defineAgent({
     const slowLlmModel = modelName(meta, 'slowModel', `openai/${DEFAULT_LLM}`, 'LIVEKIT_SLOW_LLM_MODEL');
     const deepTimeoutMs = bounded(voiceConfig.deepTimeoutMs, numberEnv('LIVEKIT_DEEP_TIMEOUT_MS', 5000), 500, 12000);
     const speculativeLookupEnabled = voiceConfig.speculativeLookup ?? (env('LIVEKIT_SPECULATIVE_LOOKUP', 'true') !== 'false');
+    const scenarioId = String(meta.scenario || 'carrier').toLowerCase();
     const voiceId = /^[a-zA-Z0-9_-]{1,128}$/.test(meta.voiceId || '') && meta.voiceId !== 'default'
       ? meta.voiceId
-      : env(`ELEVENLABS_VOICE_ID_${String(meta.scenario || 'carrier').toUpperCase()}`, 'JBFqnCBsd6RMkjVDRZzb');
+      : env(`ELEVENLABS_VOICE_ID_${scenarioId.toUpperCase()}`, SCENARIO_DEFAULT_VOICES[scenarioId] || SCENARIO_DEFAULT_VOICES.carrier);
     const ttsModel = choice(meta.ttsModel || env('ELEVENLABS_MODEL'), ELEVENLABS_TTS_MODELS, 'eleven_flash_v2_5');
     const elevenLabsKey = env('ELEVENLABS_API_KEY', env('ELEVEN_API_KEY'));
     const scribeKey = env('ELEVENLABS_STT_API_KEY', elevenLabsKey);

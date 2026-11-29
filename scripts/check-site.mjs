@@ -17,8 +17,9 @@ for (const file of files) {
 const main = await readFile('src/main.js', 'utf8');
 const index = await readFile('index.html', 'utf8');
 const voiceSettings = await readFile('src/voice-settings.js', 'utf8');
-const siteText = main + index + voiceSettings;
-for (const required of ['apps', 'appLauncher', 'mission-console', 'aboutView', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'sandbox / simulated', 'hashchange', 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
+const projects = await readFile('src/data/projects.js', 'utf8');
+const siteText = main + index + voiceSettings + projects;
+for (const required of ['apps', 'appLauncher', 'mission-console', 'aboutView', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'XrExE9yKIg1WjnnlVkGX', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'sandbox / simulated', 'hashchange', 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
   if (!siteText.includes(required)) {
     console.error(`Missing required site behavior: ${required}`);
     failed = true;
@@ -46,7 +47,7 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
   failed = true;
 }
 
-for (const avatar of ['carrier-lan.png', 'airline-lina.png', 'football-leo.png']) {
+for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'airline-lina.png', 'airline-lina-speaking.png', 'football-leo.png', 'football-leo-speaking.png']) {
   try {
     const info = await stat(`public/assets/avatars/${avatar}`);
     if (!info.isFile() || info.size < 1000) throw new Error('invalid avatar asset');

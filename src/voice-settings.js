@@ -91,7 +91,7 @@ export const newVoiceSettings = {
   maxCallTime: 1800
 };
 
-export function createVoiceSettings({ endpoint, read, change, scenario }) {
+export function createVoiceSettings({ endpoint, read, change, scenario, defaultVoiceId = () => 'default' }) {
   let catalog = fallbackModels;
   let loaded = false;
   let catalogStatus = '';
@@ -212,7 +212,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
       group('basic', '常用设置', '语言 · 音色 · 试听',
         select('通话语言', 'language', current.language, allLanguages) +
         slider('播放音量', 'config.volume', config.volume, 0, 1, .05) +
-        '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === 'default' ? '场景默认' : selectedVoiceName || current.voiceId) + '</span></strong>' +
+        '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === defaultVoiceId() ? '场景默认' : selectedVoiceName || current.voiceId) + '</span></strong>' +
         '<button type="button" data-pick-default>恢复场景默认</button>' +
         '<label>音色库<select data-voice-scope><option value="available"' + (scope === 'available' ? ' selected' : '') + '>可用音色</option><option value="shared"' + (scope === 'shared' ? ' selected' : '') + '>共享音色库</option></select></label>' +
         '<label>搜索音色<input type="search" data-voice-search value="' + escape(query) + '" placeholder="按名称或描述搜索"></label>' + voiceLanguageFilter +
@@ -269,7 +269,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
     const list = dialog?.querySelector('[data-voice-list]');
     if (list) list.innerHTML = voiceList();
     const status = dialog?.querySelector('[data-current-voice]');
-    if (status) status.textContent = read().voiceId === 'default' ? '场景默认' : selectedVoiceName || read().voiceId;
+    if (status) status.textContent = read().voiceId === defaultVoiceId() ? '场景默认' : selectedVoiceName || read().voiceId;
   }
 
   async function loadVoices(append = false) {
@@ -371,7 +371,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
         if (target.hasAttribute('data-close-settings')) dialog.close();
         if (target.hasAttribute('data-play-preview')) void preview();
         if (target.hasAttribute('data-more-voices')) void loadVoices(true);
-        if (target.hasAttribute('data-pick-default')) { change('voiceId', 'default'); replaceVoiceList(); }
+        if (target.hasAttribute('data-pick-default')) { change('voiceId', defaultVoiceId()); replaceVoiceList(); }
         if (target.dataset.pickVoice) {
           const voice = voices.find((item) => item.id === target.dataset.pickVoice && item.selectable);
           if (voice) { selectedVoiceName = voice.name; change('voiceId', voice.id); replaceVoiceList(); }
@@ -453,6 +453,6 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
     open,
     close: () => { if (dialog?.open) dialog.close(); },
     modelName: (id) => englishModelName(catalog.llmModels, id),
-    voiceName: (id) => id === 'default' ? '场景默认' : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
+    voiceName: (id) => id === defaultVoiceId() ? '场景默认' : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
   };
 }
