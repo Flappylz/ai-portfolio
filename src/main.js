@@ -3,6 +3,7 @@ import '@fontsource-variable/ibm-plex-sans';
 import '@fontsource/ibm-plex-mono';
 import { createVoiceSettings, newVoiceSettings } from './voice-settings.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
+import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
 import { ConnectionState, Room, RoomEvent, createLocalAudioTrack } from 'livekit-client';
 
 const app = document.querySelector('#app');
@@ -106,6 +107,68 @@ const navItems = [
   ['contact', '联系'],
 ];
 let activePage = '';
+const companionState = {
+  mode: 'sandbox',
+  status: 'idle',
+  connected: false,
+  muted: false,
+  subtitles: true,
+  actionOpen: true,
+  sessionId: '',
+  latency: null,
+  subtitleUser: '',
+  subtitleAssistant: '你好，我是小满。点击开始互动，或者选择一个动作，我们就可以开始。',
+  messages: [{ role: 'assistant', text: '你好，我是小满。点击开始互动，或者选择一个动作，我们就可以开始。' }],
+  events: [],
+  action: 'idle',
+  actionLabel: '待机',
+  input: '',
+  startedAt: null,
+};
+let companionSpeech = null;
+let companionSandbox;
+function playCompanionSpeech(text) {
+  if (!text || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'zh-CN';
+  utterance.rate = 1;
+  window.speechSynthesis.speak(utterance);
+}
+function ensureCompanionSandbox() {
+  if (companionSandbox) return companionSandbox;
+  companionSandbox = createCompanionSandbox({
+    responseDelayMs: 220,
+    actionDelayMs: 320,
+    onEvent: (event) => {
+      companionState.events.unshift({
+        time: new Date(event.timestamp).toLocaleTimeString('zh-CN', { hour12: false }),
+        type: event.type,
+        label: event.data?.label || event.data?.text || event.data?.reason || 'Sandbox event',
+        tone: event.type.includes('error') ? 'orange' : 'rose',
+      });
+      companionState.events = companionState.events.slice(0, 12);
+      if (event.type === 'tts_started' && event.data?.text) playCompanionSpeech(event.data.text);
+      if (event.type === 'action_completed') {
+        const action = COMPANION_ACTIONS.find((item) => item.id === event.data?.actionId);
+        if (action) playCompanionSpeech(action.response);
+      }
+    },
+    onState: (next) => {
+      companionState.connected = next.connected;
+      companionState.status = next.status;
+      companionState.sessionId = next.sessionId;
+      companionState.latency = next.firstTokenLatencyMs;
+      companionState.action = next.currentAction?.id || companionState.action;
+      companionState.messages = next.messages.map((message) => ({ role: message.role, text: message.text }));
+      const latestUser = [...next.messages].reverse().find((message) => message.role === 'user');
+      const latestAssistant = [...next.messages].reverse().find((message) => message.role === 'assistant');
+      companionState.subtitleUser = latestUser?.text || '';
+      companionState.subtitleAssistant = latestAssistant?.text || companionState.subtitleAssistant;
+    },
+  });
+  return companionSandbox;
+}
 
 function header() {
   const links = navItems.map(([route, label]) => '<a href="#/' + route + '"' +
@@ -159,10 +222,29 @@ function appsView() {
   return appLauncher();
 }
 
+const companionActions = COMPANION_ACTIONS.map((action) => [action.id, action.label]);
+function companionStatusLabel() {
+  return { idle: '待机', listening: '聆听中', thinking: '思考中', speaking: '讲话中', ended: '已结束' }[companionState.status] || '待机';
+}
+function companionEvent(type, label, tone = 'rose') {
+  companionState.events.unshift({ time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), type, label, tone });
+  companionState.events = companionState.events.slice(0, 12);
+}
+function companionRenderMessage(role, text) {
+  return '<div class="companion-message ' + role + '"><span>' + (role === 'user' ? '你' : '小满') + '</span><p>' + esc(text) + '</p></div>';
+}
 function companionView() {
-  return shell('<section class="page-intro section-pad portfolio-page"><span class="section-label">TIANGONG / VIDU S2 / LAB</span><h1>' + esc(companionProject.title) + '</h1>' +
-    '<p class="portfolio-lede">' + esc(companionProject.value) + '</p>' +
-    '<div class="portfolio-case"><header><div><span class="case-index">03</span><h2>桌面陪伴型实时语音数字人</h2><p>独立于两个 LiveKit 通话 Demo 的实验项目。公开页面以无密钥 Sandbox 展示数字人舞台、动作指令、实时字幕和事件轨迹，服务端具备 Vidu S2 Live 适配边界。</p></div><a class="button primary" href="#/projects/companion">查看方案拆解 <span aria-hidden="true">→</span></a></header><div class="case-sections"><section><h3>当前可体验</h3><p>桌面数字人窗口、圆形悬浮控制盘、动作 chips、用户与助手字幕气泡、状态与事件面板。</p></section><section><h3>公开边界</h3><p>SANDBOX / 模拟模式不需要密钥。Vidu API Key 只在服务端环境变量中启用，不进入浏览器构建产物。</p></section></div></div></section>');
+  const actionButtons = companionActions.map(([id, label]) => '<button type="button" class="companion-action-chip' + (companionState.action === id ? ' active' : '') + '" data-companion-action="' + id + '">' + label + '</button>').join('');
+  const events = companionState.events.map((event) => '<li><time>' + esc(event.time) + '</time><b class="companion-event-dot ' + esc(event.tone) + '"></b><span><strong>' + esc(event.type) + '</strong>' + esc(event.label) + '</span></li>').join('');
+  const messages = companionState.messages.slice(-8).map((message) => companionRenderMessage(message.role, message.text)).join('');
+  const status = companionStatusLabel();
+  const latency = companionState.latency == null ? '—' : companionState.latency + ' ms';
+  return shell('<section class="companion-stage section-pad" data-companion-status="' + companionState.status + '">' +
+    '<header class="companion-topbar"><div><span class="section-label">TIANGONG / VIDU S2 / LAB</span><h1>电子女友 · 小满</h1><p>桌面陪伴型实时语音数字人 · Web Sandbox</p></div><div class="companion-topbar-status"><span class="companion-mode-chip">SANDBOX / SIMULATED</span><span class="companion-connection"><i></i>' + (companionState.connected ? '已连线' : '未连接') + '</span><span>首字延迟 <b>' + latency + '</b></span></div></header>' +
+    '<div class="companion-workspace"><aside class="companion-side companion-side-left"><div class="companion-side-kicker">SESSION</div><strong>' + esc(companionState.sessionId || 'sandbox_xiaoman') + '</strong><span>浏览器本地会话</span><div class="companion-side-rule"></div><div class="companion-side-kicker">STATE MACHINE</div><ol class="companion-state-list">' + ['idle','listening','thinking','speaking','ended'].map((state) => '<li class="' + (companionState.status === state ? 'active' : '') + '"><b>' + (state === 'idle' ? '01' : state === 'listening' ? '02' : state === 'thinking' ? '03' : state === 'speaking' ? '04' : '05') + '</b><span>' + ({ idle:'待机', listening:'聆听', thinking:'思考', speaking:'播报', ended:'结束' }[state]) + '</span></li>').join('') + '</ol></aside>' +
+    '<section class="companion-center"><div class="companion-window-head"><span>DESKTOP COMPANION / 03</span><span>' + status + '</span></div><div class="companion-avatar-window ' + companionState.status + ' action-' + esc(companionState.action) + '"><div class="companion-window-grid"></div><div class="companion-orbit orbit-one"></div><div class="companion-orbit orbit-two"></div><img src="' + asset('assets/avatars/companion-xiaoman.svg') + '" alt="小满，玫瑰色抽象数字人" width="720" height="880" fetchpriority="high"><div class="companion-avatar-badge"><span>小满</span><b>' + status + '</b></div><div class="companion-breath-indicator"><i></i><i></i><i></i></div></div><div class="companion-subtitles' + (companionState.subtitles ? '' : ' hidden') + '"><div class="companion-subtitle-row user"><span>你</span><p>' + esc(companionState.subtitleUser || '点击麦克风开始说话，或使用下方文字入口。') + '</p></div><div class="companion-subtitle-row assistant"><span>小满</span><p>' + esc(companionState.subtitleAssistant) + '</p></div></div><div class="companion-floating-dock"><button type="button" class="companion-dock-button ' + (companionState.status === 'listening' ? 'active' : '') + '" data-companion-mic aria-label="开始或停止语音">⌁<small>麦克风</small></button><button type="button" class="companion-dock-button" data-companion-action-toggle aria-expanded="' + companionState.actionOpen + '" aria-label="动作">✦<small>动作</small></button><button type="button" class="companion-dock-button" data-companion-subtitles aria-pressed="' + companionState.subtitles + '" aria-label="字幕">文<small>字幕</small></button><button type="button" class="companion-dock-button danger" data-companion-hangup aria-label="结束 Sandbox">×<small>结束</small></button></div></section>' +
+    '<aside class="companion-side companion-side-right"><div class="companion-panel-title"><div><span class="section-label">LIVE CONSOLE</span><h2>互动轨迹</h2></div><span class="companion-live-dot">LIVE</span></div><div class="companion-action-panel ' + (companionState.actionOpen ? 'open' : '') + '"><div class="companion-panel-label">动作指令</div><div class="companion-actions-grid">' + actionButtons + '</div></div><div class="companion-conversation"><div class="companion-panel-label">实时会话</div><div class="companion-messages">' + messages + '</div><div class="companion-input-row"><input data-companion-input value="' + esc(companionState.input) + '" placeholder="输入一句话体验 Sandbox"><button type="button" data-companion-send>发送</button></div></div><div class="companion-events"><div class="companion-panel-label">事件流 · ' + companionState.events.length + '</div><ul>' + events + '</ul></div></aside></div>' +
+    '<footer class="companion-footer"><span><i></i> Sandbox 语音、字幕、动作和事件均在浏览器内完成</span><span>无 Vidu Key · 无外部凭证 · 可完整体验</span></footer></section>');
 }
 
 function aboutView() {
@@ -211,6 +293,68 @@ function projectsView(id) {
 function companionCaseView() {
   return '<article class="portfolio-case"><header><div><span class="case-index">03</span><h2>电子女友 · 小满</h2><p>' + esc(companionProject.value) + '</p></div><a class="button primary" href="' + companionProject.route + '">进入数字人舞台 <span aria-hidden="true">↗</span></a></header>' +
     '<div class="case-sections"><section><h3>产品判断</h3><p>将陪伴体验拆成可观察的状态、动作、字幕和事件，让面试官能沿着一段互动看到产品与技术边界。</p></section><section><h3>技术路线</h3><p>浏览器舞台负责 Sandbox 体验，服务端适配 Vidu S2 Live 会话和短期 RTC 凭证，密钥不下发到前端。</p></section><section><h3>交付边界</h3><p>没有 Vidu 凭证时完整走模拟演示，并在界面中标明 SANDBOX。接入真实服务后再展示 LIVE · VIDU S2。</p></section><section><h3>公开能力</h3><p>数字人窗口、动作队列、实时字幕、状态切换和事件轨迹均可在公开舞台中体验。</p></section></div></article>';
+}
+
+function companionRender() {
+  const content = companionView();
+  const main = content.match(/<main id="main-content">([\s\S]*)<\/main>/)?.[1] || content;
+  app.innerHTML = main;
+  bindCompanionEvents();
+}
+function companionConnect() {
+  void ensureCompanionSandbox().startSession().then(() => companionRender());
+}
+function companionReply(text) {
+  const value = String(text || '').trim();
+  if (!value) return;
+  companionState.input = '';
+  void ensureCompanionSandbox().chat(value).then(() => companionRender());
+}
+function companionAction(id) {
+  companionState.action = id;
+  ensureCompanionSandbox().queueAction(id);
+  companionRender();
+}
+function companionStartMic() {
+  const controller = ensureCompanionSandbox();
+  if (companionState.status === 'listening') {
+    controller.stopListening();
+    companionRender();
+    return;
+  }
+  void controller.startListening().then(() => companionRender());
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    companionState.subtitleUser = '浏览器未提供 Web Speech ASR，可使用右侧文字输入继续体验。';
+    companionRender();
+    return;
+  }
+  const recognition = new Recognition();
+  recognition.lang = 'zh-CN';
+  recognition.interimResults = true;
+  recognition.onresult = (event) => {
+    const transcript = [...event.results].map((result) => result[0].transcript).join('');
+    companionState.subtitleUser = transcript;
+    if (event.results[event.results.length - 1].isFinal) void controller.receiveVoiceTranscript(transcript).then(() => companionRender());
+    else companionRender();
+  };
+  recognition.onerror = () => { companionState.status = 'idle'; companionState.subtitleUser = '浏览器 ASR 暂不可用，可切换文字输入。'; companionRender(); };
+  recognition.onend = () => { if (companionState.status === 'listening') companionState.status = 'idle'; companionRender(); };
+  recognition.start();
+}
+function bindCompanionEvents() {
+  document.querySelectorAll('[data-companion-action]').forEach((button) => button.addEventListener('click', () => companionAction(button.dataset.companionAction)));
+  document.querySelector('[data-companion-mic]')?.addEventListener('click', companionStartMic);
+  document.querySelector('[data-companion-action-toggle]')?.addEventListener('click', () => { companionState.actionOpen = !companionState.actionOpen; companionRender(); });
+  document.querySelector('[data-companion-subtitles]')?.addEventListener('click', () => { companionState.subtitles = !companionState.subtitles; companionRender(); });
+  document.querySelector('[data-companion-hangup]')?.addEventListener('click', () => { window.speechSynthesis?.cancel(); ensureCompanionSandbox().endSession(); companionState.status = 'ended'; companionRender(); });
+  const input = document.querySelector('[data-companion-input]');
+  if (input) {
+    input.addEventListener('input', (event) => { companionState.input = event.target.value; });
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') companionReply(input.value); });
+  }
+  document.querySelector('[data-companion-send]')?.addEventListener('click', () => companionReply(document.querySelector('[data-companion-input]')?.value || companionState.input));
+  if (!companionState.connected && companionState.status !== 'ended') window.setTimeout(companionConnect, 80);
 }
 
 function methodView() {
@@ -1531,8 +1675,9 @@ function render(preserveScroll = false) {
     selectedMobilePanel = 'call';
   }
   demoRoute = nextDemo;
+  document.body.classList.toggle('companion-route', nextCompanion);
   document.body.classList.toggle('voice-demo-route', demoRoute);
-  document.body.classList.toggle('mission-control-route', !demoRoute);
+  document.body.classList.toggle('mission-control-route', !demoRoute && !nextCompanion);
   const previousFocused = isDemo() && preserveScroll && app.contains(document.activeElement)
     ? [...document.activeElement.attributes].find((attr) => attr.name.startsWith('data-voice-') || attr.name === 'data-open-voice-settings')
     : null;
@@ -1562,6 +1707,7 @@ function render(preserveScroll = false) {
     if (previousFocused) app.querySelector('[' + previousFocused.name + '="' + CSS.escape(previousFocused.value) + '"]')?.focus({ preventScroll: true });
   }
   if (isDemo()) bindVoiceEvents();
+  else if (nextCompanion) bindCompanionEvents();
   bindAppCards();
   window.scrollTo({ top: preserveScroll ? previousScrollY : 0, behavior: 'instant' });
 }
