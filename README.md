@@ -52,3 +52,27 @@ lk agent dev
 - Codex Sites 使用同一份源码做公开镜像；Codex Cloud 负责构建和验证，不作为永久服务器。
 
 公开站点使用脱敏或模拟数据，不在浏览器中放 API Key、Token、客户数据或内部链接。
+
+## 电子女友 Companion runtime
+
+`#/apps/companion` 默认在浏览器内完成一套可操作的 `SANDBOX / SIMULATED` 流程。它包括对话、动作队列、浏览器语音播报、字幕和事件轨迹，不需要任何云端密钥。静态 GitHub Pages 和 Codex Sites 因此可以在没有后端的情况下保持可玩。
+
+如需启用 Vidu S2 Live，使用 [runtime/companion/.env.example](runtime/companion/.env.example) 配置服务端环境变量，再启动 Node 适配层：
+
+```bash
+COMPANION_PORT=8792 node runtime/companion/server.mjs
+```
+
+服务端提供 `/api/companion/session`、`/api/companion/chat`、`/api/companion/action` 和 `/api/companion/events`。`VIDU_API_KEY`、`VIDU_AVATAR_ID` 和 `VIDU_MODEL` 只在服务端读取。缺少任一项时，session 接口会返回 Sandbox 模式和明确的降级原因，页面不会白屏或伪装成 Live。
+
+无密钥回归验证使用：
+
+```bash
+npm run companion:check
+```
+
+该检查会验证 Sandbox session、NDJSON 文本流、动作事件、WebSocket 回放，以及 `strictLive` 在缺少凭据时返回结构化错误。
+
+Vidu 会话字段和 RTC 凭证的具体形态以账号可用的 API 为准，适配器会保留上游错误并返回可诊断的 `LIVE_PROVIDER_ERROR`。参考 [Vidu Real-time Avatar Standard](https://platform.vidu.com/docs/api-reference/digital-human/realtime-avatar-standard) 和 [Vidu S2 Component parameters](https://platform.vidu.com/vidu-stream/doc/s2-avatar/component/parameters)。
+
+前端使用 `src/companion/client.js` 作为可选传输层。静态站点未设置 `VITE_COMPANION_RUNTIME_URL` 时仍使用本地 Sandbox。部署独立运行时后，可将该变量指向运行时的公开 HTTPS 地址，浏览器只获得短期会话信息，不会接触 Vidu API Key。
