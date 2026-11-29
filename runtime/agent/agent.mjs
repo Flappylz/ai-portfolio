@@ -768,8 +768,8 @@ export default defineAgent({
       publish('ended', { reason: event.reason || 'agent_closed' });
     });
 
-    await session.start({ agent, room: ctx.room, record: { audio: false, traces: true, logs: true, transcript: true, redaction: true } });
     await ctx.connect();
+    await session.start({ agent, room: ctx.room, record: { audio: false, traces: true, logs: true, transcript: true, redaction: true } });
     agent.replyAudio?.warm(initialReplyText(meta.scenario, language));
     await publish('agent_joined', {
       agentModel: reportedFastModel,

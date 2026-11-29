@@ -32,6 +32,7 @@ let demoCallStartedAt = 0;
 let demoCallEndedAt = 0;
 let activeModels = null;
 let agentConfirmed = false;
+let agentJoinTimeout = null;
 let callAttempt = 0;
 const traceBatches = new Map();
 const isDemo = () => demoRoute;
@@ -70,6 +71,8 @@ function demoCallDuration() {
 }
 
 function resetDemoCall() {
+  window.clearTimeout(agentJoinTimeout);
+  agentJoinTimeout = null;
   state.voiceApiState = 'ready';
   state.voiceQualityPath = '对话生成 → 并行核验';
   demoCallStartedAt = 0;
@@ -686,7 +689,7 @@ function voiceScenarioView(id) {
   const muteButton = callActive ? '<button class="call-action mute ' + (state.voiceMuted ? 'active' : '') + '" type="button" data-voice-mute aria-pressed="' + state.voiceMuted + '" aria-label="' + (state.voiceMuted ? '取消静音' : '静音') + '">' + (state.voiceMuted ? '取消静音' : '静音') + '</button>' : '';
   const endButton = callActive ? '<button class="call-action end" type="button" data-voice-end aria-label="结束通话">结束</button>' : '';
   const callButton = scenario.direction === 'outbound' ? '<button class="call-action answer ' + (['connected', 'connecting'].includes(state.voiceCallStatus) ? 'reconnect' : '') + '" type="button" data-voice-answer aria-label="' + (state.voiceCallStatus === 'ringing' ? '接听来电' : state.voiceCallStatus === 'ended' ? '再次来电' : '已接听') + '">' + (state.voiceCallStatus === 'ringing' ? '接听' : state.voiceCallStatus === 'ended' ? '重拨' : '已接听') + '</button><button class="call-action reject ' + (state.voiceCallStatus === 'ringing' ? '' : 'reconnect') + '" type="button" data-voice-reject aria-label="拒接来电">拒接</button>' : '<button class="call-action answer ' + (state.voiceCallStatus === 'connected' || state.voiceCallStatus === 'connecting' ? 'reconnect' : '') + '" type="button" data-voice-call aria-label="' + (state.voiceCallStatus === 'idle' || state.voiceCallStatus === 'ended' ? '开始拨号' : '重新连接') + '">' + (state.voiceCallStatus === 'idle' || state.voiceCallStatus === 'ended' ? '拨号' : '重连') + '</button>';
-  const callHeadline = scenario.direction === 'outbound' && state.voiceCallStatus === 'ringing' ? '有一通语音来电' : state.voiceStatus === 'listening' ? '正在听你说' : state.voiceStatus === 'thinking' ? '正在整理回答' : state.voiceStatus === 'speaking' ? 'Agent 正在播报' : state.voiceCallStatus === 'connected' ? '通话已连接，开始说话' : state.voiceCallStatus === 'connecting' ? '正在建立安全连接' : state.voiceCallStatus === 'error' ? (isDemo() ? '通话暂未接通' : '连接异常，已切换降级体验') : state.voiceCallStatus === 'ended' ? '通话已结束' : '准备建立通话';
+  const callHeadline = scenario.direction === 'outbound' && state.voiceCallStatus === 'ringing' ? '有一通语音来电' : state.voiceStatus === 'listening' ? '正在听你说' : state.voiceStatus === 'thinking' ? '正在整理回答' : state.voiceStatus === 'speaking' ? 'Agent 正在播报' : state.voiceCallStatus === 'connected' ? '通话已连接，开始说话' : state.voiceCallStatus === 'connecting' ? '正在建立安全连接' : state.voiceCallStatus === 'error' ? (state.voiceApiState === '客服未上线，可先用 Sandbox 体验' ? '客服未上线，可先用 Sandbox 体验' : isDemo() ? '通话暂未接通' : '连接异常，已切换降级体验') : state.voiceCallStatus === 'ended' ? '通话已结束' : '准备建立通话';
   const settingsButton = '<button type="button" class="voice-settings-trigger" data-open-voice-settings aria-haspopup="dialog">语音设置 <span aria-hidden="true">↗</span></button>';
   const mobileNav = '<nav class="voice-mobile-nav" aria-label="工作台面板">' +
     [['call','通话'], ['scenario','场景'], ['metrics','指标'], ['logs','日志']].map(([key, title]) =>
@@ -728,7 +731,7 @@ function voiceScenarioView(id) {
     '<div class="obs-boundary"><span>' + (state.runtimeMode === 'sandbox' ? '模拟演示 · SANDBOX / SIMULATED' : runtimeLabel) +
     '</span><p>' + (state.runtimeMode === 'sandbox' ? '当前数据用于演示。' : state.runtimeMode === 'ready' ?
       '接通后可展开查看实测参数。' : '指标来自本次会话。知识库使用演示规则。') + '</p></div></aside>';
-  return shell('<section class="voice-screen section-pad" ' + (isDemo() ? 'data-mobile-panel="' + selectedMobilePanel + '" ' : '') + 'data-direction="' + scenario.direction + '"><div class="voice-screen-head"><div><span class="section-label">' + (isDemo() ? (scenario.direction === "outbound" ? "外呼" : "呼入") : "INTERACTIVE AI VOICE DEMO / " + scenario.direction.toUpperCase()) + '</span><h1>' + scenario.title + '</h1><p>' + scenario.subtitle + '</p></div><div class="voice-top-actions"><span class="runtime-chip ' + state.runtimeMode + '">' + (isDemo() && state.runtimeMode === 'ready' ? '待接通' : state.runtimeMode.toUpperCase()) + (state.runtimeMode === 'sandbox' ? ' / SIMULATED' : '') + '</span><div class="scenario-tabs" role="tablist" aria-label="语音场景">' + voiceScenarios.map((item) => '<a role="tab" aria-selected="' + (item.id === scenario.id) + '" class="' + (item.id === scenario.id ? 'selected' : '') + '" href="#/apps/voice?scenario=' + item.id + '">' + item.title + '</a>').join('') + '</div></div></div>' + (isDemo() ? mobileNav : '') + '<div class="voice-console"><aside class="voice-context-panel"><div class="panel-title"><span>' + (isDemo() ? '场景' : 'SCENARIO') + '</span><b>' + scenario.direction.toUpperCase() + '</b></div><div class="context-intro"><span class="scenario-icon ' + esc(avatar.accent) + '"><img src="' + asset(avatar.image) + '" alt=""></span><div><h2>' + scenario.title + '</h2><p>' + esc(avatar.roleCode + ' · ' + avatar.signal) + '</p></div></div>' + (isDemo() ? settingsButton : '') + '<details class="observe-detail context-detail" data-detail-key="context"><summary>连接与配置</summary><div class="context-meta"><span>会话编号</span><b>' + esc(sessionLabel) + '</b><span>传输</span><b>' + (state.runtimeMode === 'sandbox' ? '本地模拟' : 'LiveKit WebRTC') + '</b><span>合成模型（TTS）</span><b>' + esc(ttsModel) + '</b><span>快模型</span><b>' + esc(fastModel) + '</b><span>核验模型</span><b>' + esc(slowModel) + '</b><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><span>音色</span><b>' + esc(displayVoice === 'default' ? isDemo() ? '场景默认' : 'server default' : displayVoice) + '</b></div></details><div class="panel-title workflow-title"><span>' + (isDemo() ? '业务流程' : 'WORKFLOW') + '</span><b>' + state.voiceStep + '/' + scenario.workflow.length + '</b></div><div class="voice-workflow compact">' + steps + '</div>' + (isDemo() ? '' : oldSettings) + detailsLink + '</aside><section class="voice-stage"><div class="stage-top"><div>' + agentAvatar + '<span class="mini-label">通话</span><b>' + (scenario.direction === 'outbound' ? 'Agent 主动来电' : '用户主动拨号') + '</b></div><span class="voice-state ' + state.voiceStatus + '"><i></i>' + chipText + '</span></div><div class="call-session-strip"><span>' + (state.voiceCallStatus === 'idle' ? '待接通' : '实时传输（WebRTC）') + '</span><b>' + (state.voiceCallStatus === 'connected' ? '已接通' : (stages[state.voiceCallStatus] || state.voiceCallStatus)) + '</b>' + sessionReadout + '</div>' + pipelineStrip + '<div class="caller-orb ' + state.voiceCallStatus + ' ' + state.voiceStatus + ' ' + esc(avatar.accent) + '"><canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><div class="avatar-rings" aria-hidden="true"><i></i><i></i><i></i></div><span class="avatar-aura" aria-hidden="true"></span><div class="avatar-figure"><img class="avatar-figure-image idle" src="' + asset(avatar.image) + '" alt="' + esc(avatar.alt) + '"><img class="avatar-figure-image speaking" src="' + asset(avatar.speakingImage || avatar.image) + '" alt="" aria-hidden="true"></div><span class="avatar-state-dot" aria-hidden="true"></span><span class="avatar-code">' + esc(avatar.roleCode) + '</span></div><div class="call-wave ' + state.voiceStatus + '" data-audio-state="' + state.voiceStatus + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="voice-state-caption"><span>' + esc(avatar.shortRole) + '</span><b>' + esc(avatar.signal) + '</b></div>' + liveCaption + '<strong role="status" aria-live="polite">' + callHeadline + '</strong><div class="call-actions" role="group" aria-label="通话控制"><button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="' + state.voiceSubtitleVisible + '" aria-label="' + (state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕') + '">' + (state.voiceSubtitleVisible ? '字幕开' : '字幕关') + '</button>' + callButton + muteButton + endButton + (state.runtimeMode !== 'sandbox' ? sandboxControl : '') + '</div><small>' + micStatus + ' · ASR: ' + esc(asrModel) + ' · ' + state.voiceApiState + '</small>' + (state.runtimeMode === 'sandbox' ? sandboxControl : '') + transcriptPanel + '</section>' + observation + '</div></section>' + detailPages);
+  return shell('<section class="voice-screen section-pad" ' + (isDemo() ? 'data-mobile-panel="' + selectedMobilePanel + '" ' : '') + 'data-direction="' + scenario.direction + '"><div class="voice-screen-head"><div><span class="section-label">' + (isDemo() ? (scenario.direction === "outbound" ? "外呼" : "呼入") : "INTERACTIVE AI VOICE DEMO / " + scenario.direction.toUpperCase()) + '</span><h1>' + scenario.title + '</h1><p>' + scenario.subtitle + '</p></div><div class="voice-top-actions"><span class="runtime-chip ' + state.runtimeMode + '">' + (isDemo() && state.runtimeMode === 'ready' ? '待接通' : state.runtimeMode.toUpperCase()) + (state.runtimeMode === 'sandbox' ? ' / SIMULATED' : '') + '</span><div class="scenario-tabs" role="tablist" aria-label="语音场景">' + voiceScenarios.map((item) => '<a role="tab" aria-selected="' + (item.id === scenario.id) + '" class="' + (item.id === scenario.id ? 'selected' : '') + '" href="#/apps/voice?scenario=' + item.id + '">' + item.title + '</a>').join('') + '</div></div></div>' + (isDemo() ? mobileNav : '') + '<div class="voice-console"><aside class="voice-context-panel"><div class="panel-title"><span>' + (isDemo() ? '场景' : 'SCENARIO') + '</span><b>' + scenario.direction.toUpperCase() + '</b></div><div class="context-intro"><span class="scenario-icon ' + esc(avatar.accent) + '"><img src="' + asset(avatar.image) + '" alt=""></span><div><h2>' + scenario.title + '</h2><p>' + esc(avatar.roleCode + ' · ' + avatar.signal) + '</p></div></div>' + (isDemo() ? settingsButton : '') + '<details class="observe-detail context-detail" data-detail-key="context"><summary>连接与配置</summary><div class="context-meta"><span>会话编号</span><b>' + esc(sessionLabel) + '</b><span>传输</span><b>' + (state.runtimeMode === 'sandbox' ? '本地模拟' : 'LiveKit WebRTC') + '</b><span>合成模型（TTS）</span><b>' + esc(ttsModel) + '</b><span>快模型</span><b>' + esc(fastModel) + '</b><span>核验模型</span><b>' + esc(slowModel) + '</b><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><span>音色</span><b>' + esc(displayVoice === 'default' ? isDemo() ? '场景默认' : 'server default' : displayVoice) + '</b></div></details><div class="panel-title workflow-title"><span>' + (isDemo() ? '业务流程' : 'WORKFLOW') + '</span><b>' + state.voiceStep + '/' + scenario.workflow.length + '</b></div><div class="voice-workflow compact">' + steps + '</div>' + (isDemo() ? '' : oldSettings) + detailsLink + '</aside><section class="voice-stage"><div class="stage-top"><div>' + agentAvatar + '<span class="mini-label">通话</span><b>' + (scenario.direction === 'outbound' ? '外呼流程演示（访客侧接听）' : '用户主动拨号') + '</b></div><span class="voice-state ' + state.voiceStatus + '"><i></i>' + chipText + '</span></div><div class="call-session-strip"><span>' + (state.voiceCallStatus === 'idle' ? '待接通' : '实时传输（WebRTC）') + '</span><b>' + (state.voiceCallStatus === 'connected' ? '已接通' : (stages[state.voiceCallStatus] || state.voiceCallStatus)) + '</b>' + sessionReadout + '</div>' + pipelineStrip + '<div class="caller-orb ' + state.voiceCallStatus + ' ' + state.voiceStatus + ' ' + esc(avatar.accent) + '"><canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><div class="avatar-rings" aria-hidden="true"><i></i><i></i><i></i></div><span class="avatar-aura" aria-hidden="true"></span><div class="avatar-figure"><img class="avatar-figure-image idle" src="' + asset(avatar.image) + '" alt="' + esc(avatar.alt) + '"><img class="avatar-figure-image speaking" src="' + asset(avatar.speakingImage || avatar.image) + '" alt="" aria-hidden="true"></div><span class="avatar-state-dot" aria-hidden="true"></span><span class="avatar-code">' + esc(avatar.roleCode) + '</span></div><div class="call-wave ' + state.voiceStatus + '" data-audio-state="' + state.voiceStatus + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="voice-state-caption"><span>' + esc(avatar.shortRole) + '</span><b>' + esc(avatar.signal) + '</b></div>' + liveCaption + '<strong role="status" aria-live="polite">' + callHeadline + '</strong><div class="call-actions" role="group" aria-label="通话控制"><button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="' + state.voiceSubtitleVisible + '" aria-label="' + (state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕') + '">' + (state.voiceSubtitleVisible ? '字幕开' : '字幕关') + '</button>' + callButton + muteButton + endButton + (state.runtimeMode !== 'sandbox' ? sandboxControl : '') + '</div><small>' + micStatus + ' · ASR: ' + esc(asrModel) + ' · ' + state.voiceApiState + '</small>' + (state.runtimeMode === 'sandbox' ? sandboxControl : '') + transcriptPanel + '</section>' + observation + '</div></section>' + detailPages);
 }
 
 function notFoundView() { return shell('<section class="page-intro section-pad"><span class="section-label">页面未找到</span><h1>找不到这个页面</h1><a class="button primary" href="#/">回到首页</a></section>'); }
@@ -861,6 +864,8 @@ async function flushDemoEvents(batch) {
 async function finishVoiceCall(reason, update = true) {
   const session = state.voiceSession;
   const batch = session && traceBatches.get(session.sessionId);
+  window.clearTimeout(agentJoinTimeout);
+  agentJoinTimeout = null;
   callAttempt += 1;
   window.clearInterval(state.voiceStatsTimer);
   state.voiceStatsTimer = null;
@@ -953,12 +958,19 @@ function applyRuntimeEvent(event, source = 'runtime') {
   if (!event || typeof event !== 'object') return;
   if (isDemo()) {
     if (event.sessionId && event.sessionId !== state.voiceSession?.sessionId) return;
-    if (source === 'runtime' && !['session_created', 'token_issued', 'ice_checking', 'call_answered'].includes(event.type)) return;
-    recordDemoEvent(event, source === 'room');
-    if (state.voiceCallStatus === 'ended') return;
-    if (source === 'runtime' && state.voiceRoom) { render(true); return; }
+    if (source === 'runtime' && !['session_created', 'token_issued', 'ice_checking', 'call_answered', 'agent_joined'].includes(event.type)) return;
     if (event.type === 'agent_joined') {
       agentConfirmed = true;
+      window.clearTimeout(agentJoinTimeout);
+      agentJoinTimeout = null;
+    }
+    recordDemoEvent(event, source === 'room');
+    if (state.voiceCallStatus === 'ended') return;
+    if (source === 'runtime' && state.voiceRoom && event.type !== 'agent_joined') { render(true); return; }
+    if (event.type === 'agent_joined') {
+      agentConfirmed = true;
+      window.clearTimeout(agentJoinTimeout);
+      agentJoinTimeout = null;
       activeModels = {
         fastModel: event.fastModel || event.agentModel || activeModels?.fastModel,
         slowModel: event.slowModel || activeModels?.slowModel,
@@ -1150,6 +1162,15 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   if (!session?.token || !session.room || !session.serverUrl) throw new Error('LIVEKIT_SESSION_INCOMPLETE');
   if (state.voiceRoom) state.voiceRoom.disconnect();
   const room = new Room({ adaptiveStream: true, dynacast: true });
+  window.clearTimeout(agentJoinTimeout);
+  agentJoinTimeout = window.setTimeout(() => {
+    if (agentConfirmed || state.voiceCallStatus === 'ended' || state.voiceRoom !== room) return;
+    state.voiceCallStatus = 'error';
+    state.voiceStatus = 'error';
+    state.voiceApiState = '客服未上线，可先用 Sandbox 体验';
+    voiceLog('客服未上线，可先用 Sandbox 体验', 'orange');
+    render(true);
+  }, 9000);
   state.voiceRoom = room;
   room.on(RoomEvent.ConnectionStateChanged, (connectionState) => {
     if (state.voiceRoom !== room) return;
@@ -1218,30 +1239,36 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
 function startLiveKitStats(room) {
   if (state.voiceStatsTimer) window.clearInterval(state.voiceStatsTimer);
   const sample = async () => {
-    const pcManager = room?.engine?.pcManager;
-    if (!pcManager) return;
     try {
-      const reports = await Promise.all([pcManager.publisher?.getStats?.(), pcManager.subscriber?.getStats?.()]);
-      const stats = reports.filter(Boolean).flatMap((report) => [...report.values()]);
-      const pairs = stats.filter((item) => item.type === 'candidate-pair' && (item.selected || item.nominated));
+      const publications = [];
+      const collectAudioPublications = (participant) => {
+        const source = participant?.audioTrackPublications || participant?.trackPublications;
+        if (!source?.values) return;
+        for (const publication of source.values()) {
+          if (publication?.kind !== 'audio') continue;
+          if (typeof publication.getRTCStatsReport === 'function' || typeof publication.track?.getRTCStatsReport === 'function') publications.push(publication);
+        }
+      };
+      collectAudioPublications(room?.localParticipant);
+      for (const participant of room?.remoteParticipants?.values?.() || []) collectAudioPublications(participant);
+      const reports = await Promise.all(publications.map((publication) => Promise.resolve().then(() => {
+        if (typeof publication.getRTCStatsReport === 'function') return publication.getRTCStatsReport();
+        return publication.track?.getRTCStatsReport?.();
+      }).catch(() => null)));
+      const stats = reports.filter(Boolean).flatMap((report) => report?.values ? [...report.values()] : []);
+      const pairs = stats.filter((item) => item.type === 'candidate-pair' && (item.selected || item.nominated || item.state === 'succeeded'));
       const pair = pairs[0] || stats.find((item) => item.type === 'candidate-pair');
-      const inbound = stats.filter((item) => item.type === 'inbound-rtp' && item.kind === 'audio');
-      const outbound = stats.filter((item) => item.type === 'outbound-rtp' && item.kind === 'audio');
-      const packetCount = inbound.reduce((sum, item) => sum + (item.packetsReceived || 0) + (item.packetsLost || 0), 0);
-      const lost = inbound.reduce((sum, item) => sum + (item.packetsLost || 0), 0);
-      const jitter = inbound.map((item) => item.jitter).filter((value) => Number.isFinite(value));
-      const remoteRtt = outbound.map((item) => item.remoteRoundTripTime).filter((value) => Number.isFinite(value));
-      const rtt = Number.isFinite(pair?.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : (remoteRtt[0] ? Math.round(remoteRtt[0] * 1000) : null);
+      const inbound = stats.filter((item) => item.type === 'inbound-rtp' && (item.kind === 'audio' || item.mediaType === 'audio'));
+      const packetCount = inbound.reduce((sum, item) => sum + (Number(item.packetsReceived) || 0) + (Number(item.packetsLost) || 0), 0);
+      const lost = inbound.reduce((sum, item) => sum + (Number(item.packetsLost) || 0), 0);
+      const jitter = inbound.map((item) => Number(item.jitter)).filter(Number.isFinite);
+      const rtt = Number.isFinite(Number(pair?.currentRoundTripTime)) ? Math.round(Number(pair.currentRoundTripTime) * 1000) : null;
       const jitterMs = jitter.length ? Math.round(Math.max(...jitter) * 1000) : null;
       const loss = packetCount ? Number((lost / packetCount * 100).toFixed(2)) : null;
-      if (rtt !== null) state.voiceMetrics.rtt = rtt;
-      if (jitterMs !== null) state.voiceMetrics.jitter = jitterMs;
-      if (loss !== null) state.voiceMetrics.packetLoss = loss;
+      state.voiceMetrics = { ...state.voiceMetrics, rtt, jitter: jitterMs, packetLoss: loss };
       state.voiceApiState = 'live telemetry';
       render(true);
-    } catch (error) {
-      voiceLog('RTC stats unavailable: ' + error.message, 'orange');
-    }
+    } catch { /* Stats are optional and remain null until a publication reports them. */ }
   };
   sample();
   state.voiceStatsTimer = window.setInterval(sample, 1500);
@@ -1409,6 +1436,8 @@ async function startDemoCall(direction) {
   const track = await requestMicrophoneTrack();
   if (attempt !== callAttempt) { track?.stop(); return; }
   if (!track) {
+    window.clearTimeout(agentJoinTimeout);
+    agentJoinTimeout = null;
     state.voiceCallStatus = 'error';
     state.voiceStatus = 'error';
     render(true);
@@ -1427,6 +1456,8 @@ async function startDemoCall(direction) {
     if (attempt === callAttempt) await connectLiveKit(session, track, attempt);
     else track.stop();
   } catch (error) {
+    window.clearTimeout(agentJoinTimeout);
+    agentJoinTimeout = null;
     track.stop();
     if (attempt !== callAttempt) return;
     if (state.voiceSession) await finishVoiceCall('connect_failed', false);
