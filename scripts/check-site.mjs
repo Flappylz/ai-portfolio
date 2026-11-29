@@ -60,7 +60,7 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
   failed = true;
 }
 
-for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'football-leo.png', 'football-leo-speaking.png']) {
+for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'football-leo.png', 'football-leo-speaking.png', 'companion-xiaoman.svg']) {
   try {
     const info = await stat(`public/assets/avatars/${avatar}`);
     if (!info.isFile() || info.size < 1000) throw new Error('invalid avatar asset');

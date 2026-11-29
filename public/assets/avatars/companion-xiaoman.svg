@@ -1,0 +1,38 @@
+<svg width="720" height="880" viewBox="0 0 720 880" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">小满 · 玫瑰色数字人</title>
+  <desc id="desc">由玫瑰色几何光环、面部轮廓和肩部构成的抽象数字人形象</desc>
+  <defs>
+    <linearGradient id="bg" x1="96" y1="56" x2="634" y2="824" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#351A38"/>
+      <stop offset="0.48" stop-color="#6B2A5C"/>
+      <stop offset="1" stop-color="#E584B7"/>
+    </linearGradient>
+    <linearGradient id="face" x1="250" y1="178" x2="492" y2="610" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD9EC"/>
+      <stop offset="1" stop-color="#F09AC7"/>
+    </linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="720" height="880" rx="44" fill="url(#bg)"/>
+  <path d="M84 706C144 594 252 546 360 546C468 546 576 594 636 706V880H84V706Z" fill="#24192E" opacity=".82"/>
+  <path d="M113 676C172 590 262 556 360 556C458 556 548 590 607 676" stroke="#FFB3D8" stroke-opacity=".42" stroke-width="3"/>
+  <circle cx="360" cy="360" r="264" stroke="#FF9CCB" stroke-opacity=".22" stroke-width="3"/>
+  <circle cx="360" cy="360" r="222" stroke="#FFC6E4" stroke-opacity=".34" stroke-width="2" stroke-dasharray="8 18"/>
+  <circle cx="532" cy="212" r="15" fill="#FFB8DB" filter="url(#glow)"/>
+  <circle cx="178" cy="468" r="8" fill="#FFB8DB" opacity=".8"/>
+  <path d="M255 257C281 186 344 154 412 170C485 187 516 259 500 365C486 459 429 535 360 544C291 535 234 459 220 365C213 323 225 284 255 257Z" fill="url(#face)"/>
+  <path d="M226 328C206 248 245 178 321 150C405 119 500 166 520 259C487 218 442 204 384 214C322 224 275 264 226 328Z" fill="#2B1A35"/>
+  <path d="M275 332C299 314 326 314 348 332" stroke="#6B2A5C" stroke-width="12" stroke-linecap="round"/>
+  <path d="M373 332C395 314 422 314 446 332" stroke="#6B2A5C" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="315" cy="340" r="8" fill="#34172E"/><circle cx="405" cy="340" r="8" fill="#34172E"/>
+  <path d="M353 359C345 387 346 406 363 413" stroke="#B65A8B" stroke-width="8" stroke-linecap="round"/>
+  <path d="M319 444C344 462 382 462 407 444" stroke="#7C2C62" stroke-width="11" stroke-linecap="round"/>
+  <path d="M249 536C280 565 317 581 360 581C403 581 440 565 471 536L521 624H199L249 536Z" fill="#E66AA5"/>
+  <path d="M204 624H516L574 880H146L204 624Z" fill="#311A36"/>
+  <path d="M360 604V824" stroke="#FF9CCB" stroke-opacity=".38" stroke-width="3"/>
+  <path d="M174 720H546" stroke="#FF9CCB" stroke-opacity=".22" stroke-width="2" stroke-dasharray="10 14"/>
+  <text x="360" y="818" fill="#FFE3F1" fill-opacity=".9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24" letter-spacing="5" text-anchor="middle">XIAOMAN / 03</text>
+</svg>

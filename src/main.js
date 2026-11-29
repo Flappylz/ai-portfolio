@@ -133,7 +133,7 @@ function resumeLink() {
 
 function appCard(item) {
   const isCompanion = item.id === 'companion';
-  return '<article class="app-card" data-app-route="' + esc(item.route) + '">' +
+  return '<article class="app-card' + (isCompanion ? ' companion' : '') + '" data-app-route="' + esc(item.route) + '">' +
     '<div class="app-card-art ' + esc(item.avatar?.accent || 'cyan') + '"><span>' + esc(item.number) + ' / ' + esc(item.type || 'VOICE') + '</span><b>' + esc(item.avatar?.roleCode || 'VOICE / 00') + '</b><div class="app-art-grid"></div><img src="' + asset(item.avatar?.image || '') + '" alt="" loading="lazy"><i></i><i></i><i></i></div>' +
     '<div class="app-card-body"><div class="app-card-head"><span class="app-type">' + esc(item.avatar?.shortRole || 'Voice Agent') + '</span><span class="app-status">' + (isCompanion ? '非 LiveKit · 天工方案' : 'LIVE DEMO') + '</span></div>' +
     '<h3>' + esc(item.productTitle) + '</h3><p>' + esc(item.value) + '</p>' +
@@ -209,8 +209,8 @@ function projectsView(id) {
 }
 
 function companionCaseView() {
-  return '<article class="portfolio-case"><header><div><span class="case-index">04</span><h2>电子女友 · 小满</h2><p>' + esc(companionProject.value) + '</p></div><a class="button primary" href="' + companionProject.route + '">进入数字人舞台 <span aria-hidden="true">↗</span></a></header>' +
-    '<div class="case-sections"><section><h3>产品判断</h3><p>将陪伴体验拆成可观察的状态、动作、字幕和事件，让面试官能沿着一段互动看到产品与技术边界。</p></section><section><h3>技术路线</h3><p>浏览器舞台负责 Sandbox 体验，服务端适配 Vidu S2 Live 会话和短期 RTC 凭证，密钥不下发到前端。</p></section><section><h3>交付边界</h3><p>没有 Vidu 凭证时完整走模拟演示，并在界面中标明 SANDBOX。接入真实服务后再展示 LIVE · VIDU S2。</p></section><section><h3>当前状态</h3><p>第 1 步完成数据、作品卡片和独立路由。Web 舞台与服务端适配器将在后续阶段补齐。</p></section></div></article>';
+  return '<article class="portfolio-case"><header><div><span class="case-index">03</span><h2>电子女友 · 小满</h2><p>' + esc(companionProject.value) + '</p></div><a class="button primary" href="' + companionProject.route + '">进入数字人舞台 <span aria-hidden="true">↗</span></a></header>' +
+    '<div class="case-sections"><section><h3>产品判断</h3><p>将陪伴体验拆成可观察的状态、动作、字幕和事件，让面试官能沿着一段互动看到产品与技术边界。</p></section><section><h3>技术路线</h3><p>浏览器舞台负责 Sandbox 体验，服务端适配 Vidu S2 Live 会话和短期 RTC 凭证，密钥不下发到前端。</p></section><section><h3>交付边界</h3><p>没有 Vidu 凭证时完整走模拟演示，并在界面中标明 SANDBOX。接入真实服务后再展示 LIVE · VIDU S2。</p></section><section><h3>公开能力</h3><p>数字人窗口、动作队列、实时字幕、状态切换和事件轨迹均可在公开舞台中体验。</p></section></div></article>';
 }
 
 function methodView() {

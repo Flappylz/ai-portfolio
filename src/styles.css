@@ -987,6 +987,21 @@ body.mission-control-route::before {
   .mission-control-route *, .voice-demo-route .caller-orb, .voice-demo-route .caller-orb .avatar-rings i { animation: none !important; transition-duration: .01ms !important; }
 }
 
+/* Companion lab identity. Its rose spectrum and abstract avatar keep the
+   third card distinct from the two LiveKit call scenarios. */
+.mission-control-route .app-card-art.rose {
+  background: radial-gradient(circle at 52% 38%, rgba(255, 157, 205, .25), transparent 28%), linear-gradient(145deg, #331a37, #160e20);
+}
+.mission-control-route .app-card-art.rose > b,
+.mission-control-route .app-card.companion .app-status,
+.mission-control-route .app-card.companion .app-open { color: #ff9dce; }
+.mission-control-route .app-card.companion { border-color: #6d3b63; }
+.mission-control-route .app-card.companion:hover,
+.mission-control-route .app-card.companion:focus-within { border-color: #ff9dce; box-shadow: 0 18px 60px rgba(31, 9, 28, .6), 0 0 34px rgba(255, 157, 205, .12); }
+.mission-control-route .app-card-art.rose img { width: 68%; filter: saturate(.96) contrast(1.04) drop-shadow(0 0 26px rgba(255, 157, 205, .25)); }
+.mission-control-route .app-card-art.rose i { background: #ff9dce; box-shadow: 0 0 14px #ff9dce; }
+.mission-control-route .app-card.companion .app-card-signal strong { color: #ffb9da; }
+
 @media (min-width: 960px) {
   .voice-demo-route .voice-observe-panel { grid-column: auto; }
 }
