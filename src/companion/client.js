@@ -62,7 +62,8 @@ function appendQuery(url, params) {
 let aliRtcSdkPromise;
 function loadAliRtcSdk() {
   if (globalThis.AliRtcEngine || globalThis.AliRTC?.AliRtcEngine) return Promise.resolve(true);
-  const src = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ALIRTC_SDK_URL : '';
+  const src = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ALIRTC_SDK_URL)
+    || 'https://g.alicdn.com/apsara-media-box/imp-web-rtc/7.3.4/aliyun-rtc-sdk.js';
   if (!src || typeof document === 'undefined') return Promise.resolve(false);
   aliRtcSdkPromise ||= new Promise((resolve) => {
     const script = document.createElement('script');
