@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-mono';
 import { createVoiceSettings, newVoiceSettings } from './voice-settings.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
+import { createCompanionClient } from './companion/client.js';
 import { ConnectionState, Room, RoomEvent, createLocalAudioTrack } from 'livekit-client';
 
 const app = document.querySelector('#app');
@@ -124,9 +125,25 @@ const companionState = {
   actionLabel: '待机',
   input: '',
   startedAt: null,
+  runtimeLabel: 'SANDBOX / SIMULATED',
+  fallbackReason: '',
 };
 let companionSpeech = null;
 let companionSandbox;
+let companionClient;
+
+function ensureCompanionClient() {
+  if (companionClient) return companionClient;
+  companionClient = createCompanionClient({
+    fallbackProvider: {
+      startSession: () => ensureCompanionSandbox().startSession(),
+      chat: (payload) => ensureCompanionSandbox().chat(typeof payload === 'string' ? payload : payload?.text),
+      queueAction: (action) => ensureCompanionSandbox().queueAction(action),
+      endSession: () => ensureCompanionSandbox().endSession(),
+    },
+  });
+  return companionClient;
+}
 function playCompanionSpeech(text) {
   if (!text || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
@@ -240,11 +257,11 @@ function companionView() {
   const status = companionStatusLabel();
   const latency = companionState.latency == null ? '—' : companionState.latency + ' ms';
   return shell('<section class="companion-stage section-pad" data-companion-status="' + companionState.status + '">' +
-    '<header class="companion-topbar"><div><span class="section-label">TIANGONG / VIDU S2 / LAB</span><h1>电子女友 · 小满</h1><p>桌面陪伴型实时语音数字人 · Web Sandbox</p></div><div class="companion-topbar-status"><span class="companion-mode-chip">SANDBOX / SIMULATED</span><span class="companion-connection"><i></i>' + (companionState.connected ? '已连线' : '未连接') + '</span><span>首字延迟 <b>' + latency + '</b></span></div></header>' +
+    '<header class="companion-topbar"><div><span class="section-label">TIANGONG / VIDU S2 / LAB</span><h1>电子女友 · 小满</h1><p>桌面陪伴型实时语音数字人 · Web Sandbox</p></div><div class="companion-topbar-status"><span class="companion-mode-chip">' + esc(companionState.runtimeLabel) + '</span><span class="companion-connection"><i></i>' + (companionState.connected ? '已连线' : '未连接') + '</span><span>首字延迟 <b>' + latency + '</b></span></div></header>' +
     '<div class="companion-workspace"><aside class="companion-side companion-side-left"><div class="companion-side-kicker">SESSION</div><strong>' + esc(companionState.sessionId || 'sandbox_xiaoman') + '</strong><span>浏览器本地会话</span><div class="companion-side-rule"></div><div class="companion-side-kicker">STATE MACHINE</div><ol class="companion-state-list">' + ['idle','listening','thinking','speaking','ended'].map((state) => '<li class="' + (companionState.status === state ? 'active' : '') + '"><b>' + (state === 'idle' ? '01' : state === 'listening' ? '02' : state === 'thinking' ? '03' : state === 'speaking' ? '04' : '05') + '</b><span>' + ({ idle:'待机', listening:'聆听', thinking:'思考', speaking:'播报', ended:'结束' }[state]) + '</span></li>').join('') + '</ol></aside>' +
     '<section class="companion-center"><div class="companion-window-head"><span>DESKTOP COMPANION / 03</span><span>' + status + '</span></div><div class="companion-avatar-window ' + companionState.status + ' action-' + esc(companionState.action) + '"><div class="companion-window-grid"></div><div class="companion-orbit orbit-one"></div><div class="companion-orbit orbit-two"></div><img src="' + asset('assets/avatars/companion-xiaoman.svg') + '" alt="小满，玫瑰色抽象数字人" width="720" height="880" fetchpriority="high"><div class="companion-avatar-badge"><span>小满</span><b>' + status + '</b></div><div class="companion-breath-indicator"><i></i><i></i><i></i></div></div><div class="companion-subtitles' + (companionState.subtitles ? '' : ' hidden') + '"><div class="companion-subtitle-row user"><span>你</span><p>' + esc(companionState.subtitleUser || '点击麦克风开始说话，或使用下方文字入口。') + '</p></div><div class="companion-subtitle-row assistant"><span>小满</span><p>' + esc(companionState.subtitleAssistant) + '</p></div></div><div class="companion-floating-dock"><button type="button" class="companion-dock-button ' + (companionState.status === 'listening' ? 'active' : '') + '" data-companion-mic aria-label="开始或停止语音">⌁<small>麦克风</small></button><button type="button" class="companion-dock-button" data-companion-action-toggle aria-expanded="' + companionState.actionOpen + '" aria-label="动作">✦<small>动作</small></button><button type="button" class="companion-dock-button" data-companion-subtitles aria-pressed="' + companionState.subtitles + '" aria-label="字幕">文<small>字幕</small></button><button type="button" class="companion-dock-button danger" data-companion-hangup aria-label="结束 Sandbox">×<small>结束</small></button></div></section>' +
     '<aside class="companion-side companion-side-right"><div class="companion-panel-title"><div><span class="section-label">LIVE CONSOLE</span><h2>互动轨迹</h2></div><span class="companion-live-dot">LIVE</span></div><div class="companion-action-panel ' + (companionState.actionOpen ? 'open' : '') + '"><div class="companion-panel-label">动作指令</div><div class="companion-actions-grid">' + actionButtons + '</div></div><div class="companion-conversation"><div class="companion-panel-label">实时会话</div><div class="companion-messages">' + messages + '</div><div class="companion-input-row"><input data-companion-input value="' + esc(companionState.input) + '" placeholder="输入一句话体验 Sandbox"><button type="button" data-companion-send>发送</button></div></div><div class="companion-events"><div class="companion-panel-label">事件流 · ' + companionState.events.length + '</div><ul>' + events + '</ul></div></aside></div>' +
-    '<footer class="companion-footer"><span><i></i> Sandbox 语音、字幕、动作和事件均在浏览器内完成</span><span>无 Vidu Key · 无外部凭证 · 可完整体验</span></footer></section>');
+    '<footer class="companion-footer"><span><i></i> ' + (companionState.runtimeLabel.startsWith('LIVE') ? 'Vidu S2 会话由服务端适配层创建，浏览器不接触 API Key' : 'Sandbox 语音、字幕、动作和事件均在浏览器内完成') + '</span><span>' + (companionState.fallbackReason ? esc(companionState.fallbackReason) : '无 Vidu Key · 无外部凭证 · 可完整体验') + '</span></footer></section>');
 }
 
 function aboutView() {
@@ -302,7 +319,20 @@ function companionRender() {
   bindCompanionEvents();
 }
 function companionConnect() {
-  void ensureCompanionSandbox().startSession().then(() => companionRender());
+  const transport = ensureCompanionClient();
+  if (!transport.runtimeConfigured) {
+    void ensureCompanionSandbox().startSession().then(() => companionRender());
+    return;
+  }
+  void transport.createSession({ mode: 'live', avatarId: 'companion-xiaoman', model: 'vidu-s2' }).then(async (session) => {
+    companionState.runtimeLabel = session.mode === 'live' ? 'LIVE · VIDU S2' : 'SANDBOX / SIMULATED';
+    companionState.fallbackReason = session.fallbackReason || '';
+    companionState.sessionId = session.sessionId || companionState.sessionId;
+    companionEvent('session', session.mode === 'live' ? 'Vidu Live 会话已创建' : '已降级到 Sandbox', session.mode === 'live' ? 'cyan' : 'orange');
+    if (session.mode === 'live') transport.connectEvents(session.sessionId);
+    else await ensureCompanionSandbox().startSession();
+    companionRender();
+  });
 }
 function companionReply(text) {
   const value = String(text || '').trim();
