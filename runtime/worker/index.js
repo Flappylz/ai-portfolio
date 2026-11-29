@@ -91,6 +91,7 @@ function normalizeVoiceConfig(input, models) {
   const schedule = normalizedSchedule(draft.chunkSchedule);
   const endpointMinMs = boundedInteger(draft.endpointMinMs, 100, 3000, 400);
   return {
+    systemPrompt: String(draft.systemPrompt || '').trim().slice(0, 8000),
     ...settings,
     deepTimeoutMs: boundedInteger(draft.deepTimeoutMs, 500, 12000, 5000),
     speculativeLookup: draft.speculativeLookup !== false,

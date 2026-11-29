@@ -141,6 +141,7 @@ function resolveTtsModel(requested) {
 
 function normalizeVoiceConfig(input = {}) {
   return {
+    systemPrompt: typeof input.systemPrompt === 'string' ? input.systemPrompt.trim().slice(0, 8000) : '',
     vad: ['silero_vad', 'server_vad', 'semantic_vad'].includes(input.vad) ? input.vad : 'silero_vad',
     noiseReduction: input.noiseReduction !== false,
     allowInterruption: input.allowInterruption !== false,

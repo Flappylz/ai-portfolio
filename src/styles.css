@@ -214,6 +214,13 @@ p { color: var(--muted); line-height: 1.65; }
 .settings-disclosure-body label { display: grid; gap: 5px; color: #9aabc0; font: 12px "IBM Plex Mono", monospace; }.settings-disclosure-body select, .settings-disclosure-body input:not([type="range"]), .settings-disclosure-body textarea { width: 100%; min-height: 34px; padding: 8px 9px; border: 1px solid rgba(218,231,248,.16); border-radius: 9px; color: #eef5fd; background: rgba(7, 17, 29, .86); font-size: 12px; }.settings-disclosure-body textarea { min-height: 62px; resize: vertical; line-height: 1.45; }.settings-disclosure-body input[type="range"] { width: 100%; accent-color: var(--accent); }.settings-disclosure-body output { float: right; color: var(--mint); font: 12px "IBM Plex Mono", monospace; }.toggle-field { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; min-height: 29px; }.toggle-field input { width: 36px; height: 20px; accent-color: var(--mint); }.settings-delivery-note { padding: 10px; border: 1px solid rgba(35,201,162,.22); border-radius: 11px; background: rgba(35,201,162,.06); }.settings-delivery-note span, .field-kicker { color: var(--mint); font: 12px "IBM Plex Mono", monospace; letter-spacing: .08em; }.settings-delivery-note p { margin: 5px 0 0; color: #8ea1b8; font-size: 12px; line-height: 1.5; }.voice-preview-block { display: grid; gap: 7px; padding: 10px; border: 1px dashed rgba(218,231,248,.18); border-radius: 10px; background: rgba(255,255,255,.025); }.voice-preview-button { min-height: 34px; border: 0; border-radius: 9px; color: var(--navy); background: var(--lime); cursor: pointer; font-size: 12px; font-weight: 700; }.voice-preview-button:hover { background: #d5f66a; }
 
 .voice-samples { display: grid; gap: 6px; margin-top: 9px; }.voice-samples button { padding: 8px 9px; border: 1px solid var(--navy-line); border-radius: 9px; color: #cddbf0; background: rgba(255,255,255,.04); cursor: pointer; text-align: left; font-size: 12px; }.voice-samples button:hover { border-color: var(--accent-2); background: rgba(99,91,255,.14); }
+.settings-selection-summary, .model-voice-panel { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(35, 201, 162, .22); border-radius: 11px; background: rgba(35, 201, 162, .05); }
+.settings-selection-summary span, .settings-selection-summary small, .model-voice-panel-head small { color: var(--quiet); font-size: 11px; line-height: 1.45; }
+.settings-selection-summary b { color: var(--ink); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.model-voice-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.model-voice-panel-head > div { display: grid; gap: 4px; min-width: 0; }
+.model-voice-panel-head strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.model-voice-badge { flex: 0 0 auto; padding: 4px 7px; border: 1px solid rgba(35, 201, 162, .34); border-radius: 999px; color: var(--mint); font: 10px "IBM Plex Mono", monospace; }
 .voice-composer { margin-top: 10px; }.voice-composer textarea { width: 100%; min-height: 72px; padding: 10px; border: 1px solid var(--navy-line); border-radius: 11px; color: #eef5fd; background: rgba(3,10,18,.42); resize: vertical; font-size: 12px; }.voice-actions { display: flex; justify-content: flex-end; margin-top: 7px; }.button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 13px; border: 0; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 600; }.button.primary { color: var(--white); background: var(--accent); }.button.primary:hover { background: #5148ed; }
 
 /* Detail pages keep the same scroll-as-pages behavior. */
@@ -832,6 +839,10 @@ body.voice-demo-route {
   color: var(--muted);
   background: #0c1622;
 }
+.voice-demo-route .voice-settings-dialog .settings-selection-summary,
+.voice-demo-route .voice-settings-dialog .model-voice-panel { border-color: #31526f; background: #112332; }
+.voice-demo-route .voice-settings-dialog .settings-selection-summary b,
+.voice-demo-route .voice-settings-dialog .model-voice-panel-head strong { color: #e9f1fa; }
 .voice-demo-route .voice-settings-dialog .voice-catalog-empty strong { color: var(--ink); }
 .voice-demo-route .voice-settings-dialog [data-preview-status] { margin: 0; }
 .voice-demo-route .voice-settings-dialog [data-preview-status]:empty { display: none; }

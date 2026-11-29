@@ -427,7 +427,11 @@ export default defineAgent({
       }
     };
 
+    const customSystemPrompt = typeof voiceConfig.systemPrompt === 'string'
+      ? voiceConfig.systemPrompt.trim().slice(0, 8000)
+      : '';
     const baseInstructions = [
+        customSystemPrompt,
         '你是一个交付级 Voice Agent。你的回答短、自然、可打断，先听清再回答。',
         useGroundedFastPath
           ? '第一句就直接回答听到的问题，或提出一个具体的澄清问题。把最有用的已知事实放在前面。不要说请稍等、我先查一下、我先核对等等待话术。'
@@ -441,7 +445,7 @@ export default defineAgent({
         scenario.knowledge,
         `声音表现：语气 ${choice(voiceConfig.tone, ['neutral', 'warm', 'professional', 'energetic'], 'neutral')}；情绪 ${choice(voiceConfig.emotion, ['neutral', 'calm', 'happy', 'empathetic'], 'neutral')}；保持短句、自然停顿和可打断。`,
         `当前场景：${meta.scenario || 'carrier'}；方向：${meta.direction || scenario.direction}。请以 BCP-47 语言 ${language} 回复。`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
 
     const slowLane = {
       lookup: async () => null,
