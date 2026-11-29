@@ -416,6 +416,7 @@ function voiceScenarioView(id) {
     : state.voiceStatus === 'thinking' ? (state.voiceStep >= 3 ? 4 : 3)
     : state.voiceStatus === 'speaking' ? 5
     : state.voiceStep >= scenario.workflow.length ? 6
+    : state.voiceStatus === 'connected' ? Math.min(Math.max(state.voiceStep, 1), 5)
     : Math.min(1 + Math.max(0, state.voiceStep), 5);
   const pipelineCurrent = pipelineStages[pipelineIndex] || pipelineStages[0];
   const pipelineStrip = '<div class="architecture-live-strip" aria-label="当前技术架构节点"><div class="architecture-live-head"><span>ARCHITECTURE NOW</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>当前事件</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><i>' + stage[0] + '</i><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
