@@ -1,11 +1,33 @@
+const fallbackLanguages = [
+  ['en', 'English'], ['zh', '中文'], ['ja', '日本語'], ['de', 'Deutsch'], ['hi', 'हिन्दी'],
+  ['fr', 'Français'], ['ko', '한국어'], ['pt', 'Português'], ['it', 'Italiano'], ['es', 'Español'],
+  ['ru', 'Русский'], ['id', 'Bahasa Indonesia'], ['nl', 'Nederlands'], ['tr', 'Türkçe'], ['fil', 'Filipino'],
+  ['pl', 'Polski'], ['sv', 'Svenska'], ['bg', 'Български'], ['ro', 'Română'], ['ar', 'العربية'],
+  ['cs', 'Čeština'], ['el', 'Ελληνικά'], ['fi', 'Suomi'], ['ms', 'Bahasa Melayu'], ['sk', 'Slovenčina'],
+  ['da', 'Dansk'], ['uk', 'Українська'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['hu', 'Magyar'],
+  ['no', 'Norsk'], ['vi', 'Tiếng Việt']
+].map(([code, name]) => ({ code, name }));
+
 const fallbackModels = {
   llmModels: [{ id: 'openai/gpt-6.1-sol', name: 'GPT-6.1 Sol', reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'] }],
-  asrModels: [{ id: 'openai/gpt-live-transcribe', name: 'GPT Live Transcribe' }],
+  asrModels: [{ id: 'openai/gpt-live-transcribe', name: 'GPT Live Transcribe', capabilities: { prompt: true, keyterms: true, noiseReduction: true, sampleRate: true, chunkMs: true, timestamps: true } }],
   ttsModels: [{
     id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5', live: true, transport: 'websocket',
-    languages: [{ code: 'zh', name: '中文' }], capabilities: { style: false, speed: true, speakerBoost: true }
+    languages: fallbackLanguages, outputFormats: ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_64', 'mp3_44100_128', 'mp3_44100_192'],
+    capabilities: { stability: true, similarity: true, style: false, speed: true, speakerBoost: true, chunkSchedule: true, autoMode: true, ssml: true, pronunciationDictionaries: true }
   }]
 };
+
+// These are public ElevenLabs voice IDs. They make the selector immediately
+// usable while the live catalog is loading or temporarily unavailable.
+const fallbackVoices = [
+  { id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George · Warm storyteller', language: 'en', accent: 'british', category: 'premade', selectable: true, previewUrl: null },
+  { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah · Reassuring support', language: 'en', accent: 'american', category: 'premade', selectable: true, previewUrl: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/EXAVITQu4vr4xnSDxMaL/01a3e33c-6e99-4ee7-8543-ff2216a32186.mp3' },
+  { id: 'CwhRBWXzGAHq8TQ4Fs17', name: 'Roger · Casual and resonant', language: 'en', accent: 'american', category: 'premade', selectable: true, previewUrl: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/CwhRBWXzGAHq8TQ4Fs17/58ee3ff5-f6f2-4628-93b8-e38eb31806b0.mp3' },
+  { id: 'FGY2WhTYpPnrIDTdsKH5', name: 'Laura · Bright and expressive', language: 'en', accent: 'american', category: 'premade', selectable: true, previewUrl: null },
+  { id: 'IKne3meq5aSn9XLyUdCD', name: 'Charlie · Deep and energetic', language: 'en', accent: 'australian', category: 'premade', selectable: true, previewUrl: null },
+  { id: 'VtTGNw72DbJA62reEykj', name: 'SCCCFemaleArabic · Arabic support', language: 'ar', accent: 'ar-saudi', category: 'cloned', selectable: true, previewUrl: null }
+];
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -110,14 +132,16 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
 
   function voiceList() {
     const current = read().voiceId;
-    return '<p class="voice-catalog-status" role="status">' + escape(voiceStatus) + '</p>' +
-      '<ul class="voice-catalog-list" aria-label="音色结果">' + voices.map((voice) => {
+    const list = voices.length
+      ? '<ul class="voice-catalog-list" aria-label="音色结果">' + voices.map((voice) => {
         const subtitle = [voice.language, voice.accent, voice.category].filter(Boolean).join(' · ');
         return '<li><div><strong>' + escape(voice.name) + '</strong><small>' + escape(subtitle) + '</small></div>' +
           (voice.selectable ? '<button type="button" data-pick-voice="' + escape(voice.id) + '" aria-pressed="' + (current === voice.id) + '">' + (current === voice.id ? '已选' : '选择') + '</button>' :
           '<small>需加入 ElevenLabs 账号</small>') +
           (voice.previewUrl ? '<button type="button" data-sample-voice="' + escape(voice.id) + '">样音</button>' : '') + '</li>';
-      }).join('') + '</ul>' +
+      }).join('') + '</ul>'
+      : '<div class="voice-catalog-empty"><strong>当前筛选没有音色</strong><span>清空语种、口音或搜索条件后重新加载。</span></div>';
+    return '<p class="voice-catalog-status" role="status">' + escape(voiceStatus) + '</p>' + list +
       (nextCursor != null ? '<button type="button" data-more-voices>加载更多</button>' : '');
   }
 
@@ -127,13 +151,16 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
     const scroll = previous?.scrollTop;
     const groups = new Set([...dialog.querySelectorAll('[data-settings-group][open]')].map((node) => node.dataset.settingsGroup));
     const activeKey = dialog.contains(document.activeElement) ? document.activeElement.dataset.settingsKey : null;
-    if (!previous) ['basic', 'llm', 'asr', 'tts', 'call'].forEach((id) => groups.add(id));
+    if (!previous) groups.add('basic');
     const current = read();
     const config = current.voiceConfig;
     const model = catalog.ttsModels.find((item) => item.id === current.ttsModel);
     const optionsForLanguage = (entries) => [...new Map(entries.map((item) => [item.code, localeName(item)]))];
     const languages = optionsForLanguage(model?.languages ?? []);
     const allLanguages = optionsForLanguage(catalog.ttsModels.flatMap((item) => item.languages || []));
+    fallbackLanguages.forEach((item) => {
+      if (!allLanguages.some(([code]) => code === item.code)) allLanguages.push([item.code, localeName(item)]);
+    });
     if (!allLanguages.some(([code]) => code === current.language)) allLanguages.unshift([current.language, current.language]);
     const capabilities = model?.capabilities || {};
     const asr = catalog.asrModels.find((item) => item.id === current.asrModel)?.capabilities || {};
@@ -249,7 +276,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
     const ticket = ++voiceRequest;
     const cursor = nextCursor;
     if (!append) { voices = []; nextCursor = null; }
-    voiceStatus = '正在载入音色…';
+    voiceStatus = '正在载入 ElevenLabs 音色…';
     replaceVoiceList();
     try {
       const params = new URLSearchParams({ scope, search: query, language: voiceLanguage, accent: voiceAccent });
@@ -260,10 +287,20 @@ export function createVoiceSettings({ endpoint, read, change, scenario }) {
       if (ticket !== voiceRequest) return;
       voices = [...voices, ...result.voices];
       nextCursor = result.nextCursor;
-      voiceStatus = voices.length ? '' : '没有符合条件的音色';
+      voiceStatus = voices.length ? '已连接 ElevenLabs · 已加载 ' + voices.length + ' 个音色' : '没有符合条件的音色';
     } catch (error) {
       if (ticket !== voiceRequest) return;
-      voiceStatus = '音色暂时无法加载 · ' + error.message;
+      const fallback = fallbackVoices.filter((voice) => {
+        const languageMatch = !voiceLanguage || voice.language === voiceLanguage;
+        const accentMatch = !voiceAccent || voice.accent.toLowerCase().includes(voiceAccent.toLowerCase());
+        const queryMatch = !query || (voice.name + ' ' + voice.language + ' ' + voice.accent).toLowerCase().includes(query.toLowerCase());
+        return languageMatch && accentMatch && queryMatch;
+      });
+      voices = append ? [...voices, ...fallback] : fallback;
+      nextCursor = null;
+      voiceStatus = fallback.length
+        ? '服务端目录暂时不可用 · 显示 ' + fallback.length + ' 个可试听音色'
+        : '音色暂时无法加载 · ' + error.message;
     }
     replaceVoiceList();
   }

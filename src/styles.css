@@ -456,6 +456,57 @@ body.voice-demo-route {
   font: 12px var(--mono);
   font-variant-numeric: tabular-nums;
 }
+.voice-demo-route .voice-workflow .voice-step {
+  position: relative;
+  border-color: var(--line);
+  background: #101923;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.voice-demo-route .voice-workflow .voice-step.active { border-color: #36516e; color: var(--muted); }
+.voice-demo-route .voice-workflow .voice-step.current {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent), #101923 82%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent), transparent 62%), 0 0 22px color-mix(in srgb, var(--accent), transparent 82%);
+  transform: translateY(-2px);
+}
+.voice-demo-route .voice-workflow .voice-step.current::after {
+  content: "当前节点";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  color: var(--accent);
+  font: 9px var(--mono);
+  letter-spacing: .04em;
+}
+.voice-demo-route .architecture-live-strip {
+  width: 100%;
+  margin: 12px auto 0;
+  padding: 11px 12px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 48%);
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent), #0d1723 88%), #0d1723);
+  box-shadow: inset 0 0 28px color-mix(in srgb, var(--accent), transparent 93%);
+}
+.voice-demo-route .architecture-live-head,
+.voice-demo-route .architecture-live-title,
+.voice-demo-route .architecture-live-events { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; }
+.voice-demo-route .architecture-live-head { color: var(--quiet); font: 10px var(--mono); letter-spacing: .12em; }
+.voice-demo-route .architecture-live-head b { color: var(--accent); }
+.voice-demo-route .architecture-live-title { margin-top: 5px; }
+.voice-demo-route .architecture-live-title strong { color: var(--ink); font-size: 15px; }
+.voice-demo-route .architecture-live-title span { color: var(--accent); font: 11px var(--mono); }
+.voice-demo-route .architecture-live-events { margin-top: 6px; color: var(--quiet); font: 10px var(--mono); }
+.voice-demo-route .architecture-live-events b { color: var(--muted); font-weight: 500; }
+.voice-demo-route .architecture-pipeline { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.voice-demo-route .architecture-pipeline-node { min-width: 0; display: grid; gap: 4px; padding: 6px 5px; border-top: 2px solid #273a4d; color: var(--quiet); }
+.voice-demo-route .architecture-pipeline-node i { color: var(--quiet); font: 9px var(--mono); font-style: normal; }
+.voice-demo-route .architecture-pipeline-node span { overflow: hidden; color: var(--muted); font-size: 10px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.voice-demo-route .architecture-pipeline-node.done { border-top-color: #4a6a84; }
+.voice-demo-route .architecture-pipeline-node.done i { color: var(--mint); }
+.voice-demo-route .architecture-pipeline-node.current { border-top-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 91%); }
+.voice-demo-route .architecture-pipeline-node.current i,
+.voice-demo-route .architecture-pipeline-node.current span { color: var(--accent); }
 
 .voice-demo-route .caller-orb,
 .voice-demo-route .voice-stage .caller-orb {
@@ -691,9 +742,12 @@ body.voice-demo-route {
   background: var(--navy);
 }
 .voice-demo-route .voice-settings-dialog .voice-settings-content {
+  min-width: 0;
+  min-height: 0;
   align-content: start;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   padding-block-end: max(16px, env(safe-area-inset-bottom));
 }
 .voice-demo-route .voice-settings-toolbar h2 { margin: 0; font-size: 20px; }
@@ -725,7 +779,8 @@ body.voice-demo-route {
 .voice-demo-route .voice-settings-dialog :is(select, input, textarea):disabled { opacity: .65; }
 .voice-demo-route .voice-settings-dialog :is(input[type="range"], input[type="checkbox"]) { accent-color: var(--accent); }
 .voice-demo-route .voice-settings-dialog :is(label, p) { color: var(--muted); font-size: 13px; }
-.voice-demo-route .voice-settings-dialog .settings-stack { gap: 8px; padding: 0; }
+.voice-demo-route .voice-settings-dialog .settings-stack { display: block; padding: 0; }
+.voice-demo-route .voice-settings-dialog .settings-disclosure { margin-block-end: 8px; }
 .voice-demo-route .voice-settings-dialog .settings-disclosure { border-color: var(--line); background: #101923; }
 .voice-demo-route .voice-settings-dialog .settings-disclosure > summary { min-height: 46px; }
 .voice-demo-route .voice-settings-dialog .settings-disclosure > summary span { font-size: 13px; }
@@ -768,6 +823,16 @@ body.voice-demo-route {
   background: #213951;
 }
 .voice-demo-route .voice-settings-dialog .voice-catalog-status { margin-bottom: 6px; }
+.voice-demo-route .voice-settings-dialog .voice-catalog-empty {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 9px;
+  color: var(--muted);
+  background: #0c1622;
+}
+.voice-demo-route .voice-settings-dialog .voice-catalog-empty strong { color: var(--ink); }
 .voice-demo-route .voice-settings-dialog [data-preview-status] { margin: 0; }
 .voice-demo-route .voice-settings-dialog [data-preview-status]:empty { display: none; }
 
@@ -877,13 +942,17 @@ body.mission-control-route::before {
 .voice-demo-route .agent-avatar img { width: 170%; height: 170%; object-fit: contain; object-position: center bottom; transform: translate(-22%, 10%); }
 .voice-demo-route .context-intro .scenario-icon { overflow: hidden; display: grid; place-items: center; background: #10263a; }
 .voice-demo-route .context-intro .scenario-icon img { width: 150%; height: 150%; object-fit: contain; object-position: center bottom; transform: translateY(10%); }
-.voice-demo-route .caller-orb { display: grid; place-items: end center; isolation: isolate; width: min(380px, 62vw); height: min(420px, 56vh); margin: clamp(20px, 4vh, 48px) auto 8px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; animation: avatarBreathe 4.8s ease-in-out infinite; }
-.voice-demo-route .caller-orb > img { position: relative; z-index: 3; width: 145%; height: 145%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 24px 38px rgba(51,171,218,.2)) saturate(.9); transition: transform .42s ease, filter .42s ease; }
+.voice-demo-route .caller-orb { --voice-level: 0; --voice-ripple: 1px; --voice-tilt: 0deg; --voice-state-strength: .35; display: grid; place-items: end center; isolation: isolate; width: min(380px, 62vw); height: min(420px, 56vh); margin: clamp(20px, 4vh, 48px) auto 8px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; animation: avatarBreathe 4.8s ease-in-out infinite; }
+.voice-demo-route .caller-orb .avatar-figure { position: relative; z-index: 3; width: 100%; height: 100%; display: grid; place-items: end center; transform: translate3d(0, calc(var(--voice-level) * -6px), 0) rotate(var(--voice-tilt)); transform-origin: 50% 92%; transition: transform .22s ease-out; }
+.voice-demo-route .caller-orb .avatar-figure::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 3%; width: 35%; height: 16%; transform: translateX(-50%) scaleX(calc(1 + var(--voice-level) * .18)); border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--accent), transparent 45%), transparent 70%); filter: blur(9px); opacity: calc(.18 + var(--voice-level) * .45); transition: opacity .18s ease, transform .18s ease; }
+.voice-demo-route .caller-orb .avatar-figure > img { width: 145%; height: 145%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 24px 38px rgba(51,171,218,.2)) saturate(.9); transition: transform .22s ease-out, filter .42s ease; }
 .voice-demo-route .caller-orb .avatar-rings { position: absolute; z-index: 1; inset: 14% 4% 4%; border-radius: 50%; background: radial-gradient(circle, rgba(119,220,255,.2), transparent 58%); box-shadow: 0 0 0 1px rgba(119,220,255,.2), 0 0 70px rgba(119,220,255,.22), inset 0 0 38px rgba(119,220,255,.1); }
 .voice-demo-route .caller-orb .avatar-pulse-canvas { position: absolute; z-index: 2; inset: 3% -2% -2%; width: 104%; height: 104%; pointer-events: none; }
 .voice-demo-route .caller-orb .avatar-rings i { position: absolute; inset: -8%; border: 1px solid rgba(119,220,255,.16); border-radius: 50%; animation: avatarRing 4.5s ease-out infinite; }.voice-demo-route .caller-orb .avatar-rings i:nth-child(2) { inset: 10%; animation-delay: 1.2s; }.voice-demo-route .caller-orb .avatar-rings i:nth-child(3) { inset: 24%; animation-delay: 2.4s; }
+.voice-demo-route .caller-orb .avatar-aura { position: absolute; z-index: 0; inset: 18% 12% 8%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent), transparent 72%), transparent 68%); filter: blur(calc(12px + var(--voice-ripple))); opacity: calc(.32 + var(--voice-level) * .55); transform: scale(calc(1 + var(--voice-level) * .15)); transition: opacity .18s ease, transform .18s ease, filter .18s ease; }
+.voice-demo-route .caller-orb .avatar-state-dot { position: absolute; z-index: 5; right: 12%; top: 16%; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent), transparent 78%), 0 0 24px var(--accent); opacity: calc(.35 + var(--voice-state-strength) * .65); transition: background .24s ease, opacity .24s ease, transform .18s ease; transform: scale(calc(1 + var(--voice-level) * .6)); }
 .voice-demo-route .caller-orb .avatar-code { position: absolute; z-index: 4; left: 50%; bottom: -3px; transform: translateX(-50%); color: var(--accent); font: 10px "IBM Plex Mono", monospace; letter-spacing: .14em; }
-.voice-demo-route .caller-orb.listening { animation-duration: 2.8s; }.voice-demo-route .caller-orb.listening > img { transform: translateY(-5px) scale(1.02); filter: drop-shadow(0 24px 42px rgba(119,220,255,.28)) saturate(1); }.voice-demo-route .caller-orb.thinking { animation-duration: 3.8s; }.voice-demo-route .caller-orb.thinking > img { transform: translateY(4px) rotate(.5deg); filter: drop-shadow(0 24px 42px rgba(255,180,95,.24)) saturate(.78); }.voice-demo-route .caller-orb.speaking { animation-duration: 1.05s; }.voice-demo-route .caller-orb.speaking > img { transform: translateY(-4px) scale(1.035); filter: drop-shadow(0 24px 48px rgba(119,220,255,.34)) saturate(1.06) brightness(1.06); }.voice-demo-route .caller-orb.interrupted { filter: saturate(.7); }.voice-demo-route .caller-orb.ended { opacity: .54; animation: none; }
+.voice-demo-route .caller-orb.listening { animation-duration: 2.8s; }.voice-demo-route .caller-orb.listening .avatar-figure > img { transform: translateY(-5px) scale(1.02); filter: drop-shadow(0 24px 42px rgba(119,220,255,.28)) saturate(1); }.voice-demo-route .caller-orb.thinking { animation-duration: 3.8s; }.voice-demo-route .caller-orb.thinking .avatar-figure > img { transform: translateY(4px) rotate(.5deg); filter: drop-shadow(0 24px 42px rgba(255,180,95,.24)) saturate(.78); }.voice-demo-route .caller-orb.speaking { animation-duration: 1.05s; }.voice-demo-route .caller-orb.speaking .avatar-figure > img { transform: translateY(-4px) scale(calc(1.035 + var(--voice-level) * .025)); filter: drop-shadow(0 24px 48px rgba(119,220,255,.34)) saturate(1.06) brightness(1.06); }.voice-demo-route .caller-orb.interrupted { filter: saturate(.7); }.voice-demo-route .caller-orb.ended { opacity: .54; animation: none; }
 .voice-demo-route .voice-state-caption { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -4px auto 2px; color: var(--quiet); font: 10px "IBM Plex Mono", monospace; letter-spacing: .05em; }.voice-demo-route .voice-state-caption b { color: var(--accent); font-weight: 500; }
 .voice-demo-route .call-wave { margin-top: 4px; }.voice-demo-route .call-wave i { width: 4px; min-height: 4px; background: var(--accent); }
 .voice-demo-route .call-wave.sound-active i { box-shadow: 0 0 14px var(--accent); }
@@ -983,6 +1052,8 @@ body.mission-control-route::before {
   .voice-demo-route .call-action.answer { min-width: 72px; }
   .voice-demo-route .voice-detail-pages { padding-inline: 14px; }
   .voice-demo-route .voice-detail-page { padding-block: 32px; }
+  .voice-demo-route .architecture-pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .voice-demo-route .architecture-pipeline-node span { white-space: normal; }
   .voice-demo-route .voice-settings-dialog { padding-inline: 14px; }
 }
 
