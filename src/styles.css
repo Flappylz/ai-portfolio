@@ -1002,6 +1002,65 @@ body.mission-control-route::before {
 .mission-control-route .app-card-art.rose i { background: #ff9dce; box-shadow: 0 0 14px #ff9dce; }
 .mission-control-route .app-card.companion .app-card-signal strong { color: #ffb9da; }
 
+/* Product-first home. The first viewport is an application launcher, not a
+   poster. Keep the mission-control palette while giving every entry a clear
+   action, mode and evidence path. */
+.mission-control-route .site-header { border-bottom: 1px solid var(--mission-line); }
+.mission-control-route .site-header .nav-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--mission-cyan); border-radius: 7px; color: #04111b; background: var(--mission-cyan); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.mission-control-route .site-header .nav-cta:hover { color: #04111b; background: #a3edff; }
+.mission-console { padding-top: 18px; padding-bottom: 46px; }
+.mission-hero { grid-template-columns: minmax(0, 1.15fr) minmax(380px, .85fr); gap: 26px; align-items: stretch; padding: 34px 0 30px; }
+.mission-hero h1 { max-width: 680px; margin: 10px 0 14px; font-size: clamp(44px, 5.3vw, 74px); line-height: .98; letter-spacing: -.065em; }
+.mission-hero .portfolio-lede { max-width: 600px; font-size: 15px; line-height: 1.62; }
+.mission-actions { margin-top: 20px; }
+.mission-readout { min-height: 0; padding: 17px; gap: 10px; }
+.readout-head { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.readout-status { color: var(--mission-cyan); font: 10px "IBM Plex Mono", monospace; letter-spacing: .08em; }
+.readout-status i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--mission-cyan); box-shadow: 0 0 12px var(--mission-cyan); animation: consolePulse 2.4s ease-in-out infinite; }
+.readout-entries { position: relative; z-index: 1; display: grid; gap: 7px; }
+.readout-entry { display: grid; grid-template-columns: 27px minmax(0, 1fr) 22px; align-items: center; gap: 10px; min-height: 54px; padding: 8px 9px; border: 1px solid var(--mission-line); border-radius: 7px; background: rgba(6, 20, 32, .74); transition: border-color .2s ease, transform .2s ease, background .2s ease; }
+.readout-entry:hover, .readout-entry:focus-visible { border-color: var(--mission-cyan); background: rgba(20, 50, 70, .8); transform: translateX(3px); }
+.readout-entry-index { color: var(--mission-cyan); font: 11px "IBM Plex Mono", monospace; }
+.readout-entry-copy { min-width: 0; display: grid; gap: 3px; }
+.readout-entry-copy b { overflow: hidden; color: var(--mission-text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.readout-entry-copy small { overflow: hidden; color: var(--mission-quiet); font: 10px "IBM Plex Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
+.readout-entry-arrow { color: var(--mission-cyan); font-size: 17px; text-align: right; }
+.readout-entry.amber .readout-entry-index, .readout-entry.amber .readout-entry-arrow { color: #ffb45f; }
+.readout-entry.rose .readout-entry-index, .readout-entry.rose .readout-entry-arrow { color: #ff9dce; }
+.readout-foot { position: relative; z-index: 1; color: var(--mission-quiet); font: 10px "IBM Plex Mono", monospace; letter-spacing: .06em; }
+.mission-section-head { margin-bottom: 13px; }
+.mission-section-head h2 { font-size: clamp(24px, 3.3vw, 36px); }
+.mission-control-route .app-grid { gap: 12px; }
+.mission-control-route .app-card { min-height: 406px; }
+.mission-control-route .app-card-art { height: 194px; }
+.mission-control-route .app-card-body { padding: 15px; }
+.mission-control-route .app-card h3 { margin: 14px 0 7px; font-size: 21px; }
+.mission-control-route .app-card p { font-size: 12px; line-height: 1.5; }
+.mission-proof { margin-top: 28px; padding: 18px 20px; }
+
+@media (max-width: 1080px) {
+  .mission-hero { grid-template-columns: minmax(0, 1fr) minmax(310px, .82fr); }
+}
+
+@media (max-width: 760px) {
+  .mission-control-route .site-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .mission-control-route .site-header .brand small { display: none; }
+  .mission-control-route .site-nav { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .mission-control-route .site-header .nav-cta { grid-column: 2; grid-row: 1; min-height: 36px; padding-inline: 11px; }
+  .mission-console { padding-top: 12px; padding-bottom: 34px; }
+  .mission-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px 0 20px; }
+  .mission-hero h1 { margin-top: 8px; font-size: clamp(34px, 10vw, 56px); line-height: 1.02; }
+  .mission-hero .portfolio-lede { font-size: 14px; }
+  .mission-actions { margin-top: 16px; }
+  .mission-actions .button { flex: 1 1 150px; }
+  .mission-readout { padding: 13px; }
+  .mission-section-head { margin-bottom: 10px; }
+  .mission-section-head h2 { font-size: 25px; }
+  .mission-control-route .app-card { min-height: 0; }
+  .mission-control-route .app-card-art { height: 190px; }
+  .mission-proof { margin-top: 20px; }
+}
+
 /* P2 companion Sandbox. This is a complete browser-playable stage with an
    explicit simulated boundary, a desktop-avatar window, controls, subtitles,
    action queue, and event trace. */

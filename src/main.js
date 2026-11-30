@@ -219,7 +219,7 @@ function header() {
   return '<header class="site-header"><a class="brand" href="#/" aria-label="冯良泽作品集首页">' +
     '<span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span><strong>' + brandName +
     '</strong><small>实时语音与智能呼叫中心</small></span></a><nav class="site-nav" aria-label="主导航">' +
-    links + '</nav></header>';
+    links + '</nav><a class="nav-cta" href="#/apps/voice?scenario=carrier">立即体验</a></header>';
 }
 
 function footer() {
@@ -250,9 +250,10 @@ function appCard(item) {
 
 function appLauncher() {
   const facts = portfolioStats.map(([value, label]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('');
-  return shell('<section class="mission-console section-pad"><div class="mission-topline"><span><i></i> PORTFOLIO CONTROL ROOM / 2026</span><span>02 CALLS + 01 LAB READY</span></div>' +
-    '<div class="mission-hero"><div><p class="portfolio-kicker">AI PRODUCT BUILDER · REALTIME VOICE</p><h1>把 AI 变成<br><em>可交付的通话。</em></h1><p class="portfolio-lede">两个可拨打的 Voice Agent，再加一个桌面数字人实验室，展示我如何从业务问题、角色设定和知识库，做到实时交互、可观测和可验收。</p><div class="mission-actions"><a class="button primary" href="#/apps/voice?scenario=carrier">启动第一个 Demo <span aria-hidden="true">↗</span></a><a class="button ghost" href="#/method">查看技术路线 <span aria-hidden="true">→</span></a></div></div><div class="mission-readout"><span class="readout-label">SYSTEM READOUT</span><strong>02</strong><span>voice applications + 01 companion lab</span><div class="readout-line"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>LiveKit / ElevenLabs / Vidu / Trace</small></div></div>' +
-    '<div class="mission-section-head"><div><span class="section-label">APPLICATION BAY</span><h2>两个通话场景 + 一个 AI 女友</h2></div><p>两个入口直接进入 LiveKit 通话，电子女友进入独立 Sandbox 舞台。</p></div>' +
+  const quickEntries = apps.map((item) => '<a class="readout-entry ' + esc(item.avatar?.accent || 'cyan') + '" href="' + item.route + '"><span class="readout-entry-index">' + esc(item.number) + '</span><span class="readout-entry-copy"><b>' + esc(item.productTitle) + '</b><small>' + esc(item.type === 'COMPANION' ? '桌面数字人 · Sandbox / Vidu S2' : item.type + ' · LiveKit WebRTC') + '</small></span><span class="readout-entry-arrow" aria-hidden="true">↗</span></a>').join('');
+  return shell('<section class="mission-console section-pad"><div class="mission-topline"><span><i></i> AI PRODUCT PORTFOLIO / 2026</span><span>02 CALLS + 01 LAB READY</span></div>' +
+    '<div class="mission-hero"><div><p class="portfolio-kicker">AI PRODUCT BUILDER · REALTIME VOICE</p><h1>三个可以马上体验的<br><em>AI 产品。</em></h1><p class="portfolio-lede">两个 LiveKit Voice Agent 加一个桌面数字人实验室。先体验，再沿着字幕、工作流、知识库和 Trace 看我如何把 AI 项目做成可交付产品。</p><div class="mission-actions"><a class="button primary" href="#/apps/voice?scenario=carrier">拨一通 Demo <span aria-hidden="true">↗</span></a><a class="button ghost" href="#/projects">查看作品证据 <span aria-hidden="true">→</span></a></div></div><div class="mission-readout"><div class="readout-head"><span class="readout-label">START HERE</span><span class="readout-status"><i></i> 3 APPS READY</span></div><div class="readout-entries">' + quickEntries + '</div><small class="readout-foot">LiveKit / ElevenLabs / Vidu / Trace</small></div></div>' +
+    '<div class="mission-section-head"><div><span class="section-label">体验入口</span><h2>选一个产品，直接开始。</h2></div><p>每张卡片都能进入真实交互或完整 Sandbox。体验后可查看技术路线和交付边界。</p></div>' +
     '<div class="app-grid">' + apps.map(appCard).join('') + '</div>' +
     '<div class="mission-proof"><div><span class="section-label">DELIVERY SIGNALS</span><h3>从体验到交付证据</h3><p>角色状态、ASR/TTS 字幕、RTC 指标、知识命中和完整 Trace 同时出现，面试官可以沿着一通电话看到产品决策。</p></div><dl class="portfolio-stats" aria-label="关键经历">' + facts + '</dl><div class="mission-proof-links"><a href="#/projects">查看作品拆解 →</a>' + resumeLink() + '</div></div></section>');
 }
