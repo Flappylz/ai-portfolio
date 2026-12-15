@@ -1,4 +1,5 @@
 import { defaultSystemPrompt } from './voice-defaults.js';
+import { visibleControl } from './visible-control.js';
 export { newVoiceSettings } from './voice-defaults.js';
 
 const fallbackLanguages = [
@@ -320,7 +321,10 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       dialog.addEventListener('close', () => {
         stopPreview();
         previewStatus = '';
-        trigger?.isConnected ? trigger.focus() : document.querySelector('[data-open-voice-settings]')?.focus();
+        if (trigger && !dialog.open) {
+          visibleControl(document, '[data-open-voice-settings]', trigger)?.focus();
+          trigger = null;
+        }
       });
       dialog.addEventListener('click', (event) => {
         const target = event.target.closest('button');
@@ -414,7 +418,11 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
 
   return {
     open,
-    close: () => { if (dialog?.open) dialog.close(); },
+    // Route changes give focus to the new page instead of the old dialog trigger.
+    close: () => {
+      trigger = null;
+      if (dialog?.open) dialog.close();
+    },
     modelName: (id) => englishModelName(catalog.llmModels, id),
     voiceName: (id) => id === defaultVoiceId() ? '场景默认' : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
   };

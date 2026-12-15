@@ -5,6 +5,7 @@ import './portfolio.css';
 import { accessBadge, accessLegend, appLauncher, applicationLinks, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
+import { visibleControl } from './visible-control.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
 import { aiSourcesCaseView, bindEpisode, episodeDate, stopAiSourcesAudio } from './ai-sources-case.js';
@@ -63,7 +64,7 @@ async function prepareVoiceRoute(controller) {
     probingRuntime = false;
     if (state.runtimeMode === 'sandbox') return;
     if (!runtime) {
-      enterTextSandbox('语音运行时不可达，已切换到本地 Sandbox。可以直接输入文字。');
+      enterTextSandbox('暂时无法连接语音服务，已切换到文字模拟。可以直接输入文字。');
       return;
     }
     state.voiceApiState = '语音服务就绪';
@@ -105,13 +106,13 @@ async function openVoiceSettings(button) {
   const currentRoute = voiceRouteController;
   try {
     const { createVoiceSettings } = await import('./voice-settings.js');
-    if (currentRoute.signal.aborted) return;
+    if (currentRoute.signal.aborted || textSession) return;
     settingsPanel ??= createVoiceSettings(settingsOptions);
-    const trigger = button.isConnected ? button : [...app.querySelectorAll('[data-open-voice-settings]')].find(item => item.offsetWidth);
+    const trigger = visibleControl(app, '[data-open-voice-settings]', button);
     if (trigger) settingsPanel.open(trigger);
   } catch {
-    if (currentRoute.signal.aborted) return;
-    const trigger = button.isConnected ? button : app.querySelector('[data-open-voice-settings]');
+    if (currentRoute.signal.aborted || textSession) return;
+    const trigger = visibleControl(app, '[data-open-voice-settings]', button);
     if (trigger) trigger.textContent = '设置加载失败，重试';
   }
 }
@@ -1804,10 +1805,14 @@ function beginTextDemo(notice) {
 }
 
 function enterTextSandbox(notice) {
+  const returnFromSettings = !!document.querySelector('.voice-settings-dialog[open]') ||
+    document.activeElement?.matches('[data-open-voice-settings]');
+  settingsPanel?.close();
   void finishVoiceCall('sandbox', false);
   resetDemoCall();
   beginTextDemo(notice);
   render(true);
+  if (returnFromSettings) app.querySelector('.demo-reply')?.focus({ preventScroll: true });
 }
 
 async function startDemoCall(direction) {
@@ -2241,7 +2246,7 @@ function render(preserveScroll = false) {
       const panel = app.querySelector(selector);
       if (panel && scrolls[index]) panel.scrollTop = scrolls[index];
     });
-    if (focusSelector) app.querySelector(focusSelector)?.focus({ preventScroll: true });
+    if (focusSelector) visibleControl(app, focusSelector)?.focus({ preventScroll: true });
   }
   app.querySelector('.skip-link')?.addEventListener('click', event => {
     event.preventDefault();
