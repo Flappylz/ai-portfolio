@@ -3,7 +3,10 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const mediaPattern = /^\/(?:digest\/\d{4}-(?:\d{2}-\d{2}|W\d{2})|learning\/[a-z0-9-]+\/chapter-\d{2,3})\/(?:podcast\.mp3|(?:digest|script|summary)\.md|deck\.pdf|deck\.pptx)$/;
 
 export function fileUrl(path, origin) {
-  return mediaPattern.test(path) ? origin + path : '';
+  if (typeof path !== 'string' || !mediaPattern.test(path)) return '';
+  // The recordings changed length. Version both the media cache and the
+  // playhead key, leaving archived paths and non-audio assets unchanged.
+  return origin + path + (path.endsWith('/podcast.mp3') ? '?v=chat1' : '');
 }
 export function externalUrl(value) {
   try {

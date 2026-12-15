@@ -10,7 +10,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "records:labs": "node scripts/lab-records.mjs --write",
     "generate:qr": "node scripts/generate-qr.mjs",
-    "check": "node scripts/check-site.mjs && node scripts/lab-records.mjs && node --test scripts/conversation-flows.test.mjs scripts/player-flows.test.mjs scripts/rental-flows.test.mjs scripts/knowledge.test.mjs scripts/reschedule.test.mjs scripts/evaluation.test.mjs scripts/portfolio.test.mjs scripts/text-demo.test.mjs scripts/sources.test.mjs scripts/visible-control.test.mjs scripts/session-labels.test.mjs scripts/asset-recovery.test.mjs runtime/agent/grounded-replies.test.mjs",
+    "check": "node scripts/check-site.mjs && node scripts/lab-records.mjs && node --test scripts/conversation-flows.test.mjs scripts/player-flows.test.mjs scripts/rental-flows.test.mjs scripts/knowledge.test.mjs scripts/reschedule.test.mjs scripts/evaluation.test.mjs scripts/portfolio.test.mjs scripts/text-demo.test.mjs scripts/sources.test.mjs scripts/topic-player.test.mjs scripts/visible-control.test.mjs scripts/session-labels.test.mjs scripts/asset-recovery.test.mjs runtime/agent/grounded-replies.test.mjs",
     "runtime": "node runtime/server.mjs",
     "runtime:check": "node runtime/check.mjs",
     "companion:check": "node runtime/companion/check.mjs",

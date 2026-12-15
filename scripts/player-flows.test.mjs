@@ -349,9 +349,13 @@ function playerPage(t, request) {
 
 test('独立站带斜线的课程地址选中课程页签，播放中切课沿用该课进度', async t => {
   const page = playerPage(t, () => new Response('林岚：欢迎收听'));
+  const oldKey = 'playhead:https://example.org/learning/demo/chapter-02/podcast.mp3';
+  page.saved.set(oldKey, '42');
   await page.select('/course/02');
   assert.equal(page.header['[data-mode="course"]']['aria-current'], 'page');
   const courseKey = 'playhead:' + page.get('audio').src;
+  assert.equal(courseKey, oldKey + '?v=chat1');
+  assert.equal(page.get('audio').currentTime, 0);
   const slider = page.get('[data-seek]');
   slider.value = '127.5';
   slider.emit('input');
@@ -363,6 +367,7 @@ test('独立站带斜线的课程地址选中课程页签，播放中切课沿�
   assert.equal(page.get('audio').paused, false);
   assert.equal(page.get('audio').currentTime, 127.5);
   assert.equal(page.saved.get(courseKey), '127.5');
+  assert.equal(page.saved.get(oldKey), '42');
 });
 
 test('晨报首屏只取目录，打开简报后主标题仍保持一致', async t => {
@@ -370,6 +375,8 @@ test('晨报首屏只取目录，打开简报后主标题仍保持一致', async
   const page = playerPage(t, () => { reads++; return new Response('## 一个不同的小标题？\n正文'); });
   await page.select('daily');
   assert.equal(reads, 0);
+  assert.equal(page.get('audio').src, src + '?v=chat1');
+  assert.ok(page.html.includes('href="' + src + '?v=chat1"'));
   assert.equal(page.get('.track-title').textContent, '本期问题');
   const notes = page.get('.source-notes');
   notes.open = true;

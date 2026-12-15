@@ -179,6 +179,8 @@ assert.match(preview, /data-episode-toggle/);
 assert.match(preview, /<audio preload="none"/);
 assert.doesNotMatch(preview, /autoplay|<img|audio-reviews/);
 assert.ok(home.includes(preview));
+assert.ok(home.includes('href="#/apps/ai-sources/topic"'));
+assert.match(preview, /podcast\.mp3\?v=chat1/);
 const directory = new URL('digest/2026-12-15/', sourceOrigin).href;
 const snapshot = JSON.parse(await readFile('public/evidence/ai-sources/snapshot.json', 'utf8'));
 assert.equal(snapshot.week, '2026-12-15');
@@ -190,14 +192,17 @@ assert.deepEqual(snapshot.source_status_counts, { ok: 12, watchlist_only: 3, def
 assert.deepEqual(snapshot.ok_platform_counts, { youtube: 9, bilibili: 3 });
 assert.equal(snapshot.included_item_count, 12);
 assert.equal(new Set(snapshot.sources.map(source => source.url)).size, snapshot.included_item_count);
-assert.equal(snapshot.audio_duration, 408.74);
+assert.equal(snapshot.audio_duration, 455.25);
 assert.equal(snapshot.editorial.model, 'gpt-6.2-sol');
-assert.equal(snapshot.audio.model, 'eleven_v4');
-assert.deepEqual(snapshot.audio.voices, ['Shirley Wong · 北京普通话', 'Anzhao · 北京普通话']);
+assert.equal(snapshot.audio.model, 'eleven_v4_turbo');
+assert.deepEqual(snapshot.audio.voices, ['Yating Lin · 轻松对话', 'Muye · 自然对谈']);
 assert.equal(snapshot.audio.turns, 29);
+assert.equal(snapshot.audio.chunks, 10);
+assert.match(snapshot.audio.sha256, /^[a-f0-9]{64}$/);
+assert.equal(snapshot.audio.loudness.integrated_lufs, -16.79);
 assert.equal(snapshot.chapters.length, 6);
 assert.ok(preview.includes(directory + 'podcast.mp3'));
-assert.ok(preview.includes('06:49'));
+assert.ok(preview.includes('07:35'));
 assert.ok(reading.includes('${item.route}/daily/${episodeDate}'));
 const detail = aiSourcesCaseView(product, '', path => '/ai-portfolio/' + path);
 assert.ok(detail.includes(`href="${product.route}"`), 'The case must open the public player.');
@@ -210,7 +215,7 @@ assert.ok(detail.includes('data-seek') && detail.includes('data-rate') && detail
 assert.match(audioTag, /\bpreload="none"/);
 assert.ok(!audioTag.includes('autoplay'));
 for (const file of ['podcast.mp3', 'deck.pdf', 'deck.pptx', 'script.md', 'sources.csv']) {
-  const url = directory + file;
+  const url = directory + file + (file === 'podcast.mp3' ? '?v=chat1' : '');
   assert.ok(snapshot.artifacts.includes(file), `Missing episode artifact: ${file}`);
   assert.equal(snapshot.artifact_urls[file], url);
   if (file === 'script.md') {

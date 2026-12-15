@@ -50,14 +50,14 @@ export function attachTransport(root, onTime, onEnd) {
   const back = root.querySelector('[data-jump="-15"]');
   const ahead = root.querySelector('[data-jump="15"]');
   const bars = root.querySelectorAll('.episode-wave i');
-  const storageKey = 'playhead:' + audio.src;
+  const storageKey = audio.src.startsWith('blob:') ? null : 'playhead:' + audio.src;
   let duration = Number(audio.parentElement.dataset.duration) || 0;
   let desired = 0;
   let destroyed = false;
   let parkedAtEnd = false;
   let attempt = 0;
   try {
-    const saved = Number(sessionStorage.getItem(storageKey));
+    const saved = storageKey ? Number(sessionStorage.getItem(storageKey)) : 0;
     if (saved > 0 && saved < duration) desired = saved;
     if (speed) {
       speed.value = localStorage.getItem('podcast-rate') || '1';
@@ -72,6 +72,7 @@ export function attachTransport(root, onTime, onEnd) {
     cleanup.push(() => node.removeEventListener(type, handler));
   }
   function remember() {
+    if (!storageKey) return;
     try { sessionStorage.setItem(storageKey, String(audio.ended ? 0 : desired)); } catch { /* optional */ }
   }
   function error() {

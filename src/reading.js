@@ -47,7 +47,7 @@ function caseStudyView(item) {
         <p class="case-question folio-lede">${esc(item.question)}</p>
         <div class="page-actions"><a class="button primary" href="${route}">打开应用 ${icon('open')}</a>
           ${item.access === 'call' ? `<a class="text-link" href="${item.callRoute}">${icon('call')} 语音通话</a>` : ''}
-          ${sources ? `<a class="text-link" href="${item.route}/daily/${episodeDate}">收听本期 ${icon('arrow')}</a>` : ''}
+          ${sources ? `<a class="text-link" href="${item.route}/topic">生成播客 ${icon('wave')}</a><a class="text-link" href="${item.route}/daily/${episodeDate}">收听本期 ${icon('arrow')}</a>` : ''}
         </div>
       </div>
       <div class="case-art">${cover(item.id, 'detail')}</div>

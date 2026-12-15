@@ -78,16 +78,18 @@ function chapterMenu(data, course, lessons, index, prefix) {
       </div>
     </header>
     <nav id="track-chapters" aria-label="${course ? '选择课程' : '选择章节'}">${entries.join('') || '<p>本期没有章节标记。</p>'}</nav>
+    ${!course && data.chapters.some(item => item.timing_mode === 'estimated_source_segment')
+      ? '<p class="chapter-hint">章节起点为估算时间。</p>' : ''}
   </section>`;
 }
 
-export function captionRows(lines) {
+export function captionRows(lines, showSpeaker = false) {
   return lines.map((line, i) => `<button type="button" data-line="${i}" title="${e(line.speaker)} · 从 ${clock(line.start_seconds)} 播放">
-    <span>${clock(line.start_seconds)}</span><span><span class="listen-sr">${e(line.speaker)}　</span>${e(line.text)}</span>
+    <span>${clock(line.start_seconds)}</span><span><span class="${showSpeaker ? 'caption-speaker' : 'listen-sr'}">${e(line.speaker)}　</span>${e(line.text)}</span>
   </button>`).join('');
 }
 
-function captions(lines, measured, course, script) {
+export function captions(lines, measured, course, script, showSpeaker = false) {
   const hint = measured ? '字幕按录音时间对齐' : course ? '字幕时间为估算值' : '字幕和章节时间为估算值';
   const hasScript = lines.length || script;
   const empty = script
@@ -103,7 +105,7 @@ function captions(lines, measured, course, script) {
       </div>
     </div>
     <div id="caption-lines" tabindex="0" role="region" aria-label="逐句讲稿" aria-describedby="caption-hint">
-      ${lines.length ? captionRows(lines) : empty}
+      ${lines.length ? captionRows(lines, showSpeaker) : empty}
     </div>
     <div id="caption-hint" class="caption-hint${measured ? ' listen-sr' : ''}">${hasScript ? hint + '。点击句子即可跳转。' : ''}</div>
   </section>`;

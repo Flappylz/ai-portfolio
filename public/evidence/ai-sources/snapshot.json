@@ -26,7 +26,7 @@
   },
   "included_item_count": 12,
   "background_item_count": 0,
-  "audio_duration": 408.74,
+  "audio_duration": 455.25,
   "editorial": {
     "model": "gpt-6.2-sol",
     "digest": "model",
@@ -36,18 +36,19 @@
   "audio": {
     "status": "elevenlabs_dialogue",
     "engine": "elevenlabs",
-    "model": "eleven_v4",
+    "model": "eleven_v4_turbo",
     "voices": [
-      "Shirley Wong · 北京普通话",
-      "Anzhao · 北京普通话"
+      "Yating Lin · 轻松对话",
+      "Muye · 自然对谈"
     ],
     "turns": 29,
-    "chunks": 29,
-    "duration": 408.74,
+    "chunks": 10,
+    "duration": 455.25,
     "timing_mode": "measured_turns",
+    "sha256": "5f0ccd349045a443ff85865a856b9dd4d279c3bd0de15510453b53fe24733b77",
     "loudness": {
-      "integrated_lufs": -16.9,
-      "true_peak_dbtp": -1.56,
+      "integrated_lufs": -16.79,
+      "true_peak_dbtp": -1.81,
       "target_lufs": -16,
       "target_peak_dbtp": -1.7
     }
@@ -64,7 +65,7 @@
   "artifact_urls": {
     "digest.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/digest.md",
     "script.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/script.md",
-    "podcast.mp3": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/podcast.mp3",
+    "podcast.mp3": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/podcast.mp3?v=chat1",
     "deck.pptx": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pptx",
     "deck.pdf": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pdf",
     "sources.csv": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/sources.csv",
@@ -163,7 +164,7 @@
       "title": "一个漂亮的数字能证明什么？",
       "subtitle": "开场",
       "start_seconds": 0,
-      "end_seconds": 25.8,
+      "end_seconds": 27.5,
       "timing_mode": "measured_turns"
     },
     {
@@ -171,8 +172,8 @@
       "index": 2,
       "title": "假如客服 20 秒就回复，问题解决了吗？",
       "subtitle": "Lenny’s Podcast、The MAD Podcast",
-      "start_seconds": 25.8,
-      "end_seconds": 107,
+      "start_seconds": 27.5,
+      "end_seconds": 118.76,
       "timing_mode": "measured_turns"
     },
     {
@@ -180,8 +181,8 @@
       "index": 3,
       "title": "从硬件演示到同事独立使用",
       "subtitle": "同济子豪兄、a16z、The MAD Podcast、Dwarkesh Patel",
-      "start_seconds": 107,
-      "end_seconds": 205.14,
+      "start_seconds": 118.76,
+      "end_seconds": 226.81,
       "timing_mode": "measured_turns"
     },
     {
@@ -189,8 +190,8 @@
       "index": 4,
       "title": "拆一笔报价，再看全年收入",
       "subtitle": "a16z、Latent Space",
-      "start_seconds": 205.14,
-      "end_seconds": 297.6,
+      "start_seconds": 226.81,
+      "end_seconds": 331.77,
       "timing_mode": "measured_turns"
     },
     {
@@ -198,8 +199,8 @@
       "index": 5,
       "title": "遮住走势图的后半段，还会怎么判断？",
       "subtitle": "Ripster, Tenet Trade Group",
-      "start_seconds": 297.6,
-      "end_seconds": 380.92,
+      "start_seconds": 331.77,
+      "end_seconds": 426.93,
       "timing_mode": "measured_turns"
     },
     {
@@ -207,8 +208,8 @@
       "index": 6,
       "title": "早餐后可以做的三件事",
       "subtitle": "重复求助、实际回款和纸面复盘",
-      "start_seconds": 380.92,
-      "end_seconds": 408.74,
+      "start_seconds": 426.93,
+      "end_seconds": 455.25,
       "timing_mode": "measured_turns"
     }
   ],

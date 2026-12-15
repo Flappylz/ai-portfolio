@@ -43,9 +43,9 @@ function experienceCard(item) {
   return `<article class="work-tile" data-app="${item.id}">
     <div class="tile-image">${cover(item.id, 'tile')}</div>
     <div class="tile-copy">
-      <h2>${featured ? item.productTitle : `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${item.productTitle}">${item.productTitle}${icon('open',22)}</a>`}</h2>
+      <h2><a class="text-link app-open" href="${item.route}" aria-label="打开应用，${item.productTitle}">${item.productTitle}${featured ? '' : icon('open',22)}</a></h2>
       <p>${item.invitation}</p>
-      <div class="tile-links">${featured ? applicationLinks(item) : caseLink(item)}
+      <div class="tile-links">${featured ? `<a class="text-link topic-open" href="${item.route}/topic">生成播客 ${icon('wave',18)}</a>` : ''}${caseLink(item)}
         ${featured ? `<div class="feature-episode">${episodePreview()}</div>` : ''}
       </div>
     </div>

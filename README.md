@@ -6,7 +6,7 @@
 
 - [呼入客服](https://flappylz.github.io/ai-portfolio/#/projects/carrier)和[足球人格测试](https://flappylz.github.io/ai-portfolio/#/projects/football)都提供免麦克风文字体验，采用公开规则，实时通话需要浏览器授权和语音服务。
 - [小满](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
-- [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。
+- [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。[主题播客](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources/topic)支持输入问题，在线试听两组主播，生成双人音频、点击字幕回听和下载 MP3。合成结果留在当前应用会话中，离开前请下载。
 
 ## 智能客服的三个原型
 

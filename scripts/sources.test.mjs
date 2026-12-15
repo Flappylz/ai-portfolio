@@ -34,10 +34,14 @@ test('频道标题和讲稿仅输出文字及 HTTPS 原文链接，音频只取�
   for (const url of ['javascript:foo()', 'http://example.org', 'https://x@y', '//example.org']) {
     assert.equal(externalUrl(url), '');
   }
-  for (const url of ['//example.org', '/digest/../overview.json', '/api/config', '/config.json', '/learning/../chapter-01/script.md']) {
+  for (const url of ['//example.org', '/digest/../overview.json', '/api/config', '/config.json', '/learning/../chapter-01/script.md',
+    latest.podcast + '?v=other', latest.podcast + '#end']) {
     assert.equal(fileUrl(url, sourceOrigin), '');
   }
-  for (const path of [latest.podcast, '/digest/2026-12-15/deck.pdf', '/learning/roadmap-2026/chapter-01/podcast.mp3']) {
+  for (const path of [latest.podcast, '/digest/2026-W48/podcast.mp3', '/learning/roadmap-2026/chapter-01/podcast.mp3']) {
+    assert.equal(fileUrl(path, sourceOrigin), sourceOrigin + path + '?v=chat1');
+  }
+  for (const path of ['/digest/2026-12-15/deck.pdf', '/learning/roadmap-2026/chapter-01/script.md']) {
     assert.equal(fileUrl(path, sourceOrigin), sourceOrigin + path);
   }
 });

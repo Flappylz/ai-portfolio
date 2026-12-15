@@ -4,6 +4,7 @@ import { demoReturn } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
 import { catalogue, currentIndex, estimateLines, fileUrl, lessonNumber, selection } from './catalog.js';
 import { captionRows, editionView, notesView, playerView } from './view.js';
+import { mountTopic } from './topic.js';
 
 function setting(key) {
   try { return localStorage.getItem('listen-' + key); } catch { return null; }
@@ -81,8 +82,8 @@ function bindPlayer(container, model, next, signal) {
   const forward = query('[data-skip="1"]');
   const indexToggle = query('[data-index-toggle]');
   const chapterList = query('#track-chapters');
-  const chapters = course ? [] : data.chapters;
-  const nextLesson = library.lessons[index + 1];
+  const chapters = course ? [] : data?.chapters ?? [];
+  const nextLesson = library?.lessons[index + 1];
   let selectedChapter = -1;
   let currentLine = -1;
   let position = 0;
@@ -119,8 +120,8 @@ function bindPlayer(container, model, next, signal) {
       highlight(chapterButtons, selectedChapter, chapter);
       selectedChapter = chapter;
     }
-    previous.disabled = course ? !index : chapter < 1;
-    forward.disabled = course ? !nextLesson : chapter + 1 >= chapters.length;
+    if (previous) previous.disabled = course ? !index : chapter < 1;
+    if (forward) forward.disabled = course ? !nextLesson : chapter + 1 >= chapters.length;
     const line = currentIndex(lines, time);
     if (currentLine !== line) {
       highlight(lineButtons, currentLine, line);
@@ -141,11 +142,11 @@ function bindPlayer(container, model, next, signal) {
     if (course) next(index + by, !audio.paused);
     else playAt(chapters[selectedChapter + by].start_seconds);
   }
-  previous.onclick = () => step(-1);
-  forward.onclick = () => step(1);
+  if (previous) previous.onclick = () => step(-1);
+  if (forward) forward.onclick = () => step(1);
   decrease.onclick = () => resize(-1);
   increase.onclick = () => resize(1);
-  indexToggle.onclick = () => {
+  if (indexToggle) indexToggle.onclick = () => {
     chapterList.hidden = !chapterList.hidden;
     indexToggle.setAttribute('aria-expanded', String(!chapterList.hidden));
     if (!chapterList.hidden) keepVisible(chapterList.querySelector('[aria-current]'), true);
@@ -209,12 +210,14 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   let current = '';
   let daily = 'daily';
   let lesson = 'course';
+  let studio = {};
   host.innerHTML = `${demoReturn('ai-sources', 'AI 信息源', base)}
     <header class="listen-heading">
       <h1 class="portfolio-page-title">AI 信息源</h1>
       <nav class="listen-switch" aria-label="收听内容">
         <a data-mode="daily" href="${prefix}daily">每日晨报</a>
         <a data-mode="course" href="${prefix}course">AI 课程</a>
+        <a data-mode="topic" href="${prefix}topic">主题播客</a>
       </nav>
       <div class="edition-picker"></div>
     </header><div data-player-body></div>`;
@@ -222,13 +225,14 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   const picker = host.querySelector('.edition-picker');
   const dailyTab = host.querySelector('[data-mode="daily"]');
   const courseTab = host.querySelector('[data-mode="course"]');
+  const topicTab = host.querySelector('[data-mode="topic"]');
   // The shorthand routes (daily, course) and their dated/numbered links
   // represent the same recording. A click on the active tab must not restart it.
   function keepPlaying(event) {
     if (active && event.currentTarget.hasAttribute('aria-current') &&
         !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.preventDefault();
   }
-  dailyTab.onclick = courseTab.onclick = keepPlaying;
+  dailyTab.onclick = courseTab.onclick = topicTab.onclick = keepPlaying;
   function next(index, autoplay) {
     const href = prefix + 'course/' + lessonNumber(index);
     follow = autoplay ? href : '';
@@ -247,15 +251,20 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     const autoplay = !!follow && follow === location.hash;
     follow = '';
     const isCourse = route.split('/')[0] === 'course';
-    for (const [element, on] of [[dailyTab, !isCourse], [courseTab, isCourse]]) {
+    const isTopic = route === 'topic';
+    for (const [element, on] of [[dailyTab, !isCourse && !isTopic], [courseTab, isCourse], [topicTab, isTopic]]) {
       if (on) element.setAttribute('aria-current', 'page');
       else element.removeAttribute('aria-current');
     }
-    const loading = isCourse ? '正在读取课程…' : '正在读取晨报…';
     picker.replaceChildren();
-    body.innerHTML = `<div class="player-message loading" role="status"><span>${loading}</span></div>`;
     current = route;
     if (!autoplay) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (isTopic) {
+      active = mountTopic(body, origin, studio, bindPlayer);
+      return;
+    }
+    const loading = isCourse ? '正在读取课程…' : '正在读取晨报…';
+    body.innerHTML = `<div class="player-message loading" role="status"><span>${loading}</span></div>`;
     try {
       if (!library) {
         const data = await read(origin + '/api/overview', signal);
@@ -310,5 +319,5 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       body.querySelector('button').onclick = () => { library = null; select(current); };
     }
   }
-  return { select, destroy: stop };
+  return { select, destroy() { stop(); studio = {}; } };
 }
