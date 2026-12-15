@@ -2,7 +2,7 @@ import { episodePreview } from './ai-sources-case.js';
 import { apps } from './data/projects.js';
 import { icon } from './icons.js';
 import { cover } from './cover.js';
-import { asset } from './template.js';
+import { asset, esc } from './template.js';
 
 export function portraitSources(path, sizes) {
   const image = asset(path.replace(/\.webp$/, ''));
@@ -12,7 +12,7 @@ export function portraitSources(path, sizes) {
 const accessModes = {
   call: ['语音与文字', '可以直接打字体验，也可以切换到语音通话。'],
   sandbox: ['动作模拟', '小满用预设画面和文字演示互动顺序。'],
-  listen: ['在线收听', '按章节听晨报或课程，逐句查阅讲稿和原始来源。'],
+  listen: ['生成与收听', '输入主题生成双人播客，也可以听晨报、学课程、查原片。'],
   prototype: ['交互原型', '用虚构的门店和订单，在浏览器内试用本地规则。']
 };
 
@@ -40,11 +40,13 @@ export function applicationLinks(item, prioritiseCase = false) {
 
 function experienceCard(item) {
   const featured = item.id === 'ai-sources';
+  const intro = item.invitation.split(/(?<=[，？])/u)
+    .map(phrase => `<span>${esc(phrase)}</span>`).join('');
   return `<article class="work-tile" data-app="${item.id}">
     <div class="tile-image">${cover(item.id, 'tile')}</div>
     <div class="tile-copy">
       <h2><a class="text-link app-open" href="${item.route}" aria-label="打开应用，${item.productTitle}">${item.productTitle}${featured ? '' : icon('open',22)}</a></h2>
-      <p>${item.invitation}</p>
+      <p>${intro}</p>
       <div class="tile-links">${featured ? `<a class="text-link topic-open" href="${item.route}/topic">生成播客 ${icon('wave',18)}</a>` : ''}${caseLink(item)}
         ${featured ? `<div class="feature-episode">${episodePreview()}</div>` : ''}
       </div>

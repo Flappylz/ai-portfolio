@@ -4,17 +4,19 @@
 
 七个应用可以直接体验。封面呈现用户的一次选择、问答或处理结果，案例说明设计取舍并提供验证记录。旧的分组分享链接仍可访问。
 
-- [呼入客服](https://flappylz.github.io/ai-portfolio/#/projects/carrier)和[足球人格测试](https://flappylz.github.io/ai-portfolio/#/projects/football)都提供免麦克风文字体验，采用公开规则，实时通话需要浏览器授权和语音服务。
-- [小满](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
-- [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。[主题播客](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources/topic)支持输入问题，在线试听两组主播，生成双人音频、点击字幕回听和下载 MP3。合成结果留在当前应用会话中，离开前请下载。
+展示名称集中维护在 `src/data/product-names.js`。应用与案例共用名称。调整名字时保持路由、业务 ID、节目标题和实测对话原文不变，同时更新验证记录和独立站的分享预览。
+
+- [宽带听诊室](https://flappylz.github.io/ai-portfolio/#/projects/carrier)和[球风鉴定所](https://flappylz.github.io/ai-portfolio/#/projects/football)都提供免麦克风文字体验，采用公开规则，实时通话需要浏览器授权和语音服务。
+- [小满面对面](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
+- [点题播客](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。[主题播客](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources/topic)支持输入问题，在线试听两组主播，生成双人音频、点击字幕回听和下载 MP3。合成结果留在当前应用会话中，离开前请下载。
 
 ## 智能客服的三个原型
 
 [查看三个原型](https://flappylz.github.io/ai-portfolio/#/apps?group=support)。以一家虚构门店的改期请求为例，依次演示查证规则、审批操作和评测答复。门店、订单、问答和评分样例均为虚构。页面使用本地规则，离开后重置。下列项目提供设计参考，交互和判定逻辑独立编写，页面没有嵌入这些框架或调用在线大模型。
 
-- [知识库问答](https://flappylz.github.io/ai-portfolio/#/apps/knowledge)参考 [LlamaIndex 的原文引用](https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/query_engine/citation_query_engine.py)。用词表、版本筛选和时间识别处理提问。把 18 小时改成 24 小时可核对结论和引用。
-- [订单改期助手](https://flappylz.github.io/ai-portfolio/#/apps/reschedule)参考 [LangGraph 的暂停与恢复](https://github.com/langchain-ai/langgraph/blob/main/libs/langgraph/langgraph/types.py)。用四笔模拟订单检查提交前的库存复核、人工确认、转交和重复提交。
-- [客服评测台](https://flappylz.github.io/ai-portfolio/#/apps/evaluation)参考 [Promptfoo 的断言与指标](https://www.promptfoo.dev/docs/configuration/expected-outputs/)。同一批问题分别检查基准和候选答复。可直接调用本站知识库生成修订稿，再按风险和通过率重算试用建议。
+- [问答有据](https://flappylz.github.io/ai-portfolio/#/apps/knowledge)参考 [LlamaIndex 的原文引用](https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/query_engine/citation_query_engine.py)。用词表、版本筛选和时间识别处理提问。把 18 小时改成 24 小时可核对结论和引用。
+- [改期预演](https://flappylz.github.io/ai-portfolio/#/apps/reschedule)参考 [LangGraph 的暂停与恢复](https://github.com/langchain-ai/langgraph/blob/main/libs/langgraph/langgraph/types.py)。用四笔模拟订单检查提交前的库存复核、人工确认、转交和重复提交。
+- [客服考场](https://flappylz.github.io/ai-portfolio/#/apps/evaluation)参考 [Promptfoo 的断言与指标](https://www.promptfoo.dev/docs/configuration/expected-outputs/)。同一批问题分别检查基准和候选答复。可直接调用本站知识库生成修订稿，再按风险和通过率重算试用建议。
 
 三项共用 `src/labs/policy.js`。调整规则后，先复查用例，再更新 `scripts/lab-records.mjs` 中的验证日期和说明，执行 `npm run records:labs` 生成验证页和 JSON。`npm run check` 重新计算结果，核对公开记录和页面入口。
 
@@ -41,7 +43,7 @@ npm run companion:check
 
 ## 同步播放器
 
-`src/sources/` 同时服务于作品集与独立播放器。`npm run build:player` 在 `output/standalone` 输出独立入口及样式。在 AI 信息源项目运行 `node scripts/sync-ui.mjs /path/to/output/standalone` 同步界面，单独检查归档后再发布。音频、文稿、目录和课程仍来自原站点。案例引用固定日期，应用默认打开最新一期。公开网站只保留简历文件的下载链接，替换时同步文件摘要和缓存版本。
+`src/sources/` 同时服务于作品集与独立播放器。`npm run build:player` 在 `output/standalone` 输出独立入口及样式。在点题播客项目运行 `node scripts/sync-ui.mjs /path/to/output/standalone` 同步界面，单独检查归档后再发布。音频、文稿、目录和课程仍来自原站点。案例引用固定日期，应用默认打开最新一期。公开网站只保留简历文件的下载链接，替换时同步文件摘要和缓存版本。
 
 ## 生产运行时
 

@@ -106,7 +106,7 @@ function html(item, record) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
-    <title>${text(record.title)} · 冯良泽</title>
+    <title>${text(record.title)} · ${text(productTitle)} · 冯良泽</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <script type="module" src="/src/record-page.js"></script>
   </head>

@@ -1,3 +1,4 @@
+import { podcastName, productNames } from './data/product-names.js';
 import { backTo } from './navigation.js';
 import { cover } from './cover.js';
 import { accessBadge, accessLegend, applicationLinks, collection, methods } from './portfolio.js';
@@ -125,15 +126,15 @@ export function methodView(topic) {
     <nav aria-label="选择产品问题" class="method-nav">${methods.map(([key,label,route,,id]) =>
       `<a href="${route}"${selected[0] === key ? ' aria-current="page"' : ''}>${cover(id)}<span>${label}</span>${icon('arrow',16)}</a>`).join('')}</nav>
     <div class="decision-list">
-      <article class="decision-card" id="method-voice" tabindex="-1"${selected[0] === 'voice' ? '' : ' hidden'}><p class="decision-topic">实时语音 · 呼入客服</p>
+      <article class="decision-card" id="method-voice" tabindex="-1"${selected[0] === 'voice' ? '' : ' hidden'}><p class="decision-topic">实时语音 · ${productNames.carrier}</p>
         <h2>用户改口后，上一句还要继续播吗？</h2>
         <p>来电者问完套餐，可能在答复中途改问故障。我让打断优先停止旧播报，然后按用户最新一句话重新分流。公开规则能回答的直接答，涉及账户和实时资费的请求进入核验或转人工流程。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>在客服播报中途打断，改问另一件事。先看旧播报有没有及时停，再对照转写和回复，确认新问题只回答一次。等待时间从用户说完算到第一段有效答复。</dd></div>
         <div><dt>验证范围</dt><dd>2026 年 12 月 12 日，用合成中文录音跑通了两次呼入和一次足球问答。三次均有真实远端播报，挂断后释放了音轨。这三次记录能验证连接和释放音轨。中途打断还需要单独验证。</dd></div></dl>
         <details class="case-technical"><summary>查看通话链路</summary><p>麦克风经 LiveKit WebRTC 进入会话。语音识别与断句生成输入，规则匹配或模型确认后由 ElevenLabs 播报。连接、字幕、播报与挂断按会话记录，服务不可用时可切换到文字模拟。</p></details>
-        <a class="text-link" href="#/projects/carrier">查看呼入客服案例 →</a>
+        <a class="text-link" href="#/projects/carrier">查看「${productNames.carrier}」案例 →</a>
       </article>
-      <article class="decision-card" id="method-sources" tabindex="-1"${selected[0] === 'sources' ? '' : ' hidden'}><p class="decision-topic">内容生成 · AI 信息源</p>
+      <article class="decision-card" id="method-sources" tabindex="-1"${selected[0] === 'sources' ? '' : ' hidden'}><p class="decision-topic">内容生成 · ${podcastName}</p>
         <h2>只拿到标题，该不该替嘉宾总结观点？</h2>
         <p>我把每个入选条目的原链接保留到编辑稿里。只有标题时，晨报给听众留一个回看的问题。简介支持的判断才进入口播，听众可以循着链接自行核对。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>从一期晨报反查原视频和采集状态，分开记录登记的频道、成功读取的频道和实际收录的条目。</dd></div>
@@ -141,22 +142,22 @@ export function methodView(topic) {
         <details class="case-technical"><summary>查看制作链路</summary><p>按日期采集公开更新，保留来源状态和原链接。编辑稿生成双人播客、PDF 和 PPTX，播放器按日期读取归档。本期录音按每轮台词单独合成，从实际音频得到字幕时码。</p></details>
         <a class="text-link" href="#/projects/ai-sources?view=sources">查看当期制作记录与原始来源 →</a>
       </article>
-      <article class="decision-card" id="method-approval" tabindex="-1"${selected[0] === 'approval' ? '' : ' hidden'}><p class="decision-topic">人工复核 · 订单改期</p>
+      <article class="decision-card" id="method-approval" tabindex="-1"${selected[0] === 'approval' ? '' : ' hidden'}><p class="decision-topic">人工复核 · ${productNames.reschedule}</p>
         <h2>客服查到有库存，就能直接改订单吗？</h2>
         <p>店员看到的库存有时已经过期。我把查规则、拟方案和改订单分开。助手能给出建议，店员确认后还要再查一次库存，才允许改动预约。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>先在知识库里对比提前 18 和 24 小时的答复，再打开订单助手，模拟最后一台相机刚被订走，回看原单有没有被改动。</dd></div>
         <div><dt>验证范围</dt><dd>使用虚构门店的四笔订单。交互原型只修改本页的订单副本，未接入真实库存。</dd></div></dl>
         <details class="case-technical"><summary>查看判断依据</summary><p>只采用生效中的条款。检查申请距原取机的时间、已有改期次数和同款库存。条件不满足时保留原单并交给店员。</p>
           <a class="text-link" href="#/projects/knowledge">查看知识库如何处理旧条款 →</a></details>
-        <a class="text-link" href="#/projects/reschedule">查看订单改期案例 →</a>
+        <a class="text-link" href="#/projects/reschedule">查看「${productNames.reschedule}」案例 →</a>
       </article>
-      <article class="decision-card" id="method-quality" tabindex="-1"${selected[0] === 'quality' ? '' : ' hidden'}><p class="decision-topic">版本决策 · 客服评测</p>
+      <article class="decision-card" id="method-quality" tabindex="-1"${selected[0] === 'quality' ? '' : ' hidden'}><p class="decision-topic">版本决策 · ${productNames.evaluation}</p>
         <h2>新版答对了八成，为什么还不能试用？</h2>
         <p>一条回复漏了凭证信息，另一条在店员确认前就向顾客承诺改期成功。两条都会拉低通过率，后者还可能让顾客白跑一趟。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>把两版答复放在同一组问题下比较。先找出会让顾客误以为订单已更改的回复，修正后再提高通过率要求。</dd></div>
         <div><dt>验证范围</dt><dd>只检查十条自拟样例。试用前还需用真实问法测试误判和漏判，不能从这组样例推断线上准确率。</dd></div></dl>
         <details class="case-technical"><summary>查看试用条件</summary><p>改期、退款和代领场景有一条高风险错例就暂缓，其他场景由可调的总体通过率决定。两个条件缺一不可。</p></details>
-        <a class="text-link" href="#/projects/evaluation">查看客服评测案例 →</a>
+        <a class="text-link" href="#/projects/evaluation">查看「${productNames.evaluation}」案例 →</a>
       </article>
     </div></div>
   </section>`;

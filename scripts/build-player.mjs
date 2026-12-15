@@ -1,4 +1,5 @@
 // Produce the companion Worker UI without copying the portfolio or any episode into it.
+import { podcastName } from '../src/data/product-names.js';
 import { build } from 'vite';
 import { copyFile, cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +21,7 @@ await build({
       output: {
         entryFileNames: 'app.js',
         assetFileNames: 'styles[extname]',
-        banner: '/*! AI 信息源 · built from ai-portfolio/src/sources/standalone.js */'
+        banner: `/*! ${podcastName} · built from ai-portfolio/src/sources/standalone.js */`
       }
     }
   }

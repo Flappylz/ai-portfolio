@@ -1,3 +1,4 @@
+import { podcastName } from '../data/product-names.js';
 import './player.css';
 import { followCaptions } from './follow.js';
 import { demoReturn } from '../site-frame.js';
@@ -211,9 +212,9 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   let daily = 'daily';
   let lesson = 'course';
   let studio = {};
-  host.innerHTML = `${demoReturn('ai-sources', 'AI 信息源', base)}
+  host.innerHTML = `${demoReturn('ai-sources', podcastName, base)}
     <header class="listen-heading">
-      <h1 class="portfolio-page-title">AI 信息源</h1>
+      <h1 class="portfolio-page-title">${podcastName}</h1>
       <nav class="listen-switch" aria-label="收听内容">
         <a data-mode="daily" href="${prefix}daily">每日晨报</a>
         <a data-mode="course" href="${prefix}course">AI 课程</a>

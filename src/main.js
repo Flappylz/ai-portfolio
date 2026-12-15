@@ -18,6 +18,7 @@ import { voiceDetails } from './voice-details.js';
 import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
 import { conversationHeading, reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
+import { podcastName } from './data/product-names.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
 import { bindEpisode, stopAiSourcesAudio } from './ai-sources-case.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
@@ -291,8 +292,8 @@ function companionView() {
   return shell(`<section class="companion-stage section-pad" data-companion-status="${status}" data-companion-mode="${mode}">
     ${demoReturn(companionProject.id, companionProject.productTitle)}
     <header class="companion-topbar demo-heading">
-      <div><h1 class="portfolio-page-title">小满数字人</h1>
-        <p>${live ? '动作与字幕随实时会话更新。' : '用文字和六张动作图，模拟小满的一轮回应。'}</p></div>${modeStatus}
+      <div><h1 class="portfolio-page-title">${companionProject.productTitle}</h1>
+        <p>${live ? '动作与字幕随实时会话更新。' : '发一句话，看看数字人小满的表情和动作。'}</p></div>${modeStatus}
     </header>
     <div class="companion-workspace">
       <section class="companion-center" aria-label="数字人互动舞台">
@@ -1919,10 +1920,10 @@ function render(preserveScroll = false) {
   else if (nextCompanion) app.innerHTML = companionView();
   else if (segments[0] === 'apps' && segments[1] === 'voice') app.innerHTML = voiceScenarioView(scenario);
   else if (nextSources) {
-    app.innerHTML = shell('<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="AI 信息源"></section>');
+    app.innerHTML = shell(`<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="${podcastName}"></section>`);
     const host = app.querySelector('[data-sources-app]');
     const route = segments.slice(2).join('/');
-    host.innerHTML = `${demoReturn('ai-sources', 'AI 信息源')}<h1>AI 信息源</h1><p role="status">正在读取节目…</p>`;
+    host.innerHTML = `${demoReturn('ai-sources', podcastName)}<h1>${podcastName}</h1><p role="status">正在读取节目…</p>`;
     openSources(host, route);
   }
   else if (segments[0] === 'apps' && segments.length === 1) app.innerHTML = shell(appLauncher(group));

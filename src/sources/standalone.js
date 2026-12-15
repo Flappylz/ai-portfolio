@@ -2,12 +2,13 @@ import './transport.css';
 // Public Worker entry point. The portfolio imports the same player and site frame.
 import '../foundation.css';
 
+import { podcastName } from '../data/product-names.js';
 import { shell } from '../site-frame.js';
 import { mountPlayer } from './player.js';
 
 const portfolio = 'https://flappylz.github.io/ai-portfolio/';
 const app = document.querySelector('#app');
-app.innerHTML = shell('<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="AI 信息源"></section>', 'apps', portfolio);
+app.innerHTML = shell(`<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="${podcastName}"></section>`, 'apps', portfolio);
 const player = mountPlayer(app.querySelector('[data-sources-app]'), {
   base: portfolio, prefix: '#', origin: location.origin
 });

@@ -7,7 +7,8 @@ import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
 import { policy } from '../src/labs/policy.js';
 import { appLauncher } from '../src/portfolio.js';
 import { projectsView, methodView } from '../src/reading.js';
-import { apps } from '../src/data/projects.js';
+import { apps, voiceScenarios } from '../src/data/projects.js';
+import { productNames } from '../src/data/product-names.js';
 import { rentals, rentalView } from '../src/labs/projects.js';
 import { samples, grade, evaluate } from '../src/labs/evaluation-model.js';
 import { queryKnowledge } from '../src/labs/knowledge-model.js';
@@ -173,7 +174,7 @@ test('方法页的来源入口可直达案例制作记录，首屏试听与打�
   assert.match(methodView('sources'), /#\/projects\/ai-sources\?view=sources/);
   assert.match(projectsView('ai-sources'), /id="episode-record"/);
   const home = appLauncher();
-  assert.match(home, /aria-label="打开应用，AI 信息源"/);
+  assert.match(home, /aria-label="打开应用，点题播客"/);
   assert.match(home, /data-episode-toggle aria-label="[^"]*试听"/);
   assert.equal((home.match(/data-episode-toggle/g) || []).length, 1);
 });
@@ -199,4 +200,38 @@ test('小满只在切换动作时更新图片，字幕或描述刷新不重复�
   render('./wave.webp', '小满挥手');
   render('./wave.webp', '小满挥手');
   assert.deepEqual(changes, [['alt', '小满比心'], ['src', './wave.webp'], ['alt', '小满挥手']]);
+});
+
+test('每个作品在应用、案例和验证页中有同一个独立名称，业务路由沿用原 ID', async () => {
+  const home = appLauncher();
+  const cases = projectsView();
+  const names = Object.values(productNames);
+  assert.equal(names.length, apps.length);
+  assert.equal(new Set(names).size, names.length);
+  for (const item of apps) {
+    const name = productNames[item.id];
+    assert.equal(item.productTitle, name);
+    assert.ok(home.includes(`aria-label="打开应用，${name}"`), item.id);
+    assert.ok(cases.includes(`class="case-capability">${name}</span>`), item.id);
+    assert.equal(item.caseRoute, '#/projects/' + item.id);
+    assert.ok(projectsView(item.id).includes(`<h1>${name}</h1>`), item.id);
+    const evidence = await readFile(`evidence/${item.id}/index.html`, 'utf8');
+    assert.ok(evidence.includes(` · ${name}</span>`), item.id);
+    assert.ok(evidence.includes(` · ${name} · 冯良泽</title>`), item.id);
+  }
+  for (const scenario of voiceScenarios) {
+    assert.equal(scenario.title, productNames[scenario.id]);
+  }
+});
+
+test('三个原型之间切换时，菜单名称与标题、当前路径一一对应', () => {
+  for (const item of rentals) {
+    const page = rentalView(item, '');
+    const menu = page.match(/<nav class="lab-nav[^>]*>(.*?)<\/nav>/s)?.[1];
+    assert.ok(menu);
+    for (const peer of rentals) {
+      const active = item === peer ? ' aria-current="page"' : '';
+      assert.ok(menu.includes(`<a href="${peer.route}"${active}>${productNames[peer.id]}</a>`));
+    }
+  }
 });

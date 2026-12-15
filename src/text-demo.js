@@ -191,7 +191,7 @@ const carrierSteps = {
 
 export function conversationHeading(scenario, writing) {
   const route = '#/apps/voice?scenario=' + scenario.id;
-  const help = scenario.id === 'football' ? '做五次临场选择，看看你的比赛风格。' : '试试询价、排障或转人工，看客服如何回应。';
+  const help = scenario.id === 'football' ? '跟着足球教练 Leo 做五次选择，测测你的球风。' : '找客服小岚问套餐、查账单，或排查宽带故障。';
   return `<header class="demo-heading">
     ${demoThumbnail(scenario.id)}
     <div><h1 class="portfolio-page-title">${esc(scenario.title)}</h1><p>${help}</p></div>
