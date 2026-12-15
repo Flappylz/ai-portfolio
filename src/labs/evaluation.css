@@ -13,7 +13,7 @@
 .evaluation-lab .ev-review .lab-feedback h3 { font-size: 18px; }
 .evaluation-lab #eval-checks { display: grid; gap: 6px; list-style: none; margin-top: 10px; padding: 0; font-size: 15px; }
 .evaluation-lab #eval-checks li { display: grid; grid-template-columns: 4.1em minmax(0,1fr); align-items: baseline; }
-.evaluation-lab #eval-checks span { font-size: 14px; font-weight: 600; }
+.evaluation-lab #eval-checks li > span:first-child { font-size: 14px; font-weight: 600; }
 .evaluation-lab #eval-feedback:not(:empty) { margin-top: 12px; color: var(--portfolio-ink); font-size: 14px; }
 .evaluation-lab .ev-answer:has([aria-invalid="true"]) + .lab-feedback #eval-feedback { color: var(--portfolio-error); }
 .evaluation-lab .ev-boundary { text-wrap: pretty; }

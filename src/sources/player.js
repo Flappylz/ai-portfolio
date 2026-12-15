@@ -30,7 +30,7 @@ function keepVisible(button, force = false) {
   }
 }
 
-function bindNotes(body, url, signal) {
+function bindNotes(body, url, signal, data) {
   const summary = body.querySelector('.source-notes');
   const notes = body.querySelector('[data-notes]');
   let hasText = false;
@@ -39,17 +39,17 @@ function bindNotes(body, url, signal) {
     if (hasText || request || signal.aborted) return;
     request = new AbortController();
     const pending = AbortSignal.any([signal, request.signal]);
-    notes.innerHTML = '<p role="status">正在读取…</p>';
+    notes.innerHTML = '<p role="status">正在加载资料…</p>';
     try {
       const text = await read(url, pending, true);
       if (pending.aborted) return;
-      const html = notesView(text);
+      const html = notesView(text, data);
       if (!html.trim()) throw new Error();
       notes.innerHTML = html;
       hasText = true;
     } catch {
       if (pending.aborted || !summary.open) return;
-      notes.innerHTML = '<div class="notes-error"><p role="alert">暂时读不到正文，可重试或查看原件。</p><button type="button" class="button">重新读取</button></div>';
+      notes.innerHTML = '<div class="notes-error"><p role="alert">暂时打不开正文。请重试，或点上方链接查看原文。</p><button type="button" class="button">重新加载</button></div>';
       notes.querySelector('button').onclick = load;
     } finally {
       if (!pending.aborted) request = null;
@@ -167,7 +167,7 @@ function bindPlayer(container, model, next, signal) {
     const status = query('[data-script-status]');
     // Keep keyboard focus on the button during the retry, unless the user moves it.
     retryScript.setAttribute('aria-disabled', 'true');
-    status.textContent = '正在读取讲稿，可先播放音频。';
+    status.textContent = '正在加载讲稿，可以先听音频。';
     try {
       const script = await read(model.urls.script, signal, true);
       if (signal.aborted) return;
@@ -182,7 +182,7 @@ function bindPlayer(container, model, next, signal) {
       if (restoreFocus && !collapsed) captions.focus({ preventScroll: true });
     } catch {
       if (signal.aborted) return;
-      status.textContent = '暂时读不到讲稿，仍可收听音频。';
+      status.textContent = '暂时打不开讲稿，可以先听音频。';
       retryScript.hidden = false;
       retryScript.removeAttribute('aria-disabled');
     }
@@ -264,7 +264,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       active = mountTopic(body, origin, studio, bindPlayer);
       return;
     }
-    const loading = isCourse ? '正在读取课程…' : '正在读取晨报…';
+    const loading = isCourse ? '正在加载课程…' : '正在加载晨报…';
     body.innerHTML = `<div class="player-message loading" role="status"><span>${loading}</span></div>`;
     try {
       if (!library) {
@@ -307,12 +307,12 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       const currentLesson = body.querySelector('[data-lesson][aria-current]');
       if (currentLesson) currentLesson.onclick = keepPlaying;
       if (autoplay) void active.play();
-      bindNotes(body, urls.notes, signal);
+      bindNotes(body, urls.notes, signal, data);
       await active.loadScript();
     } catch (error) {
       if (signal.aborted) return;
       picker.replaceChildren();
-      const message = /^(没有找到|这节课)/.test(error.message) ? error.message : '节目暂时加载失败，请检查网络后重试。';
+      const message = /^(没有找到|这节课)/.test(error.message) ? error.message : '暂时打不开节目，请检查网络后重试。';
       const latest = route && route !== 'daily' ? `<a class="text-link" href="${prefix}daily">查看最新一期 →</a>` : '';
       body.innerHTML = `<div class="player-message"><p role="alert">${e(message)}</p>
         <div><button type="button" class="button primary">重试</button>

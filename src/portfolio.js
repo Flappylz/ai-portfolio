@@ -11,9 +11,9 @@ export function portraitSources(path, sizes) {
 
 const accessModes = {
   call: ['语音与文字', '可以直接打字体验，也可以切换到语音通话。'],
-  sandbox: ['动作模拟', '小满用预设画面和文字演示互动顺序。'],
-  listen: ['生成与收听', '输入主题生成双人播客，也可以听晨报、学课程、查原片。'],
-  prototype: ['交互原型', '用虚构的门店和订单，在浏览器内试用本地规则。']
+  sandbox: ['动作模拟', '给小满发消息，看她用文字和预设动作回应你。'],
+  listen: ['生成与收听', '选个话题做一期播客，也可以听晨报、听课，或回看原视频。'],
+  prototype: ['交互原型', '扮演门店客服，处理几笔模拟订单。所有操作都不会影响真实订单。']
 };
 
 export function accessBadge(mode) {
@@ -23,7 +23,7 @@ export function accessBadge(mode) {
 export function accessLegend(group) {
   const selection = selectionFor(group).items;
   const modes = [...new Set(selection.map(item => item.access))];
-  return `<details class="case-technical access-help"><summary>各个应用能体验到哪一步？</summary>
+  return `<details class="case-technical access-help"><summary>各个应用能做什么？</summary>
     <dl class="access-legend" data-count="${modes.length}" aria-label="体验方式">${modes.map(mode =>
       `<div><dt>${accessBadge(mode)}</dt><dd>${accessModes[mode][1]}</dd></div>`).join('')}</dl></details>`;
 }
@@ -77,20 +77,20 @@ export function collection(group, renderCard, cases = false, intro = '') {
 }
 
 export const methods = [
-  ['voice', '通话打断', '#/method?topic=voice', '用户改口，上一句还要播完吗？', 'carrier'],
-  ['sources', '内容核验', '#/method?topic=sources', '只有标题，该替嘉宾总结观点吗？', 'ai-sources'],
-  ['approval', '人工复核', '#/method?topic=approval', '查到库存就能直接改订单吗？', 'reschedule'],
-  ['quality', '回复评测', '#/method?topic=quality', '新版答对八成，为什么还要拦下？', 'evaluation']
+  ['voice', '语音客服', '#/method?topic=voice', '顾客突然换了话题，语音客服怎么接话？', 'carrier'],
+  ['sources', '播客选题', '#/method?topic=sources', '视频简介没给出答案，晨报里怎么讲？', 'ai-sources'],
+  ['approval', '订单改期', '#/method?topic=approval', '改期前，为什么要查两次库存？', 'reschedule'],
+  ['quality', '客服评测', '#/method?topic=quality', '两条客服回复都有错，先改哪条？', 'evaluation']
 ];
 
 export function appLauncher(group) {
-  const intro = group === 'rental' || group === 'support' ? '用同一笔改期申请，体验客服查证、订单复核和回复评测。'
+  const intro = group === 'rental' || group === 'support' ? '顾客想改取机时间。查查门店规定，处理一笔申请，再检查客服的回复。'
     : group === 'media' ? '听一期晨报，试试语音问答，或和小满打个招呼。'
-    : '从语音对话到回复评测，七个作品都能试。';
+    : '做播客、测球风，也可以试试 AI 客服。';
   return `<section class="portfolio-home section-pad">
     ${collection(group, experienceCard, false, intro)}
     <section class="method-preview" aria-labelledby="home-method-title">
-      <div class="work-heading"><h2 id="home-method-title">产品判断</h2><a class="text-link" href="#/method">查看方法 ${icon('arrow')}</a></div>
+      <div class="work-heading"><h2 id="home-method-title">为什么这样设计</h2><a class="text-link" href="#/method">查看方法 ${icon('arrow')}</a></div>
       <div class="method-questions">${methods.map(([, , route, question]) =>
         `<a href="${route}">${question} ${icon('open',16)}</a>`).join('')}</div>
     </section>

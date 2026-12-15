@@ -17,12 +17,12 @@ export function startTextDemo(scenario) {
   if (scenario === 'football') {
     return {
       answers: [], choices: footballChoices[0], text: initialReplyText(scenario, 'zh'),
-      note: '每次回答最多记一次选择。回答不明确时保留当前题目。',
+      note: '选一个动作，也可以自己写。说了好几个动作时，只算你先做的那个。',
     };
   }
   return {
-    choices: customerChoices, text: '你好，我是小岚。想问套餐、账单，还是宽带故障？',
-    note: '公开规则可以直接回答。涉及账户或当地资费时，需要先核验。',
+    choices: customerChoices, text: '你好，我是小岚。你想问宽带套餐、查账单，还是家里断网了？',
+    note: '小岚可以教你查账、排查故障。这里查不到个人账单和当地资费。',
   };
 }
 
@@ -49,18 +49,18 @@ function coverageReply(session, question) {
   const operator = provider || session.operator;
   if (hasRegion && operator) {
     return {
-      id: 'carrier.verify', text: '请通过中国' + operator + '的官方渠道核对当地在售套餐和资费。需要我记录转人工的请求吗？',
-      note: '已确认地区和运营商，演示无法读取当地业务系统。',
+      id: 'carrier.verify', text: '我查不到当地报价，请通过中国' + operator + '的官方渠道核对月费。需要转人工吗？',
+      note: '这里可以模拟转人工。想继续咨询小岚，可以选「暂时不用」。',
     };
   }
   return {
     id: 'carrier.coverage', hasRegion, operator,
-    text: hasRegion ? '知道地区了。你想了解哪家运营商的宽带？'
-      : operator ? '这家运营商的在售套餐因地区而异。你想了解哪个城市的宽带？'
-        : '宽带套餐和价格因地区而异。你想了解哪个城市、哪家运营商的宽带？',
+    text: hasRegion ? '你想了解哪家运营商的宽带？'
+      : operator ? '同一家运营商在各地的套餐也会不同。你想问哪个城市的？'
+        : '宽带套餐和价格各地不同。你在哪个城市？想了解哪家运营商？',
     choices: hasRegion ? ['中国移动', '中国联通', '中国电信', handoff]
       : operator ? ['北京', '上海', '成都', handoff] : ['北京联通', '上海移动', '成都电信', handoff],
-    note: '只需提供城市和运营商。不要输入详细地址或账号。',
+    note: '只说城市和运营商就够了，不用填详细地址或账号。',
   };
 }
 
@@ -72,18 +72,18 @@ function customerReply(session, input) {
   if ((/^(?:嗯|好|好的|可以|行|麻烦了|对|是|是的|要|需要|请记录)$/.test(text) && confirm) ||
       /(?:^|[，,])(?:你好[，,]?)?(?:好[的啊]?[，,]?)?(?:请你?|麻烦你?|能否|可以|我想|我要|我需要|帮我|给我|帮忙)*(?:接通|转接?|找|联系)?(?:人工|真人)(?:客服|服务|坐席)?(?:吧|吗|可以吗|好吗|[，,]?谢谢)?$/.test(question)) {
     return {
-      id: 'carrier.handoff', text: '已记录转人工请求，这一轮咨询到这里结束。',
-      note: '在本页保留咨询内容与转接意图。演示不会接通真实坐席。', done: true,
+      id: 'carrier.handoff', text: '我已记录你的转人工请求。这是模拟咨询，不会接通真人客服。',
+      note: '刚才的对话只留在这个页面。点「重新开始」可以再试一次。', done: true,
     };
   }
   if ((confirm && /^(?:暂时|先)?(?:不用|不要|不了|不|不需要|算了)(?:了|谢谢)?$/.test(text)) ||
       (text !== question && /^(?:我|先|暂时|了|谢谢|[，,])*$/.test(question))) {
-    return { id: 'carrier.declined', text: '好的，不转人工。还想了解套餐、账单，还是宽带故障？', note: '继续自助咨询，没有发起转接。' };
+    return { id: 'carrier.declined', text: '好的，不转人工。你还想问套餐、查账单，还是排查宽带故障？', note: '小岚会继续回答你的问题。' };
   }
 
   const clarify = {
-    id: 'carrier.clarify', text: '这个问题暂时超出了演示范围。可以试试宽带排障、套餐和账单，也可以说“转人工”。',
-    note: '没有匹配到单一规则。说明能力范围，保留人工服务入口。',
+    id: 'carrier.clarify', text: '这超出了演示范围。你可以问我「宽带断了怎么办」或「账单怎么查」，也可以说「转人工」。',
+    note: '一次问一件事。这里不能代办业务或查询个人账户。',
   };
   if (/(?:帮我|给我|现在|马上).{0,8}(?:办理|下单|充值|取消|销户)|余额|账号|投诉|另外|顺便|还有一个/.test(question)) return clarify;
   const signal = session.id === 'carrier.broadband_offline' || /光猫|光信号灯/.test(question);
@@ -95,34 +95,42 @@ function customerReply(session, input) {
     if (color && !ambiguous) {
       return {
         id: 'carrier.signal',
-        text: color === '红' ? '光信号灯亮红时，建议通过运营商报修。可以告诉客服亮灯情况和断线时间，先不要恢复出厂设置。'
-          : '光信号灯是绿色的。请分别试一下手机和电脑，如果两台设备都无法联网，建议联系运营商进一步排查。',
-        note: '根据刚才的指示灯状态给出下一步建议。这里无法远程诊断或提交工单。',
+        text: color === '红' ? '建议联系运营商报修。告诉客服光猫亮了红灯，再说说从什么时候开始断网。先不要恢复出厂设置。'
+          : '用手机和电脑分别连一下家里的网络。如果两台设备都上不了网，建议联系运营商排查。',
+        note: '小岚可以根据灯的颜色给你建议。检测线路和安排维修需要联系运营商。',
       };
     }
     if (ambiguous || /[红绿]色?灯|灯不亮/.test(question)) {
       return {
-        id: 'carrier.broadband_offline', text: '请只看光猫上标着「光信号」的那盏灯。分辨不清时可以联系运营商报修，不用重置设备。',
+        id: 'carrier.broadband_offline', text: '看看光猫上标着「光信号」的那盏灯。如果看不清，直接联系运营商就好，先别重置设备。',
         choices: ['亮红灯', '亮绿灯', handoff],
-        note: '灯光状态不明确，暂时无法判断故障原因。',
+        note: '注意区分电源灯和光信号灯。',
       };
     }
   }
   if (session.id === 'carrier.bill_breakdown' && /套餐外|一次性扣费|月费/.test(question) && !/宽带|流量|多少钱/.test(question)) {
-    const detail = question.includes('套餐外') ? '请核对超出套餐的用量和计费标准。'
-      : question.includes('一次性') ? '请核对这笔扣费的时间、服务名称和金额。' : '请核对本月套餐月费，看看是否有到期的优惠。';
+    const detail = question.includes('套餐外') ? '先查超出套餐的用量，再按套餐外的计费标准算一算。'
+      : question.includes('一次性') ? '先看看这笔钱是什么时候扣的，对应哪项服务，金额是否相符。' : '对比一下上个月的月费，看看这个月有没有优惠到期。';
     return {
-      id: 'carrier.detail', text: detail + '如果仍有疑问，建议联系人工客服复核。',
-      note: '仅引导查账，不收集手机号或账户资料。',
+      id: 'carrier.detail', text: detail + '如果对不上，建议联系运营商的人工客服核实。',
+      note: '请在运营商的官方应用里核对明细，不要在这里发送个人账单。',
     };
   }
   // Keep the public rule set as the source of all fault, fee and usage guidance.
   const normalized = question
+    .replace(/^(?:我?家里?的?|我家里的)?(?:总是?|老是?|经常|一直|时不时|突然)?(?:上不了网|没网|断网|掉线)(?:了|怎么办|了怎么办)?$/, '宽带断线')
     .replace(/宽带(?:总是?|老是?|经常|一直|时不时)(?:断(?!线|网)|不稳定)/, '宽带断线')
     .replace(/查(?:询|一下|看)?(?:这个月|本月|上个月)?的?(?:账单|话费)|多扣了?钱|怎么多扣了|扣费明细/, '账单明细')
     .replace(/流量(?:不够用|用没了)/, '流量用完');
   const match = groundedReply({ scenario: 'carrier', language: 'zh', turns: [normalized] });
-  if (match) return { ...match, note: '命中公开规则，先给出自查步骤。具体费用和账户信息需要业务系统确认。' };
+  if (match) {
+    const guidance = {
+      'carrier.broadband_offline': '如果拿不准，可以选「看不清」。',
+      'carrier.bill_breakdown': '选择有变化的那项费用，看看下一步怎么核对。',
+      'carrier.data_overage': '你可以查查套餐详情里有没有写明流量用完后的收费方式。',
+    };
+    return { ...match, note: guidance[match.id] };
+  }
 
   return coverageReply(session, question) || clarify;
 }
@@ -157,20 +165,20 @@ export function submitTextTurn(scenario, session, input) {
   const action = footballAction(text, session.answers.length);
   const declined = !action && groundedReply({ scenario, language: 'zh', turns: [text] })?.id === 'football.declined';
   if (declined || /^(?:我想|请|我要|我)?(?:退出|结束|停止|不测了|不想测了)(?:测试|答题|了|吧)?[。！？! ]*$/.test(text)) {
-    return { ...session, id: 'football.declined', done: true, choices: [], text: '测试已结束，谢谢参与。', note: '本次提前退出，不生成测试结果。' };
+    return { ...session, id: 'football.declined', done: true, choices: [], text: '好，测试结束。下次有空再来玩！', note: '这次没答完五题，暂时没有球风报告。' };
   }
   const lane = action && footballLane(action);
   const turns = [...session.answers.map(answer => answer.action), action];
   const reply = lane && groundedReply({ scenario, language: 'zh', turns });
   if (!reply || reply.id === 'football.declined') {
-    return { ...session, note: '这次没有计分。请说一个具体动作，或从下方选择。' };
+    return { ...session, note: '这题还没有计分。你最先会做什么？点一个选项就行。' };
   }
   const answers = [...session.answers, { text, action, label: lane.label }];
   const done = reply.id === 'football.result';
   return {
     ...reply, done, answers, choices: footballChoices[answers.length] || [],
-    note: done ? '同分时保留两种风格。非官方测试，仅供娱乐，不能用于心理诊断。' :
-      `这次归入“${lane.label}”。有先后顺序时，只记第一个动作。`,
+    note: done ? '教练只根据你刚才的五次选择总结球风。结果仅供娱乐，不能用来判断你的性格。' :
+      `你刚才的选择给「${lane.label}」加了 1 分。点「改选上一题」可以换答案。`,
   };
 }
 
@@ -180,18 +188,18 @@ export function reviseFootballAnswer(session) {
     (state, answer) => submitTextTurn('football', state, answer.text),
     startTextDemo('football'),
   );
-  return { ...previous, note: '上一次选择已撤回。重新回答后，按新选择计分。' };
+  return { ...previous, note: '上一题的答案已撤回。请重新选择，计分时只算新答案。' };
 }
 
 const carrierSteps = {
-  coverage: '核实套餐', verify: '确认需求', handoff: '已记录转接', declined: '继续自助咨询',
-  clarify: '澄清问题', broadband_offline: '检查光信号', signal: '宽带排障',
-  detail: '核对费用', bill_breakdown: '查询账单'
+  coverage: '咨询宽带套餐', verify: '核对当地资费', handoff: '咨询已结束', declined: '继续咨询',
+  clarify: '换个问题试试', broadband_offline: '看看光信号灯', signal: '排查宽带故障',
+  detail: '核对费用', bill_breakdown: '查看账单明细', data_overage: '流量用完了怎么办？'
 };
 
 export function conversationHeading(scenario, writing) {
   const route = '#/apps/voice?scenario=' + scenario.id;
-  const help = scenario.id === 'football' ? '跟着足球教练 Leo 做五次选择，测测你的球风。' : '找客服小岚问套餐、查账单，或排查宽带故障。';
+  const help = scenario.id === 'football' ? '教练 Leo 出五道球场情境题，测测你踢球的风格。' : '问小岚怎么选宽带套餐、查账单或排查断网原因。';
   return `<header class="demo-heading">
     ${demoThumbnail(scenario.id)}
     <div><h1 class="portfolio-page-title">${esc(scenario.title)}</h1><p>${help}</p></div>
@@ -206,8 +214,8 @@ export function textDemoView({ scenario, session, notice, messages }) {
   const football = Boolean(session.answers);
   const team = football ? '足球教练' : '运营商客服';
   const label = football ? (session.id === 'football.declined' ? '测试已结束' : session.done ? '你的比赛风格' : '第 ' + (session.answers.length + 1) + ' 题')
-    : carrierSteps[session.id?.split('.')[1]] || '来电咨询';
-  const progress = football ? '已答 ' + session.answers.length + ' / 5 题' : '本机规则演示';
+    : carrierSteps[session.id?.split('.')[1]] || '宽带和账单咨询';
+  const progress = football ? '已答 ' + session.answers.length + ' / 5 题' : '模拟咨询';
   const choices = session.choices.map(choice =>
     `<button type="button" data-voice-sample="${esc(choice)}">${esc(choice)}</button>`).join('');
   const results = session.answers?.map(({ text, label }) =>
@@ -224,7 +232,7 @@ export function textDemoView({ scenario, session, notice, messages }) {
     `<i${i < session.answers.length ? ' class="answered"' : ''}></i>`).join('')}</div>` : '';
   const fallback = notice && !notice.startsWith('文字体验');
   return `${fallback ? `<p class="demo-alert" role="status" tabindex="-1">${esc(notice)}</p>` : ''}<div class="text-demo-grid" data-text-scenario="${scenario.id}">
-    <section class="demo-rationale" aria-label="本轮处理进度">
+    <section class="demo-rationale" aria-label="当前进度和提示">
       <div class="demo-poster">
         <div class="demo-poster-copy"><div class="text-demo-status"><span>${team}</span><span>${progress}</span></div>
           ${bars}<h2>${label}</h2>
@@ -233,7 +241,7 @@ export function textDemoView({ scenario, session, notice, messages }) {
         ${cover(scenario.id, 'poster')}
       </div>
       ${results ? `<details class="demo-breakdown" data-detail-key="breakdown"${session.done ? ' open' : ''}>
-        <summary>${session.id === 'football.result' ? '五轮计分依据' : '查看选择记录'}</summary><ol class="demo-answers">${results}</ol></details>` : ''}
+        <summary>${session.id === 'football.result' ? '查看五道题的计分明细' : '查看选择记录'}</summary><ol class="demo-answers">${results}</ol></details>` : ''}
     </section>
     <section class="dialogue-stage" aria-label="模拟文字对话">
       <div class="chat-heading"><h2>${esc(scenario.agentName)}</h2>
@@ -242,7 +250,7 @@ export function textDemoView({ scenario, session, notice, messages }) {
       <div class="chat-scroll" tabindex="0" role="region" aria-label="对话记录">${history}</div>
       ${session.done ? '' : `<div class="demo-choices">${choices}</div>
         <form class="demo-input">
-          <input id="voice-input" type="text" autocomplete="off" maxlength="360" aria-label="${football ? '你的回答' : '你的问题'}" placeholder="${football ? '也可以自己回答' : '也可以输入问题'}" required>
+          <input id="voice-input" type="text" autocomplete="off" maxlength="360" aria-label="${football ? '你的回答' : '你的问题'}" placeholder="${football ? '也可以写下你会怎么做' : '也可以直接输入问题'}" required>
           <button type="submit" data-voice-send>发送 ${icon('arrow',16)}</button>
         </form>`}
       <div class="demo-tools">

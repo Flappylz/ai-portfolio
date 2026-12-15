@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clauses, queryKnowledge, sampleQuestions } from '../src/labs/knowledge-model.js';
+import { clauses, queryKnowledge, sampleQuestions, timingQuestion } from '../src/labs/knowledge-model.js';
 import { policy } from '../src/labs/policy.js';
 
 const ids = answer => answer.citations.map(clause => clause.id);
@@ -22,12 +22,25 @@ test('检索命中旧规时仍只引用现行手册，能指出使用旧版的�
   assert.equal(result.outcome, 'handoff');
   assert.equal(result.hours, 18);
   assert.match(result.text, /24 小时/);
-  assert.match(result.text, /人工/);
+  assert.match(result.text, /联系店员核实/);
   assert.doesNotMatch(result.text, /12 小时/);
   assert.match(result.archive.text, /12 小时/);
   assert.notEqual(result.archive.version, policy.version);
-  assert.match(result.note, /18 小时.*误判/);
+  assert.match(result.note, /按旧规定，提前 18 小时还来得及。现在至少要提前 24 小时/);
   assert.equal(result.citations.includes(result.archive), false);
+});
+
+test('顾客提到以前的规定时，区分旧时限和这次离取机还有多久', () => {
+  for (const old of ['以前提前 12 小时就能免费改期', '原来提前十二个小时就可以改期']) {
+    const answer = queryKnowledge(`离取机还有 18 小时，${old}，现在还行吗？`);
+    assert.equal(answer.hours, 18);
+    assert.equal(answer.outcome, 'handoff');
+    assert.deepEqual(ids(answer), ['window', 'review']);
+    assert.equal(answer.text, queryKnowledge(timingQuestion(18)).text);
+  }
+  const unclear = queryKnowledge('以前提前 12 小时取机，现在还有 18 小时还是 24 小时，能改期吗？');
+  assert.equal(unclear.pending, 'hours');
+  assert.equal(unclear.hours, undefined);
 });
 
 test('时限判断包含整 24 小时，符合时限也不能自动改订单', () => {
@@ -39,12 +52,29 @@ test('时限判断包含整 24 小时，符合时限也不能自动改订单', (
       assert.match(result.text, /核实/);
     } else {
       assert.equal(result.outcome, 'answer');
-      assert.match(result.text, /工作人员确认/);
-      assert.match(result.text, /同款库存/);
+      assert.match(result.text, /店员确认后，改期才生效/);
+      assert.match(result.text, /第一次改期.*同款相机/);
       assert.deepEqual(ids(result), ['window', 'check']);
     }
     assert.doesNotMatch(result.text, /改期成功|已生效|保证免费/);
   }
+});
+
+test('顾客可以看出还剩多久、这次能否申请，以及下一步该找谁', () => {
+  assert.equal(sampleQuestions[0], timingQuestion(18));
+  assert.match(timingQuestion(18), /离取机还有 18 小时.*免费改期/);
+  const late = queryKnowledge(timingQuestion(18));
+  assert.match(late.text, /提前 24 小时.*只剩 18 小时.*店员.*是否收费/);
+  assert.doesNotMatch(queryKnowledge(timingQuestion(0)).text, /只剩 0 小时/);
+  for (const n of [24, 48]) {
+    const answer = queryKnowledge(timingQuestion(n));
+    assert.equal(answer.hours, n);
+    assert.match(answer.text, new RegExp(`还有 ${n} 小时`));
+    assert.match(answer.text, /店员确认后/);
+  }
+  const question = queryKnowledge(sampleQuestions[1]);
+  assert.match(question.title, /原定取机/);
+  assert.equal(queryKnowledge('还有 18 小时', question).text, late.text);
 });
 
 test('兼容中文数字、全角数字、小时与天数表达', () => {
@@ -91,11 +121,11 @@ test('已改过、同款无库存或实时库存未知，不能只靠时间放�
 test('询问库存或已用次数时，避免把问题当成已知事实', () => {
   const stock = queryKnowledge('提前48小时可以改期吗？帮我查下有没有库存。');
   assert.equal(stock.outcome, 'handoff');
-  assert.match(stock.text, /没有实时库存数据/);
+  assert.match(stock.text, /查不到实时库存.*店员/);
   assert.doesNotMatch(stock.text, /没有同款库存/);
   const times = queryKnowledge('我这笔订单改过几次？');
   assert.equal(times.outcome, 'handoff');
-  assert.match(times.text, /没有订单记录/);
+  assert.match(times.text, /查不到您的订单记录.*店员/);
   assert.deepEqual(ids(times), ['window']);
 });
 

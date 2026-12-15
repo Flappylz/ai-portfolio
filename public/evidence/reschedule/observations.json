@@ -1,7 +1,7 @@
 {
   "date": "2026-12-15",
   "scenario": "reschedule",
-  "scope": "虚构相机租赁店 · 本地规则测试",
+  "scope": "虚构门店的相机预订业务 · 浏览器本地规则测试",
   "policy": {
     "cutoffHours": 24,
     "maxChanges": 1,

@@ -25,7 +25,7 @@ export const requests = [
   },
   {
     id: '6105', label: '已改过一次', name: '阿舟', camera: '旁轴相机',
-    message: '上次改过时间，能再往后推吗？17 号下午三点最好，18 号三点也可以。',
+    message: '我已经改过一次时间了，能再往后推吗？17 号下午三点最好，18 号同一时间也可以。',
     pickup: slot(15, 15), changes: 1, options: [slot(17, 15), slot(18, 15)], stock: [1, 1]
   }
 ];

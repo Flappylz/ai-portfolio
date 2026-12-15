@@ -16,7 +16,7 @@
 
 - [问答有据](https://flappylz.github.io/ai-portfolio/#/apps/knowledge)参考 [LlamaIndex 的原文引用](https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/query_engine/citation_query_engine.py)。用词表、版本筛选和时间识别处理提问。把 18 小时改成 24 小时可核对结论和引用。
 - [改期预演](https://flappylz.github.io/ai-portfolio/#/apps/reschedule)参考 [LangGraph 的暂停与恢复](https://github.com/langchain-ai/langgraph/blob/main/libs/langgraph/langgraph/types.py)。用四笔模拟订单检查提交前的库存复核、人工确认、转交和重复提交。
-- [客服考场](https://flappylz.github.io/ai-portfolio/#/apps/evaluation)参考 [Promptfoo 的断言与指标](https://www.promptfoo.dev/docs/configuration/expected-outputs/)。同一批问题分别检查基准和候选答复。可直接调用本站知识库生成修订稿，再按风险和通过率重算试用建议。
+- [客服考场](https://flappylz.github.io/ai-portfolio/#/apps/evaluation)参考 [Promptfoo 的断言与指标](https://www.promptfoo.dev/docs/configuration/expected-outputs/)。我为同一组顾客问题写了 A、B 两组模拟回复。你可以在 B 组里[补上预约码提醒](https://flappylz.github.io/ai-portfolio/#/apps/evaluation?sample=code)，再从原来的回复开始，[纠正改期承诺](https://flappylz.github.io/ai-portfolio/#/apps/evaluation?sample=approval)。两次都有 9 条通过检查，[为什么只有一次建议试用](https://flappylz.github.io/ai-portfolio/#/method?topic=quality)？
 
 三项共用 `src/labs/policy.js`。调整规则后，先复查用例，再更新 `scripts/lab-records.mjs` 中的验证日期和说明，执行 `npm run records:labs` 生成验证页和 JSON。`npm run check` 重新计算结果，核对公开记录和页面入口。
 

@@ -7,20 +7,20 @@ const suggestions = ['AI 会让人变懒吗？', '为什么音乐能唤起回忆
 const previewLabel = `${icon('play', 15)}试听`;
 
 const progressText = {
-  network_busy: '同一网络还有一期在制作，结束后自动提交。',
-  capacity_busy: '制作名额暂满，有空位后自动提交。',
-  writing: '正在写对话…',
-  rewriting: '正在准备另一版对话…',
-  reviewing: '正在校对内容…',
-  voicing: '正在合成双人声音…',
-  voice_wait: '配音服务限流，稍后自动重试…',
+  network_busy: '同一网络还有一期播客在制作。完成后会自动提交你的主题。',
+  capacity_busy: '现在有 3 期播客在制作。有空位后会自动提交你的主题。',
+  writing: '正在写播客稿…',
+  rewriting: '正在准备第二份稿子…',
+  reviewing: '正在校对讲稿…',
+  voicing: '正在为两位主播配音…',
+  voice_wait: '配音服务正忙，稍后会自动重试…',
 };
 
 function editor() {
   return `<form data-topic-form novalidate autocomplete="off">
     <section class="current-track topic-intro">
       <h2 class="track-title">今天想聊什么？</h2>
-      <p>输入一个问题，听两位 AI 主播聊一分钟。</p>
+      <p>写下一个问题，听两位 AI 主播聊一聊。</p>
     </section>
     <div class="listening-layout">
       <div>
@@ -29,7 +29,7 @@ function editor() {
           <button type="button" class="text-link" data-topic-back hidden>${icon('back', 16)}回到上一期</button>
         </div>
         <div class="topic-field">
-          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-count topic-problem topic-privacy" placeholder="比如，为什么一紧张就会忘词？"></textarea>
+          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-count topic-problem topic-privacy" placeholder="比如，为什么一紧张就忘词？"></textarea>
           <span id="topic-count"></span>
         </div>
         <p id="topic-problem" class="topic-error" role="alert"></p>
@@ -40,7 +40,7 @@ function editor() {
       </div>
       <div>
         <fieldset class="topic-voices">
-          <legend>主播声线</legend>
+          <legend>选择主播声音</legend>
           ${Object.entries(voices).map(([key, name]) => `<div class="topic-voice">
             <label><input type="radio" name="voice" value="${key}"${key === 'casual' ? ' checked' : ''}>${name}</label>
             <button class="text-link" type="button" data-preview="${key}" aria-label="试听${name}">${previewLabel}</button>
@@ -53,7 +53,7 @@ function editor() {
           <button type="button" class="text-link" data-topic-cancel>取消</button>
         </div>
         <p class="topic-error" role="alert" data-topic-error></p>
-        <p id="topic-privacy">每个网络每天可提交 5 次。等待不计次，自动重试不重复计次。请勿输入敏感信息，生成的节目不会加入公开节目库。</p>
+        <p id="topic-privacy">同一网络每天最多提交 5 次，全站共 20 次，北京时间 0 点重置。试听和排队不占次数。开始制作后，即使取消或失败也算 1 次，自动重试不另计。请勿输入手机号等个人信息。节目不会公开发布。</p>
       </div>
     </div>
   </form>
@@ -69,7 +69,7 @@ function episodeView({ title, voice, duration, lines }, url) {
     <div class="listening-layout">
       <section class="topic-actions">
         <h2>${voices[voice]}</h2>
-        <p>AI 生成的对话可能有误，重要信息请核实。想保留这期节目，请在离开前下载。</p>
+        <p>AI 生成的内容可能有误，请核实重要信息。刷新页面或退出应用后，这期节目不会保留。想留着以后听，请先下载。</p>
         <div>
           <a class="button primary" data-topic-download href="${e(url)}" download="${e(file)}.mp3">${icon('download')}下载 MP3</a>
           <button type="button" class="button" data-topic-edit>${icon('refresh')}换个主题</button>
@@ -147,7 +147,7 @@ export function mountTopic(container, origin, studio, bindPlayer) {
     function failed() {
       if (preview?.audio !== audio) return;
       stopPreview();
-      previewError.textContent = '试听暂时不可用，可重新试听或直接生成。';
+      previewError.textContent = '试听片段没能播放。请再试一次，或直接生成播客。';
     }
     audio.onerror = failed;
     try { await audio.play(); } catch { failed(); }
@@ -231,7 +231,7 @@ export function mountTopic(container, origin, studio, bindPlayer) {
       showEpisode(true);
     } catch (reason) {
       if (signal.aborted) return;
-      error.textContent = reason instanceof PodcastError ? reason.message : '生成失败，请重试。';
+      error.textContent = reason instanceof PodcastError ? reason.message : '这次没能生成播客，请重试。';
       query('[data-topic-submit] span').textContent = '重新生成';
     } finally {
       if (!signal.aborted) {

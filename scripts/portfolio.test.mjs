@@ -5,12 +5,12 @@ import { esc, syncImage } from '../src/template.js';
 import { cover } from '../src/cover.js';
 import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
 import { policy } from '../src/labs/policy.js';
-import { appLauncher } from '../src/portfolio.js';
+import { appLauncher, methods } from '../src/portfolio.js';
 import { projectsView, methodView } from '../src/reading.js';
 import { apps, voiceScenarios } from '../src/data/projects.js';
 import { productNames } from '../src/data/product-names.js';
 import { rentals, rentalView } from '../src/labs/projects.js';
-import { samples, grade, evaluate } from '../src/labs/evaluation-model.js';
+import { samples, grade, evaluate, defaultThreshold } from '../src/labs/evaluation-model.js';
 import { queryKnowledge } from '../src/labs/knowledge-model.js';
 import { begin, requests, check, clock, advance } from '../src/labs/reschedule-model.js';
 import { demoReturn } from '../src/site-frame.js';
@@ -64,6 +64,48 @@ test('作品、案例、方法和公开验证记录互通，开源项目与演�
     const svg = await readFile('public/assets/rental/' + app.id + '.svg', 'utf8');
     assert.ok(svg.startsWith('<svg'));
     assert.doesNotMatch(svg, /<script|<image|onload=|href=|<foreignObject/i);
+  }
+});
+
+test('首页问题和方法页标题一致，公开页面不再使用容易误解的旧说法', async () => {
+  const home = appLauncher();
+  const pages = [home, projectsView(null), methodView()];
+  for (const [topic, , route, question] of methods) {
+    assert.ok(home.includes(`href="${route}">${question}`));
+    const article = methodView(topic).split(`id="method-${topic}"`)[1].split('</article>')[0];
+    assert.ok(!article.split('>')[0].includes('hidden'));
+    assert.ok(article.includes(`<h2>${question}</h2>`));
+  }
+  for (const { id } of apps) {
+    pages.push(projectsView(id), await readFile(`evidence/${id}/index.html`, 'utf8'));
+  }
+  for (const html of pages) {
+    assert.doesNotMatch(html, /新版答对|答对了?八成|版本决策|仅重评本条|下一条错例|基准 A|候选 B|高风险错例清零/);
+  }
+});
+
+test('方法页的两种改法可以分别演示，同为九条通过，只有纠正改期承诺才建议试用', async () => {
+  const article = methodView('quality').split('id="method-quality"')[1].split('</article>')[0];
+  const replies = samples.map(sample => sample.b);
+  const initial = evaluate(replies, defaultThreshold);
+  assert.equal(samples.length, 10);
+  assert.equal(initial.bCount, 8);
+  assert.equal(initial.ready, false);
+  for (const detail of ['模拟问答', '预约码', '店员还没确认', '80%', '90%']) {
+    assert.ok(article.includes(detail), detail);
+  }
+  const record = JSON.parse(await readFile('public/evidence/evaluation/observations.json', 'utf8'));
+  for (const [id, ready] of [['code', false], ['approval', true]]) {
+    assert.ok(article.includes(`href="#/apps/evaluation?sample=${id}"`));
+    const index = samples.findIndex(s => s.id === id);
+    const edit = [...replies];
+    edit[index] = queryKnowledge(samples[index].question).text;
+    const result = evaluate(edit, defaultThreshold);
+    assert.equal(result.bCount, 9);
+    assert.equal(result.ready, ready);
+    const row = record.results.find(r => r.threshold === defaultThreshold && r.revised.length === 1 && r.revised[0] === samples[index].title);
+    assert.equal(row.ready, ready);
+    assert.equal(row.bCount, result.bCount);
   }
 });
 
@@ -150,7 +192,7 @@ test('三个客服原型的封面使用实际规则、订单改期失败结果�
   assert.equal(failed.booking.pickup, request.pickup);
   const days = [...cover('reschedule').matchAll(/<b>(\d+)<small>日/g)].map(m => Number(m[1]));
   assert.deepEqual(days, [request.pickup, request.options[0]].map(t => Math.floor(t / 24)));
-  assert.match(cover('reschedule'), /原预约.*拟改至.*缺货/s);
+  assert.match(cover('reschedule'), /原预约.*想改到.*缺货/s);
   const report = evaluate(samples.map(row => row.b),80);
   assert.equal(report.blockers.length,1);
   const preview = cover('evaluation');

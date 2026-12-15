@@ -178,6 +178,9 @@ async function page(t, request, prefix = '#') {
 
 test('双入口不依赖晨报目录。建议可编辑，声线试听互斥，切走即停止', async t => {
   const p = await page(t, () => assert.fail(), '#/apps/ai-sources/');
+  const editor = p.get('[data-player-body]').innerHTML;
+  assert.match(editor,/同一网络.*5 次.*全站.*20 次.*北京时间 0 点/);
+  assert.match(editor,/试听和排队不占次数.*取消或失败也算 1 次.*自动重试不另计/);
   p.suggestion.onclick();
   assert.equal(p.input.value, '周末野餐');
   p.input.value = '周末野餐，带什么好？';
@@ -232,6 +235,7 @@ test('生成后用同一音频播放和下载，跟随、倍速、重试、跨�
   assert.match(url, /^blob:/);
   assert.ok(p.result.html.includes('data-topic-download href="' + url + '"'));
   assert.match(p.result.html, /沉静对谈/);
+  assert.match(p.result.html, /刷新页面或退出应用后.*不会保留.*下载/);
   assert.doesNotMatch(p.result.html, /<script>|<风>/);
   p.get('[data-episode-toggle]').dispatchEvent(new Event('click'));
   assert.equal(p.get('audio').paused, false);

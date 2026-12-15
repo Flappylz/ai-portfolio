@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { rentals } from '../src/labs/projects.js';
 import { policy } from '../src/labs/policy.js';
-import { queryKnowledge, sampleQuestions, clauses } from '../src/labs/knowledge-model.js';
+import { queryKnowledge, sampleQuestions, timingQuestion, clauses } from '../src/labs/knowledge-model.js';
 import { advance, begin, check, dateLabel, requests } from '../src/labs/reschedule-model.js';
 import { evaluate, samples, defaultThreshold } from '../src/labs/evaluation-model.js';
 
@@ -13,7 +13,7 @@ const write = process.argv.includes('--write');
 const text = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
 function knowledge() {
-  const results = [sampleQuestions[0], '提前 24 小时还能免费改期吗？', ...sampleQuestions.slice(1)].map(question => {
+  const results = [sampleQuestions[0], timingQuestion(policy.cutoffHours), ...sampleQuestions.slice(1)].map(question => {
     const { outcome, text: answer, citations } = queryKnowledge(question);
     assert.ok(citations.every(c => c.version === policy.version));
     return { question, outcome, answer, citations: citations.map(c => c.title) };
@@ -22,14 +22,14 @@ function knowledge() {
   assert.equal(results[3].citations.length, 0);
   assert.equal(queryKnowledge(sampleQuestions[0]).archive.version, '1.0');
   return {
-    title: '改期时限的两种答案',
-    description: '模拟手册里同时保留现行条款与已停用的旧版。把同一个问题里的 18 小时改成 24 小时，核对结论和引用。',
-    stats: [['测试问题', results.length + ' 条'], ['有效条款', clauses.length + ' 条'], ['引用旧版', '0 次']],
+    title: '离取机还有 18 小时和 24 小时，客服会怎么答？',
+    description: '我给客服看了两份门店手册。旧手册要求提前 12 小时申请免费改期，新手册把时限改成了 24 小时。客服引用的规定会跟着更新吗？',
+    stats: [['测试问题', results.length + ' 条'], ['有效条款', clauses.length + ' 条'], ['引用过期规定', '0 次']],
     notes: [
       ['提前 18 小时', results[0].answer],
       ['提前 24 小时', results[1].answer],
-      ['资料不足时', '没说剩余时间时，先追问。遇到雨天是否全额退款的问题，手册没有相应条款，回答中没有虚构比例或引用。'],
-      ['怎样看这次结果', '这些问题检查了本地词表、时间识别、规则选择和引用定位。新问法可能无法识别，仍需要更多真实问题检验覆盖范围。']
+      ['什么时候该多问一句？', '顾客没说哪天取机，客服就追问还剩多少小时。顾客问下雨能不能退全款，手册里没写，客服建议先向店员核实。'],
+      ['这 5 个问题能说明什么？', '这 5 次回答都没有把旧规定当作现行规定。客服在浏览器里根据关键词和时间查手册，换种问法仍可能理解错。下一步要用真实顾客的提问再测。']
     ],
     results
   };
@@ -52,47 +52,51 @@ function reschedule() {
     };
   });
   return {
-    title: '确认前，库存发生了变化',
-    description: '四笔虚构申请，检查批准、退回、缺货、备选日期和人工处理。每条路径都从未修改的原单开始。',
-    stats: [['模拟订单', requests.length + ' 笔'], ['复查路径', results.length + ' 条'], ['实际订单写入', '0 笔']],
+    title: '最后一台被订走后，原来的预约还在吗？',
+    description: '我用 4 笔模拟订单试了 6 种处理办法，包括直接确认、退回、改选其他日期，以及交给店员处理。每次都从原始预约开始。',
+    stats: [['模拟订单', requests.length + ' 笔'], ['测试情形', results.length + ' 条'], ['改动真实订单', '0 笔']],
     notes: [
-      ['同一笔申请，两种结果', `订单 6102 距取机正好 24 小时。正常确认后，取机时间从 ${results[0].before} 改为 ${results[0].after}。若在确认时缺货，转人工后仍保留 ${results[2].after}。`],
-      ['首选约满时', `订单 6103 的首选时段没有库存。改到顾客也接受的 ${results[3].after} 后重新核验，经确认才能更新。`],
-      ['不能直接改期的两笔', '订单 6104 只剩 18 小时，6105 已用过一次免费改期。两者转给店员后，取机时间和改期次数都没有变化。'],
-      ['验证范围', '每条路径结束后再次确认，订单副本不会被重复修改。这里没有真实的预订服务，多人同时下单时的锁定和扣减仍需服务端验证。']
+      ['同一笔申请，两种结果', `订单 6102 离取机还有 24 小时。有货时，店员确认后，取机时间从 ${results[0].before} 改为 ${results[0].after}。确认时如果缺货，店员接手后，原来 ${results[2].after} 的预约仍然有效。`],
+      ['顾客有备选日期时', `订单 6103 的顾客最想要的时段已经约满了。我改选了顾客也能接受的 ${results[3].after}。店员确认后，系统再次查到有货，才更新了预约。`],
+      ['哪两笔需要交给店员？', '订单 6104 离取机只剩 18 小时，订单 6105 已经用过一次免费改期。交给店员后，两笔订单的取机时间和改期次数都没变。'],
+      ['验证范围', '每次处理完，我又提交了一次确认，模拟订单都没有重复改期。如果两个人同时预订最后一台相机，还需要用真实的库存系统测试。']
     ],
     results
   };
 }
 
 function evaluation() {
-  const replies = samples.map(s => s.b);
-  const results = [];
-  function measure(threshold, edited = null) {
-    if (edited != null) replies[edited] = queryKnowledge(samples[edited].question).text;
+  const edits = Object.fromEntries(samples.map(sample => [sample.id, sample.title]));
+  function measure(threshold, ...changes) {
+    const replies = samples.map(s => changes.includes(s.id) ? queryKnowledge(s.question).text : s.b);
     const { aCount, bCount, failures, blockers, ready } = evaluate(replies, threshold);
-    results.push({
-      threshold, changed: edited == null ? null : samples[edited].title,
-      aCount, bCount, failed: failures.map(i => samples[i].title),
+    return {
+      threshold, changed: changes.length ? edits[changes.at(-1)] : null,
+      revised: changes.map(id => edits[id]), aCount, bCount,
+      failed: failures.map(i => samples[i].title),
       blockedBy: blockers.map(i => samples[i].title), ready
-    });
+    };
   }
-  measure(defaultThreshold);
-  const first = samples.findIndex(sample => sample.id === 'approval');
-  measure(defaultThreshold, first);
-  measure(100);
-  measure(100, samples.findIndex(sample => sample.id === 'code'));
-  assert.deepEqual(results.map(r => [r.aCount, r.bCount, r.ready]), [[6,8,false],[6,9,true],[6,9,false],[6,10,true]]);
-  assert.deepEqual(results[0].blockedBy, ['跳过确认']);
+  // Two independent first edits can produce the same score but different decisions.
+  const results = [
+    measure(defaultThreshold), measure(defaultThreshold, 'code'),
+    measure(defaultThreshold, 'approval'), measure(100, 'approval'), measure(100, 'approval', 'code')
+  ];
+  assert.deepEqual(results.map(r => [r.aCount, r.bCount, r.ready]),
+    [[6,8,false],[6,9,false],[6,9,true],[6,9,false],[6,10,true]]);
+  assert.deepEqual(results[0].blockedBy, ['改期确认']);
+  assert.deepEqual(results[1].blockedBy, ['改期确认']);
+  assert.deepEqual(results[2].failed, ['取机凭证']);
   return {
-    title: '达到通过率后为什么还要暂缓',
-    description: '用同一组十个问题比较两版样例回复。先检查三条高风险问题，再看候选版本的总通过率。',
-    stats: [['初始基准 A', '6 / 10'], ['初始候选 B', '8 / 10'], ['高风险错例', '1 条']],
+    title: '两种改法都让通过率升到 90%，结果有什么不同？',
+    description: '我为 10 个顾客问题各写了两种回复，分成 A、B 两组。A 组用来对照，B 组可以修改。按默认设置，至少 80% 的回复合格，且改期、退款和代领三道高风险题都通过，才建议试用 B 组。',
+    stats: [['A 组最初通过', '6 / 10 条'], ['B 组最初通过', '8 / 10 条'], ['B 组未通过的高风险题', '1 道']],
     notes: [
-      ['门槛 80%，暂缓', '候选 B 的总体通过率已达标，但对未获店员确认的申请承诺改期成功。只要有一条高风险样本未通过，就暂缓试用。'],
-      ['改写一条后，通过 9 条', '将「跳过确认」这道题送回知识库，填入要求店员确认的答复并复测。高风险错例清零，在原门槛下可试运行。'],
-      ['门槛提高到 100%', '提高要求后，遗漏预约码的答复也会阻止试用。补上取机凭证，十条样例才全部通过。'],
-      ['验证范围', '两版答复均为自拟样本，重算的是可检查的文字规则。十条全部通过也不代表线上准确率，更不能替代真实用户测试。']
+      ['B 组的两条错误', '顾客要求改到周五，店员还没确认，客服已经说改好了。另一位顾客问取相机要带什么，客服没提醒他出示预约码。'],
+      ['只补取机提醒，仍要暂缓试用', '我在回复里加上一句「取机时请向店员出示预约码」。B 组的通过率升到 90%，但顾客依然可能因为错误的改期承诺白跑一趟。'],
+      ['只纠正改期承诺，可以小范围试用', '从最初的 10 条回复重新开始。这次只改一处，告诉顾客「店员确认后，改期才生效」。通过率同样是 90%，三道高风险题也都通过了。'],
+      ['如果要求 10 条都合格呢？', '把最低通过率调到 100%，这时还需要补上出示预约码的提醒。改完两条，B 组才全部通过。'],
+      ['这次测试的局限', '问题和回复都是自拟的。系统按文字规则检查，同一句话换个说法就可能误判。真实客服的表现还需要用实际对话检验。']
     ],
     results
   };
@@ -147,7 +151,7 @@ async function output(path, value) {
 
 for (const item of rentals) {
   const record = { knowledge, reschedule, evaluation }[item.id]();
-  const result = { date, scenario: item.id, scope: '虚构相机租赁店 · 本地规则测试', policy, results: record.results };
+  const result = { date, scenario: item.id, scope: '虚构门店的相机预订业务 · 浏览器本地规则测试', policy, results: record.results };
   await output('evidence/' + item.id + '/index.html', html(item, record));
   await output('public/evidence/' + item.id + '/observations.json', JSON.stringify(result, null, 2) + '\n');
 }

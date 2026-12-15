@@ -1,4 +1,5 @@
 import { icon } from '../icons.js';
+import { esc } from '../template.js';
 import { queryKnowledge } from './knowledge-model.js';
 import { samples, defaultThreshold, evaluate } from './evaluation-model.js';
 
@@ -7,9 +8,9 @@ const number = index => String(index + 1).padStart(2, '0');
 const result = pass => pass ? '通过' : '未通过';
 const rate = n => Math.round(100 * n / count) + '%';
 
-function score(version, label) {
+function score(version) {
   return `<div class="ev-score">
-    <span class="lab-muted">${label} ${version}</span>
+    <span class="lab-muted">${version} 组通过率</span>
     <div><strong data-rate="${version}"></strong><span class="lab-label" data-count="${version}"></span></div>
     <div class="ev-meter" aria-hidden="true" data-meter="${version}"></div>
   </div>`;
@@ -32,60 +33,60 @@ function board() {
       </div>
       <p class="ev-question" id="eval-question"></p>
       <div class="ev-baseline">
-        <div class="lab-row"><h3>基准 A</h3><span data-eval-a></span></div>
+        <div class="lab-row"><h3>A 组回复</h3><span data-eval-a></span></div>
         <p data-eval-baseline></p>
         <div class="lab-label lab-warn" data-eval-reason></div>
       </div>
       <div class="ev-answer">
         <div class="lab-row lab-between">
-          <label for="eval-reply">候选 B</label>
-          <button type="button" class="lab-link" data-eval-restore hidden>撤回本条修改</button>
+          <label for="eval-reply">B 组回复（可修改）</label>
+          <button type="button" class="lab-link" data-eval-restore hidden>撤销修改</button>
         </div>
         <div class="lab-editor">
           <textarea data-eval-reply id="eval-reply" rows="2" maxlength="240"
-            aria-describedby="eval-question eval-checks eval-feedback" placeholder="改写候选回复，或填入知识库答复"></textarea>
+            aria-describedby="eval-question eval-checks eval-feedback" placeholder="写下你会如何回答，或点下方的「用知识库回答」"></textarea>
           <div class="lab-editor-actions">
             <button type="button" class="lab-link" data-eval-fill>${icon('book')} 用知识库回答</button>
-            <button type="button" class="button primary" data-eval-run>仅重评本条 ${icon('arrow')}</button>
+            <button type="button" class="button primary" data-eval-run>检查回复 ${icon('arrow')}</button>
           </div>
         </div>
       </div>
       <div class="lab-feedback">
-        <div class="lab-row"><h3>本条判定</h3><span data-eval-b></span></div>
-        <ul id="eval-checks" aria-label="候选回复检查项"></ul>
+        <div class="lab-row"><h3>B 组检查结果</h3><span data-eval-b></span></div>
+        <ul id="eval-checks" aria-label="这条回复的检查结果"></ul>
         <p role="status" id="eval-feedback" aria-atomic="true" data-eval-feedback></p>
       </div>
-      <p class="lab-muted ev-boundary">${count} 条自拟样本，按文字规则逐项检查。结果可能漏判或误判，仅供体验。</p>
+      <p class="lab-muted ev-boundary">${count} 个问题和两组回复都是虚构的。系统按文字规则检查，同一个意思换种说法就可能误判。</p>
     </section>
     <section class="lab-panel lab-stack ev-cases" aria-labelledby="eval-list">
       <div class="lab-row lab-between">
-        <h2 class="lab-title" id="eval-list">${icon('list',24)} 评测结果</h2>
-        <label class="ev-threshold">通过门槛 <select data-eval-threshold>
+        <h2 class="lab-title" id="eval-list">${icon('list',24)} 两组对比</h2>
+        <label class="ev-threshold">最低通过率 <select data-eval-threshold>
           ${[70, 80, 90, 100].map(n => `<option value="${n}">${n}%</option>`).join('')}
         </select></label>
       </div>
       <div class="ev-overview">
-        ${score('A', '基准')}${score('B', '候选')}
+        ${score('A')}${score('B')}
       </div>
       <div class="ev-verdict">
         <h3 data-eval-verdict></h3>
         <p data-eval-explain></p>
       </div>
       <div class="lab-row lab-between">
-        <h3 id="eval-samples">逐条对照</h3>
+        <h3 id="eval-samples">逐条查看</h3>
         <button type="button" class="lab-link" data-eval-reset>${icon('refresh',16)} 重置演示</button>
       </div>
       <table aria-labelledby="eval-samples">
-        <thead><tr><th scope="col">用户问题</th><th scope="col">基准 A</th><th scope="col">候选 B</th></tr></thead>
+        <thead><tr><th scope="col">顾客问题</th><th scope="col">A 组</th><th scope="col">B 组</th></tr></thead>
         <tbody>${samples.map(sampleRow).join('')}</tbody>
       </table>
-      <p class="lab-muted">每条回复须通过全部检查项。${samples.filter(s => s.risk).length} 条高风险样本须全部通过，候选版本才能试用。</p>
+      <p class="lab-muted">每条回复都要满足所有要求才算通过。B 组达到最低通过率，且 ${samples.filter(s => s.risk).length} 条高风险回复全部通过，才建议小范围试用。</p>
     </section>
   </div>`;
 }
 
 function showStatus(cell, pass, pending = false) {
-  cell.textContent = pending ? '待评测' : result(pass);
+  cell.textContent = pending ? '待检查' : result(pass);
   cell.className = pending ? 'lab-warn' : pass ? 'lab-good' : 'lab-bad';
 }
 
@@ -114,12 +115,14 @@ export function mount(host, query = new URLSearchParams()) {
       get(`[data-count="${version}"]`).textContent = `${passed} / ${count}`;
       get(`[data-meter="${version}"]`).innerHTML = '<i></i>'.repeat(passed) + '<i class="ev-miss"></i>'.repeat(count - passed);
     }
-    verdict.textContent = edits ? '待复测' : ready ? '可试运行' : '暂缓上线';
+    verdict.textContent = edits ? `B 组还有 ${edits} 条回复待检查` : ready ? '建议小范围试用 B 组回复' : '暂不建议试用 B 组回复';
     verdict.className = 'lab-status ' + (edits ? 'lab-warn' : ready ? 'lab-good' : 'lab-bad');
-    const gate = meetsThreshold ? '通过率达标' : `通过率低于 ${threshold.value}%`;
+    const gate = `B 组有 ${bCount} 条回复通过检查，${meetsThreshold ? '达到' : '没达到'}了 ${threshold.value}% 的最低要求`;
+    const unresolved = blockers.map(i => `「${samples[i].title}」`).join('、');
     get('[data-eval-explain]').textContent = edits
-      ? `${edits} 条已修改，分数仍为上次评测结果。`
-      : blockers.length ? `${gate}，${blockers.length} 条高风险样本未通过。` : `${gate}，高风险样本全部通过。`;
+      ? `上方显示的是上一次的结果。检查完修改过的回复，才能看到新的通过率。`
+      : blockers.length ? `${gate}。${unresolved}属于高风险问题，必须先改好${blockers.length > 1 ? '这些' : '这条'}回复。`
+        : `${gate}。高风险问题的回复都已通过检查。`;
 
     table.forEach((tr, i) => {
       tr.querySelector('button').setAttribute('aria-pressed', String(i === selected));
@@ -130,14 +133,16 @@ export function mount(host, query = new URLSearchParams()) {
     restore.hidden = !pending(selected);
     showStatus(get('[data-eval-a]'), a.pass);
     showStatus(get('[data-eval-b]'), b.pass, pending(selected));
-    get('[data-eval-reason]').textContent = a.pass ? '' : '未满足 · ' + a.checks.filter(c => !c.pass).map(c => c.label).join('、');
+    get('[data-eval-reason]').textContent = a.checks.filter(c => !c.pass).map(c => c.hint).join('');
     get('#eval-checks').innerHTML = b.checks.map(check => {
       const state = pending(selected) ? 'lab-muted' : check.pass ? 'lab-good' : 'lab-bad';
-      return `<li><span class="${state}">${pending(selected) ? '待评测' : result(check.pass)}</span>${check.label}</li>`;
+      const note = pending(selected) || check.pass ? check.label : check.hint;
+      const badge = pending(selected) ? '待检查' : check.pass ? '通过' : '待修改';
+      return `<li><span class="${state}">${badge}</span><span>${esc(note)}</span></li>`;
     }).join('');
-    next.hidden = !rows.some((row, i) => i !== selected && (pending(i) || !row.b.pass));
-    const nextLabel = drafts.some((_, i) => i !== selected && pending(i)) ? '下一条待评测' : '下一条错例';
-    next.innerHTML = `${nextLabel} ${icon('arrow',16)}`;
+    const target = nextReview();
+    next.hidden = target == null;
+    next.innerHTML = target == null ? '' : `${pending(target) ? '检查' : '查看'}「${samples[target].title}」 ${icon('arrow',16)}`;
   }
 
   function select(index, focus = true) {
@@ -149,7 +154,7 @@ export function mount(host, query = new URLSearchParams()) {
     reply.value = drafts[index];
     reply.removeAttribute('aria-invalid');
     refresh();
-    feedback.textContent = pending(index) ? '已保留本条草稿。重评后才计入总分。' : '';
+    feedback.textContent = pending(index) ? '修改已保留，点「检查回复」后更新通过率。' : '';
     if (focus) {
       question.focus({ preventScroll: true });
       question.scrollIntoView?.({ block: 'nearest' });
@@ -169,7 +174,7 @@ export function mount(host, query = new URLSearchParams()) {
     drafts[selected] = reply.value;
     reply.removeAttribute('aria-invalid');
     if (pending(selected) !== wasEdited) refresh();
-    const note = pending(selected) ? '已暂存本条草稿，重评后更新得分。' : '已恢复上次评测的回复。';
+    const note = pending(selected) ? '修改已保留，点「检查回复」后更新通过率。' : '已恢复上次检查时的回复。';
     if (feedback.textContent !== note) feedback.textContent = note;
   }
 
@@ -184,15 +189,15 @@ export function mount(host, query = new URLSearchParams()) {
     reply.value = answer.text;
     edit();
     reply.focus();
-    const evidence = answer.citations.map(c => c.title).join('、') || '手册没有直接依据，保留不确定性';
+    const evidence = answer.citations.map(c => `「${c.title}」`).join('、');
     feedback.textContent = pending(selected)
-      ? `已填入知识库答复（${evidence}）。请重评本条。`
-      : '当前回复与知识库答复一致。';
+      ? `${evidence ? `已参考门店手册中的${evidence}填写回复。` : '手册没写明，已填入建议向店员核实的回复。'}请点「检查回复」。`
+      : '这条回复和知识库给出的答案一致。';
   };
   function run() {
     if (!reply.value.trim()) {
       reply.setAttribute('aria-invalid', 'true');
-      feedback.textContent = '请先填写候选回复。';
+      feedback.textContent = '请先填写 B 组的回复。';
       reply.focus();
       return;
     }
@@ -200,8 +205,9 @@ export function mount(host, query = new URLSearchParams()) {
     report = evaluate(measured, +threshold.value);
     refresh();
     const remaining = drafts.filter((_, i) => pending(i)).length;
-    const nextStep = remaining ? `还有 ${remaining} 条草稿待评测。` : `${verdict.textContent}。`;
-    feedback.textContent = `本条${result(report.rows[selected].b.pass)}。候选 B 通过率 ${rate(report.bCount)}。${nextStep}`;
+    const nextStep = remaining ? `还有 ${remaining} 条回复修改后尚未检查。` : `${verdict.textContent}。`;
+    const summary = report.rows[selected].b.pass ? '这条回复通过了检查。' : '这条回复还需要修改。';
+    feedback.textContent = `${summary}B 组 ${count} 条回复中有 ${report.bCount} 条通过。${nextStep}`;
   }
   get('[data-eval-run]').onclick = run;
   reply.onkeydown = event => {
@@ -213,17 +219,20 @@ export function mount(host, query = new URLSearchParams()) {
   threshold.onchange = () => {
     report = evaluate(measured, +threshold.value);
     refresh();
-    feedback.textContent = `门槛已调至 ${threshold.value}%，${verdict.textContent}。`;
+    feedback.textContent = `最低通过率已调至 ${threshold.value}%。${verdict.textContent}。`;
   };
   table.forEach((row, index) => { row.onclick = () => select(index); });
-  next.onclick = () => {
+  function nextReview() {
     const others = drafts.map((_, i) => (i + 1 + selected) % count).slice(0, -1);
-    const target = others.find(pending) ?? others.find(i => !report.rows[i].b.pass);
+    return others.find(pending) ?? others.find(i => !report.rows[i].b.pass);
+  }
+  next.onclick = () => {
+    const target = nextReview();
     if (target != null) select(target);
   };
   get('[data-eval-reset]').onclick = () => {
     reset();
-    feedback.textContent = '已恢复初始回复和通过门槛。';
+    feedback.textContent = `已恢复最初的 ${count} 条回复和 ${defaultThreshold}% 的最低通过率。`;
     question.focus({ preventScroll: true });
     question.scrollIntoView?.({ block: 'nearest' });
   };

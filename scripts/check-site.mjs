@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { header } from '../src/site-frame.js';
 import { appLauncher } from '../src/portfolio.js';
+import { methodView } from '../src/reading.js';
 import { sourceOrigin } from '../src/sources/transport.js';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
@@ -159,7 +160,7 @@ for (const match of (portfolioStyles + demoStyles).matchAll(/var\((--portfolio-[
 assert.doesNotMatch(baseStyles + portfolioStyles, /fonts\.googleapis\.com/);
 for (const topic of ['voice', 'sources', 'approval', 'quality']) {
   assert.ok(portfolio.includes('#/method?topic=' + topic));
-  assert.ok(reading.includes('id="method-' + topic + '"'));
+  assert.ok(methodView(topic).includes('id="method-' + topic + '" tabindex="-1">'));
 }
 for (const stem of ['carrier-lan', 'carrier-lan-speaking', 'football-leo', 'football-leo-speaking', 'companion-xiaoman']) {
   for (const suffix of ['.webp', '@2x.webp']) {

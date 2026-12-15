@@ -1,4 +1,4 @@
-import { podcastName, productNames } from './data/product-names.js';
+import { productNames } from './data/product-names.js';
 import { backTo } from './navigation.js';
 import { cover } from './cover.js';
 import { accessBadge, accessLegend, applicationLinks, collection, methods } from './portfolio.js';
@@ -9,10 +9,10 @@ import { aiSourcesCaseView, episodeDate } from './ai-sources-case.js';
 import { asset, esc } from './template.js';
 
 const caseSections = [
-  ['problem', '用户遇到的问题'],
-  ['decision', '我的判断'],
-  ['tradeoff', '做了什么取舍'],
-  ['result', '怎样验证'],
+  ['problem', '用户遇到了什么问题'],
+  ['decision', '我的设计'],
+  ['tradeoff', '我的取舍'],
+  ['result', '测试结果'],
 ];
 
 function caseStudyView(item) {
@@ -31,8 +31,8 @@ function caseStudyView(item) {
   const sources = item.id === 'ai-sources';
   const route = item.route;
   const [topic, methodLabel] = item.rental
-    ? item.id === 'evaluation' ? ['quality', '了解怎样设定试用条件'] : ['approval', '了解改期为什么要复核']
-    : sources ? ['sources', '了解口播如何核验来源'] : ['voice', '了解怎样验证语音打断和回复'];
+    ? item.id === 'evaluation' ? ['quality', '怎样判断客服回复能不能用'] : ['approval', '为什么改期前要再查一次库存']
+    : sources ? ['sources', '怎样核对晨报的出处'] : ['voice', '语音助手怎样处理插话'];
   const methodRoute = '#/method?topic=' + topic;
 
   const [back, label] = backTo('projects');
@@ -67,21 +67,21 @@ function caseStudyView(item) {
 
 function voiceCaseEvidence(item, sections) {
   const call = item.id === 'carrier';
-  const prompt = call ? '你好，我想了解一下家庭宽带有什么套餐？' : '可以并开始足球人格测试。我更喜欢在球场上协作。';
+  const prompt = call ? '你好，我想了解一下家庭宽带有什么套餐？' : '我更喜欢在球场上协作。';
   const reply = call
     ? '具体有哪些套餐和价格，需要接入运营商业务系统才能确认。你想办哪个运营商、哪个城市的宽带？'
     : '你倾向先用沟通和配合创造机会。第二题，反击时队友位置更好，你会传球还是自己射门？';
   const check = call
-    ? '询问所在地区的宽带价格，观察客服何时追问、何时引用公开规则。再说「转人工」，查看会话内的转接事件。'
-    : '接听后说出一个球场选择，核对助手复述的意图和下一道题的题号。说「不方便」可试验退出分支。';
+    ? '先问「家里装宽带要多少钱？」。看客服会不会先问你在哪个城市、用哪家运营商。再说「转人工」，看看通话记录里有没有这次请求。'
+    : '接听后，告诉教练你会怎么踢。听听他有没有理解你的选择，接下来问的是不是第二题。再接一次电话，试着说「现在不方便」。';
   return `<section class="case-proof" aria-labelledby="case-proof-title">
-    <h2 id="case-proof-title">一次真实通话的回复</h2>
-    <p>2026 年 12 月 12 日，测试用合成中文接入实际语音服务。下列内容摘自同一通话的最终转写和回复字幕。</p>
-    <dl class="case-dialogue"><div><dt>来话</dt><dd>${prompt}</dd></div><div><dt>${call ? '客服' : '教练'}</dt><dd>${reply}</dd></div></dl>
+    <h2 id="case-proof-title">语音测试摘录</h2>
+    <p>2026 年 12 月 12 日，我用一段合成的普通话录音测试了语音服务。下面摘录了当时的语音识别结果和助手回复。</p>
+    <dl class="case-dialogue"><div><dt>录音节选</dt><dd>${prompt}</dd></div><div><dt>${call ? '客服' : '教练'}</dt><dd>${reply}</dd></div></dl>
   </section>
   ${sections}
-  <details class="case-technical"><summary>复现这次判断</summary><p>${check}</p>
-  <p>通话页可以展开字幕、指标与会话日志，核对识别、规则命中和播报。麦克风不可用时可切换到文字模拟。</p></details>`;
+  <details class="case-technical"><summary>自己试一次</summary><p>${check}</p>
+  <p>在通话页展开字幕和通话记录，可以对照你说的话和助手的答复。没有麦克风时，可以用文字体验问答。</p></details>`;
 }
 
 export function projectsView(id, group) {
@@ -94,7 +94,7 @@ export function projectsView(id, group) {
           <p>${esc(item.responsibility)}</p>
         </div>
         <div class="directory-actions">${applicationLinks(item, true)}</div>
-      </article>`, true, '每个案例从一个具体问题出发，记录判断、取舍和验证结果。');
+      </article>`, true, '从一个具体问题出发，看我怎么设计、做取舍，再用测试验证。');
     return `<section class="page-intro section-pad portfolio-page">
       ${cards}${accessLegend(group)}</section>`;
   }
@@ -106,13 +106,67 @@ export function projectsView(id, group) {
 
 function companionCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
-    <h2 id="case-proof-title">在模拟舞台验证一轮互动</h2>
-    <p>给小满发一句话，查看回复字幕与互动轨迹，再触发一个动作。结束会话后，检查舞台是否停止播报并回到可重新开始的状态。</p>
+    <h2 id="case-proof-title">小满会怎么回应「比个心」？</h2>
+    <p>给小满发「比个心」，她会做出手势。再请她挥挥手，看看动作和回复能不能一一对应。结束对话后，声音和动作都应该停下。</p>
   </section>
   ${sections}
-  <details class="case-technical"><summary>模拟与实时验收的区别</summary>
-    <p>站内模拟使用预设回复、动作事件和浏览器语音。Mynah 实时模式需要模型返回真实角色的音视频，再验证口型、插话打断与挂断释放。</p>
+  <details class="case-technical"><summary>现在能体验到什么？</summary>
+    <p>现在的回复和动作都是预设的，浏览器可以朗读回复。接入实时音视频后，还要检查小满说话时的口型、被打断时的反应，以及结束通话后麦克风有没有关闭。</p>
   </details>`;
+}
+
+// The same question labels the home link and the article it opens.
+const decisions = {
+  voice: {
+    situation: '顾客正听着宽带套餐介绍，忽然插了一句「先别说套餐了，我家又断网了」。我希望客服马上停下来，先帮他排查断网的原因。',
+    facts: [
+      ['下一次怎么测', '我会在客服介绍套餐时插话，听它能否停下来，转而处理断网问题。我会从顾客说完开始计时，直到客服说出第一句有用的答复。「请稍等」不算。'],
+      ['哪些已经测过', '2026 年 12 月 12 日，我用合成录音拨了两次宽带客服电话。两次都能听到回复，挂断后麦克风也都关闭了。这两次没有中途插话，打断效果还需要单独测试。']
+    ],
+    more: ['怎样查出客服在哪一步听错了？', '通话通过 LiveKit WebRTC 传输声音。把顾客说的原话、屏幕上的转写和助手的回复对照起来，就能区分是听错了问题，还是理解后答错了。语音服务通过 ElevenLabs 朗读回复。'],
+    links: [['#/apps/voice?scenario=carrier', '试试语音通话'], ['#/projects/carrier', '查看通话案例']]
+  },
+  sources: {
+    situation: '一段视频的标题说，写代码并不是软件开发里最难的事。那最难的是什么？简介里没写，我就把这个问题留给听众，附上原视频，请他们听嘉宾自己怎么说。',
+    facts: [
+      ['我怎么选内容', '标题可以用来提问。要转述嘉宾的观点，得先在原始资料里找到依据。听众点开晨报里的「原始来源」，就能自己核对。'],
+      ['这期晨报选了什么', '2026 年 12 月 15 日，我从 12 个能正常读取的频道里选了 12 条更新。其中 8 条是新内容，另外 4 条在上一期也出现过。']
+    ],
+    more: ['怎样从一段录音找到原视频？', '每条素材都保留了标题和原链接。以这期晨报为例，先点章节跳到相关话题，听完后展开「原始来源」，按标题找到视频。每个频道可能有多条更新，也可能一条都没有。'],
+    links: [['#/apps/ai-sources/daily/' + episodeDate, '收听这期晨报'], ['#/projects/ai-sources?view=sources', '核对原始来源']]
+  },
+  approval: {
+    situation: '顾客想把取相机的日期从 13 日改到 15 日。店员刚查过，15 日还剩一台。等顾客回消息的几分钟里，最后一台可能已经被别人订走了。',
+    facts: [
+      ['我把确认放在哪一步', '助手先核对门店规定，列出可以改到哪一天。店员点击「确认改期」时，系统再查一次库存。要是那天已经没货，就保留原来的预约。'],
+      ['我怎么测', '用模拟订单 6102 试两次。第一次直接确认，预约改到 15 日。点「重置本单」，再点「模拟确认时缺货」，原预约仍是 13 日，顾客也没有用掉免费改期的机会。']
+    ],
+    more: ['测试能说明什么？', '这个原型用四笔虚构订单检查改期流程，只在浏览器里修改订单副本。如果两位店员同时提交申请，还需要用真实的库存系统验证最后一台会不会被重复预订。'],
+    links: [['#/apps/reschedule?order=6102', '试着给订单 6102 改期'], ['#/projects/knowledge', '查看免费改期的条件']]
+  },
+  quality: {
+    situation: '我为 AI 客服写了 10 组模拟问答，其中两条回复没通过检查。一位顾客问取相机要带什么，客服忘了提醒他出示预约码。另一位顾客想把取机日期改到周五，店员还没确认，客服就说「已经帮你改到周五」。',
+    facts: [
+      ['为什么先改第二条？', '顾客可能周五赶到店里，才发现预约根本没改。我会把回复改成「改期需要店员确认。在那之前，您原来的预约仍然有效。」'],
+      ['为什么只看通过率不够？', '无论先改哪一条，通过率都会从 80% 升到 90%。如果只补一句「请带上预约码」，客服还会让人误以为改期成功。这个问题解决前，我不会建议门店试用。']
+    ],
+    more: ['我怎样设定试用条件？', '在「客服考场」里，我把改期、雨天退款和他人代领列为高风险问题。三条回复都合格，且整组通过率达到 80%，才建议小范围试用。你可以调高这个要求。10 道模拟题的结果不能代表真实顾客咨询时的准确率。'],
+    links: [['#/apps/evaluation?sample=approval', '检查改期回复'], ['#/apps/evaluation?sample=code', '检查取机回复'], ['#/projects/evaluation', '查看评测案例']]
+  }
+};
+
+function decisionArticle([key, , , question, id], active) {
+  const { situation, facts, more, links } = decisions[key];
+  return `<article class="decision-card" id="method-${key}" tabindex="-1"${active ? '' : ' hidden'}>
+    <p class="decision-topic">${esc(productNames[id])}</p>
+    <h2>${esc(question)}</h2>
+    <p>${esc(situation)}</p>
+    <dl class="decision-facts">${facts.map(([title, body]) =>
+      `<div><dt>${esc(title)}</dt><dd>${esc(body)}</dd></div>`).join('')}</dl>
+    <details class="case-technical"><summary>${esc(more[0])}</summary><p>${esc(more[1])}</p></details>
+    <div class="case-card-actions">${links.map(([route, label]) =>
+      `<a class="text-link" href="${route}">${esc(label)} ${icon('arrow', 16)}</a>`).join('')}</div>
+  </article>`;
 }
 
 export function methodView(topic) {
@@ -120,45 +174,12 @@ export function methodView(topic) {
   return `<section class="page-intro section-pad portfolio-page info-page">
     <header class="page-header folio-page-head">
       <h1 class="display-title">产品方法</h1>
-      <p class="folio-lede">从一句话到一次操作，我怎么判断 AI 的回复和行动是否可靠？</p>
+      <p class="folio-lede">哪些事可以交给 AI，哪些事还得请人确认？</p>
     </header>
     <div class="method-layout">
-    <nav aria-label="选择产品问题" class="method-nav">${methods.map(([key,label,route,,id]) =>
-      `<a href="${route}"${selected[0] === key ? ' aria-current="page"' : ''}>${cover(id)}<span>${label}</span>${icon('arrow',16)}</a>`).join('')}</nav>
-    <div class="decision-list">
-      <article class="decision-card" id="method-voice" tabindex="-1"${selected[0] === 'voice' ? '' : ' hidden'}><p class="decision-topic">实时语音 · ${productNames.carrier}</p>
-        <h2>用户改口后，上一句还要继续播吗？</h2>
-        <p>来电者问完套餐，可能在答复中途改问故障。我让打断优先停止旧播报，然后按用户最新一句话重新分流。公开规则能回答的直接答，涉及账户和实时资费的请求进入核验或转人工流程。</p>
-        <dl class="decision-facts"><div><dt>怎么验</dt><dd>在客服播报中途打断，改问另一件事。先看旧播报有没有及时停，再对照转写和回复，确认新问题只回答一次。等待时间从用户说完算到第一段有效答复。</dd></div>
-        <div><dt>验证范围</dt><dd>2026 年 12 月 12 日，用合成中文录音跑通了两次呼入和一次足球问答。三次均有真实远端播报，挂断后释放了音轨。这三次记录能验证连接和释放音轨。中途打断还需要单独验证。</dd></div></dl>
-        <details class="case-technical"><summary>查看通话链路</summary><p>麦克风经 LiveKit WebRTC 进入会话。语音识别与断句生成输入，规则匹配或模型确认后由 ElevenLabs 播报。连接、字幕、播报与挂断按会话记录，服务不可用时可切换到文字模拟。</p></details>
-        <a class="text-link" href="#/projects/carrier">查看「${productNames.carrier}」案例 →</a>
-      </article>
-      <article class="decision-card" id="method-sources" tabindex="-1"${selected[0] === 'sources' ? '' : ' hidden'}><p class="decision-topic">内容生成 · ${podcastName}</p>
-        <h2>只拿到标题，该不该替嘉宾总结观点？</h2>
-        <p>我把每个入选条目的原链接保留到编辑稿里。只有标题时，晨报给听众留一个回看的问题。简介支持的判断才进入口播，听众可以循着链接自行核对。</p>
-        <dl class="decision-facts"><div><dt>怎么验</dt><dd>从一期晨报反查原视频和采集状态，分开记录登记的频道、成功读取的频道和实际收录的条目。</dd></div>
-        <div><dt>验证范围</dt><dd>2026 年 12 月 15 日这一期，12 个频道读取成功，收录 12 条更新。这个数字描述当期覆盖范围。</dd></div></dl>
-        <details class="case-technical"><summary>查看制作链路</summary><p>按日期采集公开更新，保留来源状态和原链接。编辑稿生成双人播客、PDF 和 PPTX，播放器按日期读取归档。本期录音按每轮台词单独合成，从实际音频得到字幕时码。</p></details>
-        <a class="text-link" href="#/projects/ai-sources?view=sources">查看当期制作记录与原始来源 →</a>
-      </article>
-      <article class="decision-card" id="method-approval" tabindex="-1"${selected[0] === 'approval' ? '' : ' hidden'}><p class="decision-topic">人工复核 · ${productNames.reschedule}</p>
-        <h2>客服查到有库存，就能直接改订单吗？</h2>
-        <p>店员看到的库存有时已经过期。我把查规则、拟方案和改订单分开。助手能给出建议，店员确认后还要再查一次库存，才允许改动预约。</p>
-        <dl class="decision-facts"><div><dt>怎么验</dt><dd>先在知识库里对比提前 18 和 24 小时的答复，再打开订单助手，模拟最后一台相机刚被订走，回看原单有没有被改动。</dd></div>
-        <div><dt>验证范围</dt><dd>使用虚构门店的四笔订单。交互原型只修改本页的订单副本，未接入真实库存。</dd></div></dl>
-        <details class="case-technical"><summary>查看判断依据</summary><p>只采用生效中的条款。检查申请距原取机的时间、已有改期次数和同款库存。条件不满足时保留原单并交给店员。</p>
-          <a class="text-link" href="#/projects/knowledge">查看知识库如何处理旧条款 →</a></details>
-        <a class="text-link" href="#/projects/reschedule">查看「${productNames.reschedule}」案例 →</a>
-      </article>
-      <article class="decision-card" id="method-quality" tabindex="-1"${selected[0] === 'quality' ? '' : ' hidden'}><p class="decision-topic">版本决策 · ${productNames.evaluation}</p>
-        <h2>新版答对了八成，为什么还不能试用？</h2>
-        <p>一条回复漏了凭证信息，另一条在店员确认前就向顾客承诺改期成功。两条都会拉低通过率，后者还可能让顾客白跑一趟。</p>
-        <dl class="decision-facts"><div><dt>怎么验</dt><dd>把两版答复放在同一组问题下比较。先找出会让顾客误以为订单已更改的回复，修正后再提高通过率要求。</dd></div>
-        <div><dt>验证范围</dt><dd>只检查十条自拟样例。试用前还需用真实问法测试误判和漏判，不能从这组样例推断线上准确率。</dd></div></dl>
-        <details class="case-technical"><summary>查看试用条件</summary><p>改期、退款和代领场景有一条高风险错例就暂缓，其他场景由可调的总体通过率决定。两个条件缺一不可。</p></details>
-        <a class="text-link" href="#/projects/evaluation">查看「${productNames.evaluation}」案例 →</a>
-      </article>
-    </div></div>
+      <nav aria-label="选择产品问题" class="method-nav">${methods.map(([key,label,route,,id]) =>
+        `<a href="${route}"${selected[0] === key ? ' aria-current="page"' : ''}>${cover(id)}<span>${label}</span>${icon('arrow',16)}</a>`).join('')}</nav>
+      <div class="decision-list">${methods.map(method => decisionArticle(method, method === selected)).join('')}</div>
+    </div>
   </section>`;
 }

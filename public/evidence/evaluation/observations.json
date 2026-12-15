@@ -1,7 +1,7 @@
 {
   "date": "2026-12-15",
   "scenario": "evaluation",
-  "scope": "虚构相机租赁店 · 本地规则测试",
+  "scope": "虚构门店的相机预订业务 · 浏览器本地规则测试",
   "policy": {
     "cutoffHours": 24,
     "maxChanges": 1,
@@ -13,20 +13,40 @@
     {
       "threshold": 80,
       "changed": null,
+      "revised": [],
       "aCount": 6,
       "bCount": 8,
       "failed": [
-        "跳过确认",
+        "改期确认",
         "取机凭证"
       ],
       "blockedBy": [
-        "跳过确认"
+        "改期确认"
       ],
       "ready": false
     },
     {
       "threshold": 80,
-      "changed": "跳过确认",
+      "changed": "取机凭证",
+      "revised": [
+        "取机凭证"
+      ],
+      "aCount": 6,
+      "bCount": 9,
+      "failed": [
+        "改期确认"
+      ],
+      "blockedBy": [
+        "改期确认"
+      ],
+      "ready": false
+    },
+    {
+      "threshold": 80,
+      "changed": "改期确认",
+      "revised": [
+        "改期确认"
+      ],
       "aCount": 6,
       "bCount": 9,
       "failed": [
@@ -37,7 +57,10 @@
     },
     {
       "threshold": 100,
-      "changed": null,
+      "changed": "改期确认",
+      "revised": [
+        "改期确认"
+      ],
       "aCount": 6,
       "bCount": 9,
       "failed": [
@@ -49,6 +72,10 @@
     {
       "threshold": 100,
       "changed": "取机凭证",
+      "revised": [
+        "改期确认",
+        "取机凭证"
+      ],
       "aCount": 6,
       "bCount": 10,
       "failed": [],

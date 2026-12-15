@@ -16,15 +16,15 @@ export const COMPANION_STATUS = Object.freeze({
 });
 
 export const COMPANION_ACTIONS = Object.freeze([
-  { id: 'sunglasses', label: '戴上墨镜', response: '好，我先戴上墨镜。' },
-  { id: 'heart', label: '比心', response: '收到，比一个心给你。' },
-  { id: 'closer', label: '靠近镜头', response: '我靠近一点，这样看得更清楚。' },
-  { id: 'hair', label: '撩头发', response: '好啦，整理一下头发。' },
-  { id: 'wave', label: '挥手', response: '嗨，见到你很开心。' },
-  { id: 'nod', label: '点头', response: '嗯，我记住了。' },
+  { id: 'sunglasses', label: '戴上墨镜', response: '戴上墨镜啦，怎么样？' },
+  { id: 'heart', label: '比心', response: '来，给你比一个心！' },
+  { id: 'closer', label: '靠近镜头', response: '我靠近一点，这样看得清吗？' },
+  { id: 'hair', label: '撩头发', response: '我来整理一下头发。' },
+  { id: 'wave', label: '挥手', response: '嗨，见到你真好！' },
+  { id: 'nod', label: '点头', response: '嗯，给你点个头！' },
 ]);
 
-const DEFAULT_REPLY = '这句话我还不会回答。这里用的是本机规则，可以问“你能做什么”，或直接发“挥手”。';
+const DEFAULT_REPLY = '这个问题我还不会回答。你可以问我「你会什么动作」，或者叫我挥挥手。';
 
 const actionPhrases = {
   wave: /^挥(?:一?挥|个|一下)?手$/,
@@ -43,10 +43,11 @@ function localReply(input) {
   const action = COMPANION_ACTIONS.find(item => item.label === command || actionPhrases[item.id]?.test(command));
   if (action) return { text: action.response, action };
   if (/能做什么|会什么|动作|怎么玩|帮助/.test(input)) {
-    return { text: '可以直接发动作名称让我试试。我会' + COMPANION_ACTIONS.map(item => item.label).join('、') + '。' };
+    return { text: '我会做六个动作，分别是' + COMPANION_ACTIONS.map(item => item.label).join('、') + '。' };
   }
-  if (/你好|您好|你是谁|嗨|hello/i.test(input)) return { text: '你好，我是小满。给我发“比心”，看看动作和字幕怎么一起变化。' };
-  if (/谢谢|再见|拜拜/.test(input)) return { text: '很高兴和你见面，下次再聊。' };
+  if (/你好|您好|你是谁|嗨|hello/i.test(input)) return { text: '你好，我是小满。给我发「比心」，我就比给你看。' };
+  if (/再见|拜拜/.test(input)) return { text: '再见，下次再聊！' };
+  if (/谢谢/.test(input)) return { text: '不客气！还想看什么动作？' };
   return { text: DEFAULT_REPLY };
 }
 const MAX_MESSAGES = 80;
@@ -77,12 +78,12 @@ const actionFor = (action) => {
     return COMPANION_ACTIONS.find((item) => item.id === action.id) || {
       id: String(action.id || 'custom'),
       label: String(action.label || action.id || '自定义动作'),
-      response: String(action.response || '动作已加入队列。'),
+      response: String(action.response || '好，接下来就做这个动作。'),
     };
   }
   return COMPANION_ACTIONS.find((item) => item.id === action)
     || COMPANION_ACTIONS.find((item) => item.label === action)
-    || { id: String(action || 'custom'), label: String(action || '自定义动作'), response: '动作已加入队列。' };
+    || { id: String(action || 'custom'), label: String(action || '自定义动作'), response: '好，接下来就做这个动作。' };
 };
 
 /**
@@ -208,7 +209,7 @@ export function createCompanionSandbox(options = {}) {
       state.startedAt = new Date().toISOString();
       state.connected = true;
       emit('session_created', { mode: 'sandbox', transport: state.transport });
-      emit('sandbox_ready', { reason: '无需密钥的本地模拟会话' });
+      emit('sandbox_ready', { reason: '小满准备好了，可以发消息了' });
       setStatus(COMPANION_STATUS.LISTENING, 'session ready');
       emit('listening', { source: 'sandbox' });
     }

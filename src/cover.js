@@ -46,13 +46,13 @@ function calendar() {
   return `<span class="scene-dates">
     <span class="scene-day"><span>原预约</span><b>13<small>日</small></b></span>
     ${icon('arrow')}
-    <span class="scene-day"><span>拟改至</span><b>15<small>日</small></b>${warning('缺货')}</span>
+    <span class="scene-day"><span>想改到</span><b>15<small>日</small></b>${warning('缺货')}</span>
   </span>`;
 }
 
 function report() {
   const row = (name, rate) => `<span class="scene-grade"><b>${name}</b><span><i style="width:${rate}%"></i></span><strong>${rate}%</strong></span>`;
-  return `<span class="scene-report">${warning('高风险')}${row('A', 60)}${row('B', 80)}</span>`;
+  return `<span class="scene-report"><span class="scene-metric">回复通过率</span>${warning('高风险')}${row('A', 60)}${row('B', 80)}</span>`;
 }
 
 const samples = { knowledge: clause, reschedule: calendar, evaluation: report };

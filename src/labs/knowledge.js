@@ -1,21 +1,21 @@
 import { icon } from '../icons.js';
-import { clauses, queryKnowledge, sampleQuestions } from './knowledge-model.js';
+import { clauses, queryKnowledge, sampleQuestions, timingQuestion } from './knowledge-model.js';
 import { policy } from './policy.js';
 
-const labels = ['剩 18 小时', '没说时间', '雨天退款', '到店取机'];
+const labels = ['临时改期', '改期咨询', '雨天退款', '到店取机'];
 const variants = [18, policy.cutoffHours, 48];
 const verdicts = {
-  answer: ['有据可答', 'lab-good'],
-  handoff: ['转人工', 'lab-warn'],
-  clarify: ['需要补充', 'lab-warn'],
-  abstain: ['暂不回答', 'lab-muted']
+  answer: ['手册有明确规定', 'lab-good'],
+  handoff: ['请联系店员', 'lab-warn'],
+  clarify: ['还需要一点信息', 'lab-warn'],
+  abstain: ['手册里没找到答案', 'lab-muted']
 };
 
 function manual() {
   // Only the fixed handbook is marked up. Customer input always uses textContent.
   const keyText = {
-    window: `至少 ${policy.cutoffHours} 小时`, check: '工作人员确认后', review: '转人工核实',
-    hours: `${policy.opensAt} 至 ${policy.closesAt}`, pickup: '预约码'
+    window: `至少提前 ${policy.cutoffHours} 小时`, check: '店员确认后', review: '请联系店员核实',
+    hours: `${policy.opensAt} 开门，${policy.closesAt} 打烊`, pickup: '预约码'
   };
   return clauses.map(clause => `<details class="lab-details" id="knowledge-${clause.id}" data-clause="${clause.id}">
     <summary><span class="knowledge-number">${clause.number}</span>${clause.title}
@@ -28,17 +28,17 @@ function manual() {
 function view() {
   return `<div class="knowledge-lab lab-split">
     <section class="lab-panel lab-stack" aria-labelledby="knowledge-question-title">
-      <h2 id="knowledge-question-title"><label for="knowledge-input">问门店</label></h2>
+      <h2 id="knowledge-question-title"><label for="knowledge-input">向客服提问</label></h2>
       <div class="lab-presets knowledge-samples" role="group" aria-label="示例问题">
         ${labels.map((label, i) => `<button type="button" data-knowledge-sample="${i}"
           aria-label="${label}，${sampleQuestions[i]}">${label}</button>`).join('')}
       </div>
       <form class="lab-editor knowledge-query">
         <textarea id="knowledge-input" data-knowledge-input rows="2" maxlength="160" required autocomplete="off" enterkeyhint="search"
-          placeholder="输入改期或取机问题"></textarea>
+          placeholder="例如，改期要提前多久？"></textarea>
         <div class="lab-editor-actions">
           <button type="button" class="lab-link" data-restore-question hidden>恢复上次提问</button>
-          <button class="button primary" type="submit" data-knowledge-submit>查询 ${icon('arrow')}</button>
+          <button class="button primary" type="submit" data-knowledge-submit>提问 ${icon('arrow')}</button>
         </div>
       </form>
       <div class="knowledge-response lab-feedback">
@@ -50,11 +50,11 @@ function view() {
             <p data-answer-text></p>
           </div>
         </div>
-        <div class="lab-row knowledge-citations" data-citations role="group" aria-label="答案引用条款"></div>
+        <div class="lab-row knowledge-citations" data-citations role="group" aria-label="查看答复引用的手册条款"></div>
       </div>
       <div class="knowledge-actions">
         <div class="knowledge-variants" data-variants role="group" aria-labelledby="knowledge-follow">
-          <span class="sr-only" data-follow-label id="knowledge-follow"></span>
+          <span class="lab-label" data-follow-label id="knowledge-follow"></span>
           ${variants.map(hours => `<button type="button" data-hours="${hours}">${hours} 小时</button>`).join('')}
         </div>
         <a class="text-link" data-try-order hidden></a>
@@ -102,8 +102,8 @@ export function mount(host) {
     const current = draft === lastQuestion;
     earlier.hidden = current;
     const tip = previous.pending
-      ? '补充距取机还有多少小时，再查询改期条件。'
-      : draft ? '问题已修改，查询后更新答案和引用。' : '输入问题或选择上方示例，查看门店答复。';
+      ? '可直接输入剩余时间，再点「提问」。'
+      : draft ? '点「提问」查看新的答复。' : '请输入问题，也可以选一个上面的例子。';
     if (!current && earlier.textContent !== tip) earlier.textContent = tip;
     restore.hidden = current;
     find('[data-current-answer]').hidden = !current;
@@ -131,7 +131,7 @@ export function mount(host) {
       order.textContent = '';
     } else {
       order.href = '#/apps/reschedule?order=' + example;
-      order.innerHTML = `查看 ${previous.hours} 小时订单 ${icon('arrow')}`;
+      order.innerHTML = `用模拟订单试试改期 ${icon('arrow')}`;
     }
   }
 
@@ -150,14 +150,14 @@ export function mount(host) {
     find('[data-answer-text]').textContent = answer.text;
     citations.innerHTML = answer.citations.map(clause =>
       `<button type="button" class="lab-link" data-cite="${clause.id}" aria-controls="knowledge-${clause.id}">`
-      + `门店手册 &#167;${Number(clause.number)} · ${clause.title}</button>`
+      + `第 ${Number(clause.number)} 条 · ${clause.title}</button>`
     ).join('');
     for (const disclosure of sources) {
       disclosure.open = answer.citations.some(clause => clause.id === disclosure.dataset.clause);
       disclosure.removeAttribute('data-located');
     }
     if (answer.archive) {
-      find('[data-archive-title]').textContent = `旧版条款 v${answer.archive.version}（已停用）`;
+      find('[data-archive-title]').textContent = `旧版改期规定 v${answer.archive.version}（已停用）`;
       find('[data-old-text]').textContent = answer.archive.text;
       find('[data-old-note]').textContent = answer.note;
     } else {
@@ -165,7 +165,7 @@ export function mount(host) {
       find('[data-old-text]').textContent = '';
       find('[data-old-note]').textContent = '';
     }
-    find('[data-follow-label]').textContent = answer.pending ? '补充剩余时间' : '比较距取机时间';
+    find('[data-follow-label]').textContent = answer.pending ? '也可以直接选择剩余时间' : '离原定取机还有多久？';
     markQuestion();
   }
 
@@ -201,7 +201,7 @@ export function mount(host) {
     if (!button || button.disabled) return;
     const { knowledgeSample, cite, hours, backToQuery, restoreQuestion } = button.dataset;
     if (knowledgeSample != null) ask(sampleQuestions[Number(knowledgeSample)]);
-    if (hours != null) ask(`提前 ${hours} 小时还能免费改期吗？`);
+    if (hours != null) ask(timingQuestion(hours));
     if (cite) locate(cite);
     if (restoreQuestion != null) {
       field.value = lastQuestion;

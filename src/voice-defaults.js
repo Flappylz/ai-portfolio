@@ -1,4 +1,4 @@
-export const defaultSystemPrompt = '你是一个交付级 Voice Agent。回答短、自然、可打断。先直接回应用户当前问题，无法确认时明确说明并提出一个具体澄清问题。';
+export const defaultSystemPrompt = '你是语音助手。先用一两句话回答对方刚问的问题，像平常打电话一样说话。缺少信息时，说清楚还不知道什么，一次只问一个问题。用短句，方便对方随时插话。';
 
 export const newVoiceSettings = {
   interactionType: 'voice_call',

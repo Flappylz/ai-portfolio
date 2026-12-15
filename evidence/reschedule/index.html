@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
-    <title>确认前，库存发生了变化 · 改期预演 · 冯良泽</title>
+    <title>最后一台被订走后，原来的预约还在吗？ · 改期预演 · 冯良泽</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <script type="module" src="/src/record-page.js"></script>
   </head>
@@ -15,19 +15,19 @@
         <article class="section-pad portfolio-page record-page">
           <header class="folio-page-head">
             <div class="case-nav"><a class="case-back" href="../../#/projects/reschedule">← 返回案例</a><span>2026.12.15 · 改期预演</span></div>
-            <h1>确认前，库存发生了变化</h1>
-            <p class="folio-lede">四笔虚构申请，检查批准、退回、缺货、备选日期和人工处理。每条路径都从未修改的原单开始。</p>
+            <h1>最后一台被订走后，原来的预约还在吗？</h1>
+            <p class="folio-lede">我用 4 笔模拟订单试了 6 种处理办法，包括直接确认、退回、改选其他日期，以及交给店员处理。每次都从原始预约开始。</p>
           </header>
           <dl class="record-stats">
             <div><dt>模拟订单</dt><dd>4 笔</dd></div>
-            <div><dt>复查路径</dt><dd>6 条</dd></div>
-            <div><dt>实际订单写入</dt><dd>0 笔</dd></div>
+            <div><dt>测试情形</dt><dd>6 条</dd></div>
+            <div><dt>改动真实订单</dt><dd>0 笔</dd></div>
           </dl>
           <div class="record-notes">
-            <section><h2>同一笔申请，两种结果</h2><p>订单 6102 距取机正好 24 小时。正常确认后，取机时间从 6 月 13 日 18:00 改为 6 月 15 日 14:00。若在确认时缺货，转人工后仍保留 6 月 13 日 18:00。</p></section>
-            <section><h2>首选约满时</h2><p>订单 6103 的首选时段没有库存。改到顾客也接受的 6 月 17 日 10:00 后重新核验，经确认才能更新。</p></section>
-            <section><h2>不能直接改期的两笔</h2><p>订单 6104 只剩 18 小时，6105 已用过一次免费改期。两者转给店员后，取机时间和改期次数都没有变化。</p></section>
-            <section><h2>验证范围</h2><p>每条路径结束后再次确认，订单副本不会被重复修改。这里没有真实的预订服务，多人同时下单时的锁定和扣减仍需服务端验证。</p></section>
+            <section><h2>同一笔申请，两种结果</h2><p>订单 6102 离取机还有 24 小时。有货时，店员确认后，取机时间从 6 月 13 日 18:00 改为 6 月 15 日 14:00。确认时如果缺货，店员接手后，原来 6 月 13 日 18:00 的预约仍然有效。</p></section>
+            <section><h2>顾客有备选日期时</h2><p>订单 6103 的顾客最想要的时段已经约满了。我改选了顾客也能接受的 6 月 17 日 10:00。店员确认后，系统再次查到有货，才更新了预约。</p></section>
+            <section><h2>哪两笔需要交给店员？</h2><p>订单 6104 离取机只剩 18 小时，订单 6105 已经用过一次免费改期。交给店员后，两笔订单的取机时间和改期次数都没变。</p></section>
+            <section><h2>验证范围</h2><p>每次处理完，我又提交了一次确认，模拟订单都没有重复改期。如果两个人同时预订最后一台相机，还需要用真实的库存系统测试。</p></section>
             <a class="text-link" href="../../#/apps/reschedule">打开改期预演 →</a>
           </div>
           <a class="text-link" href="./observations.json" download>下载核验数据（JSON） ↓</a>

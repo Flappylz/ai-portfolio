@@ -2,18 +2,18 @@ export const voices = { casual: '轻松闲聊', calm: '沉静对谈' };
 
 const errors = {
   invalid_topic: '请输入 2 至 120 个字的主题，不要包含网址。',
-  unsafe_topic: '这个话题暂时无法生成，请换个主题。',
-  rate_limit: '当前网络今天的 5 次生成额度已用完，北京时间每天 0 点重置。',
-  daily_limit: '全站今天的 20 次生成额度已用完，北京时间每天 0 点重置。',
+  unsafe_topic: '暂时无法用这个主题制作播客，请换个话题。',
+  rate_limit: '同一网络每天最多提交 5 次，今天已用完。北京时间每天 0 点重置。',
+  daily_limit: '全站每天最多提交 20 次，今天已用完。北京时间每天 0 点重置。',
   busy: '这次没能开始制作，请稍后重试。',
-  network_busy: '同一网络仍有播客在制作，本次还没提交。请稍后重试。',
-  capacity_busy: '制作队列仍然满员，本次还没提交。请稍后重试。',
-  voice_busy: '配音服务暂时限流，本次未能录制。请稍后再试。',
-  voice_unavailable: '配音服务暂时不可用。请保留主题，稍后重试。',
-  unavailable: '暂时无法连接生成服务，请稍后重试。',
-  script_failed: '这次没能生成可用的对话。可以补充一个具体问题再试。',
-  audio_failed: '这次没能合成完整音频，请重试。',
-  timeout: '生成超时，请稍后重试。',
+  network_busy: '同一网络还有一期播客在制作。你的主题尚未提交，请稍后重试。',
+  capacity_busy: '当前同时制作的播客已达上限。你的主题尚未提交，请稍后重试。',
+  voice_busy: '配音服务仍在忙，这次没能完成配音。请稍后重试。',
+  voice_unavailable: '配音服务暂时不可用。你的主题还在，稍后可以重试。',
+  unavailable: '暂时无法连接播客服务，请稍后重试。',
+  script_failed: '这次没能写好播客稿。请重试，或把问题写得更具体一些。',
+  audio_failed: '这次的音频不完整，请重试。',
+  timeout: '制作时间过长，已停止等待。请稍后重试。',
 };
 
 // Never expose free-form errors from a provider or proxy.
@@ -37,7 +37,7 @@ export function topicProblem(value) {
   if (/(?:[a-z][a-z\d+.-]*:\/\/|\bwww\.|\b(?:[a-z\d-]+\.)+(?:com|org|net|cn|io|dev|ai|app|edu|gov)(?:\b|\/))/iu.test(topic)) {
     return '请直接描述主题，不要输入网址。';
   }
-  if (/\S+@\S+\.\S+|\d{11,}/u.test(topic)) return '请去掉邮件地址、手机号等个人信息。';
+  if (/\S+@\S+\.\S+|\d{11,}/u.test(topic)) return '请删去邮箱、手机号等个人信息。';
   if (!/[\p{L}\p{N}]/u.test(topic) || /\p{Cc}/u.test(topic)) return '请用文字描述想听的主题。';
   return '';
 }

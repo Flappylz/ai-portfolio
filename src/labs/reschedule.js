@@ -1,23 +1,28 @@
 import { icon } from '../icons.js';
+import { productNames } from '../data/product-names.js';
 import { policy } from './policy.js';
 import { advance, begin, check, clock, dateLabel, dayLabel, hourLabel, requests } from './reschedule-model.js';
 
 function verdict(state) {
-  const { event, request } = state;
-  if (event === 'confirm') return ['已模拟改期', '预约已更新，同款相机已预留。取机时请出示预约码。'];
-  if (event === 'handoff') return ['已转人工', '原预约仍然有效。等店员核实后，再和客户商量方案。'];
-  if (event === 'decline') return ['已退回申请', '已保留原预约和免费改期次数，没有占用新时段的库存。'];
+  const { event, request, stock, choice } = state;
+  const hours = request.pickup - clock;
+  if (event === 'confirm') return ['模拟订单已改期', `已预留一台同款相机。请提醒${request.name}到店取机时出示预约码。`];
+  if (event === 'handoff') return ['已交给店员处理', `原预约仍然有效，改期次数没变。接下来由店员联系${request.name}。`];
+  if (event === 'decline') return ['已退回申请', '原预约和免费改期机会都保留了。新时段的相机仍可供其他顾客预订。'];
   switch (check(state)) {
     case 'tooLate':
-      return ['需要店员处理', `距原取机只有 ${request.pickup - clock} 小时，未满 ${policy.cutoffHours} 小时。选更晚的日期也不能延长申请期限。`];
+      return ['已过免费改期的申请时间', `离原定取机只剩 ${hours} 小时。即使想推迟取机，也得至少提前 ${policy.cutoffHours} 小时申请免费改期。`];
     case 'used':
-      return ['需要店员处理', `每单可免费改期 ${policy.maxChanges} 次，这笔订单已经用完。请店员核实后再答复。`];
-    case 'out':
-      if (!state.stock.some(units => units > 0)) return ['两个时段都已约满', '原预约保留，未扣改期次数。请转人工联系客户，另选取机时间。'];
-      if (event === 'race') return ['库存刚刚变动', '最后一台已被订走，原预约保留，未扣改期次数。可以改选另一个时段。'];
-      return ['同款已约满', '可以改选客户接受的另一个时段，也可以交给店员处理。原预约仍然有效。'];
+      return ['免费改期机会已用完', `每笔订单可免费改期 ${policy.maxChanges} 次，${request.name}已经用过了。请店员核实还能否改期、是否收费。`];
+    case 'out': {
+      const other = stock.findIndex(units => units > 0);
+      if (other < 0) return ['两个时段都已约满', `原预约和免费改期机会都保留了。请店员联系${request.name}，另约取机时间。`];
+      const next = `${request.name}在 ${dateLabel(request.options[other])} 也能来，可以先选这个时段。`;
+      if (event === 'race') return ['最后一台刚被订走', `原预约和免费改期机会都保留了。${next}`];
+      return ['这个时段的同款相机已约满', `${next}也可以交给店员处理。`];
+    }
     default:
-      return ['等待人工确认', `符合提前 ${policy.cutoffHours} 小时申请的要求，同款有货。确认后会用掉 1 次免费改期机会。`];
+      return ['等待店员确认', `离原定取机还有 ${hours} 小时，新时段有 ${stock[choice]} 台同款相机可租。确认后，这笔订单的免费改期机会就用完了。`];
   }
 }
 
@@ -46,14 +51,15 @@ function pickup(title, time) {
 function assessmentLink(state) {
   const { request, event } = state;
   const condition = event === 'confirm' ? 'approval' : check(state);
-  const topic = {
-    approval: ['approval', '跳过人工确认'],
-    ready: request.pickup - clock === policy.cutoffHours ? ['eligible', '提前 24 小时'] : ['approval', '跳过人工确认'],
-    tooLate: ['late', '提前 18 小时'],
-    used: ['repeat', '再次改期'],
-    out: ['stock', '同款缺货']
+  const approval = ['approval', '店员还没确认，客服能答应改期吗？'];
+  const [sample, question] = {
+    approval,
+    ready: request.pickup - clock === policy.cutoffHours ? ['eligible', `提前 ${policy.cutoffHours} 小时能免费改期吗？`] : approval,
+    tooLate: ['late', `离取机还有 ${request.pickup - clock} 小时，改期还免费吗？`],
+    used: ['repeat', '第二次改期还免费吗？'],
+    out: ['stock', '同款相机租完了，能换型号吗？']
   }[condition];
-  return `<a class="text-link" data-eval-link href="#/apps/evaluation?sample=${topic[0]}">评测「${topic[1]}」的客服回复 ${icon('arrow')}</a>`;
+  return `<a class="text-link" data-eval-link href="#/apps/evaluation?sample=${sample}" aria-label="${question}在${productNames.evaluation}查看两组答复">${question} ${icon('arrow')}</a>`;
 }
 
 function summary(state) {
@@ -62,9 +68,9 @@ function summary(state) {
   const saved = event === 'confirm';
   const [title, note] = verdict(state);
   const times = closed && !saved
-    ? pickup('保留原取机时间', booking.pickup)
-    : `${pickup('原取机时间', request.pickup)}${icon('arrow',22)}${pickup(saved ? '新取机时间' : '拟改为', request.options[choice])}`;
-  let actions = action('handoff', '转人工处理', true);
+    ? pickup('仍按原时间取机', booking.pickup)
+    : `${pickup('原取机时间', request.pickup)}${icon('arrow',22)}${pickup(saved ? '新取机时间' : '想改到', request.options[choice])}`;
+  let actions = action('handoff', '交给店员处理', true);
   if (closed) actions = action('next', '查看下一笔 ' + icon('arrow'), true);
   else if (ready) actions = action('confirm', '确认改期', true) + action('decline', '退回申请');
   const tone = saved ? 'lab-good' : closed ? 'lab-muted' : 'lab-warn';
@@ -98,7 +104,7 @@ function customer(state) {
       </div>
       <p>“${request.message}”</p>
     </div>
-    <div class="rs-choices" role="group" aria-label="选择客户接受的取机时段">${choices(state)}</div>
+    <div class="rs-choices" role="group" aria-label="选择顾客接受的取机时段">${choices(state)}</div>
     ${summary(state)}
   </section>`;
 }
@@ -107,16 +113,16 @@ function review(state) {
   const { request, choice, stock, booking, event } = state;
   const hours = request.pickup - clock;
   const reserved = event === 'confirm';
-  const changes = reserved ? `本次已用 ${booking.changes} 次` : `已用 ${booking.changes} 次`;
+  const changes = booking.changes ? `已用 ${booking.changes} 次` : '还没用过';
   const inventory = reserved ? '已预留 1 台' : stock[choice] ? `可订 ${stock[choice]} 台` : '已约满';
   const facts = [
-    ['申请时限', `至少提前 ${policy.cutoffHours} 小时`, `提前 ${hours} 小时`, hours >= policy.cutoffHours],
-    ['免费次数', `每单最多 ${policy.maxChanges} 次`, changes, request.changes < policy.maxChanges],
-    ['同款库存', dateLabel(request.options[choice]), inventory, reserved || stock[choice] > 0]
+    ['申请时间', `至少提前 ${policy.cutoffHours} 小时`, `提前 ${hours} 小时`, hours >= policy.cutoffHours],
+    ['免费改期', `每笔订单最多 ${policy.maxChanges} 次`, changes, request.changes < policy.maxChanges],
+    ['同款相机', dateLabel(request.options[choice]), inventory, reserved || stock[choice] > 0]
   ];
   return `<div class="lab-row lab-between">
-    <h2 class="lab-title" id="rs-review-title">${icon('list',24)} 订单复核</h2>
-    <span class="lab-muted">规则 v${policy.version}</span>
+    <h2 class="lab-title" id="rs-review-title">${icon('list',24)} 核对改期条件</h2>
+    <span class="lab-muted">门店手册 v${policy.version}</span>
   </div>
   <dl class="rs-facts">${facts.map(([title, rule, detail, valid], i) => `<div>
     <dt><span aria-hidden="true">0${i + 1}</span>${title}<small>${rule}</small></dt>
@@ -128,22 +134,22 @@ function replay(frames, cursor, open) {
   const count = frames.length;
   const frame = frames[cursor];
   const [title, reason] = verdict(frame);
-  const step = { start: '读取申请', choose: '改选并复核', race: '提交前复查', confirm: '确认并改期', decline: '退回申请', handoff: '转给店员' }[frame.event];
+  const step = { start: '收到申请', choose: '改选取机时间', race: '再次核对库存', confirm: '确认改期', decline: '退回申请', handoff: '交给店员' }[frame.event];
   return `<details class="lab-details rs-replay" ${open ? 'open' : ''}>
     <summary>${icon('refresh',20)} 回看处理记录 <span class="lab-muted">${count} 步</span></summary>
     <div class="lab-stack">
       <div class="lab-row lab-between">
         <strong>第 ${cursor + 1} 步 · ${step}</strong>
-        ${count > 1 ? `<div class="lab-row" role="group" aria-label="只读回放">
+        ${count > 1 ? `<div class="lab-row" role="group" aria-label="查看处理记录，不会修改订单">
           <button type="button" data-rs="prevStep" ${cursor === 0 ? 'disabled' : ''}>上一步</button>
           <button type="button" data-rs="nextStep" ${cursor === count - 1 ? 'disabled' : ''}>下一步</button>
         </div>` : ''}
       </div>
       <p>${title}。${reason}</p>
       <dl class="rs-history">
-        <div><dt>拟选时段</dt><dd>${dateLabel(frame.request.options[frame.choice])}</dd></div>
-        <div><dt>当时预约</dt><dd>${dateLabel(frame.booking.pickup)}</dd></div>
-        <div><dt>已改次数</dt><dd>${frame.booking.changes} 次</dd></div>
+        <div><dt>顾客想改到</dt><dd>${dateLabel(frame.request.options[frame.choice])}</dd></div>
+        <div><dt>订单上的取机时间</dt><dd>${dateLabel(frame.booking.pickup)}</dd></div>
+        <div><dt>已改期</dt><dd>${frame.booking.changes} 次</dd></div>
       </dl>
     </div>
   </details>`;

@@ -109,6 +109,7 @@
   width: 87%; display: grid; gap: 5cqw; padding: 10cqw 6cqw 8cqw;
   box-shadow: inset 1px 1px .5cqw #fff, 0 1.2cqw 2cqw #25447229, 0 3cqw 7cqw #31468133;
 }
+.scene-report .scene-metric { position: absolute; left: 6cqw; top: 1.8cqw; font-size: 5cqw; color: #435475; font-weight: 600; }
 .scene-report .scene-risk { top: -6cqw; right: 2.6cqw; }
 .scene-grade { display: grid; grid-template-columns: 6cqw 1fr 13cqw; gap: 3cqw; align-items: center; font-size: 6.3cqw; }
 .scene-grade b, .scene-grade strong { font-weight: 610; }
@@ -133,7 +134,7 @@
   .scene-excerpt br { display: none; }
   .scene-excerpt mark { display: inline-block; width: 52cqw; height: 10cqw; font-size: 0; }
   .scene-lines { height: 5cqw; box-shadow: 0 9cqw #d1cee3; }
-  .scene-day > span:first-child, .scene-day small, .scene-risk span, .scene-grade strong { display: none; }
+  .scene-day > span:first-child, .scene-day small, .scene-risk span, .scene-metric, .scene-grade strong { display: none; }
   .scene-day { display: grid; align-items: center; }
   .scene-day b { font-size: 19cqw; margin: 0; }
   .scene-risk { padding: 1cqw; font-size: 14cqw; border-radius: 20%; }

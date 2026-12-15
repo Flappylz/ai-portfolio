@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogue, currentIndex, estimateLines, externalUrl, fileUrl, selection } from '../src/sources/catalog.js';
 import { editionView, notesView, playerView } from '../src/sources/view.js';
+import { lessonGuide } from '../src/sources/lesson-copy.js';
+import { aiSourcesCaseView } from '../src/ai-sources-case.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
 import { followCaptions } from '../src/sources/follow.js';
 import { header, footer, shell } from '../src/site-frame.js';
@@ -77,6 +79,96 @@ test('完整播放器提供跳转、听读与可展开资料，首页试听保�
   const cover = transport(latest.podcast, '试听', 300, '<span class="episode-wave"></span>');
   assert.doesNotMatch(cover, /data-jump|data-seek|data-rate/);
   assert.match(cover, /data-audio-time>00:00 \/ 05:00/);
+});
+
+test('旧晨报用本期主题和各条原视频标题，隐藏编辑提醒，保留真实摘要、来源和链接', () => {
+  const items = [
+    '待编辑环节补充公开描述、章节或字幕摘要。',
+    '待编辑环节补充公开描述或字幕摘要。',
+    '嘉宾讨论了怎样与客户确定交付范围。'
+  ].map((summary,i) => ({ title:'视频 ' + i, summary, source_name:'同一个频道', platform:'youtube',
+    url:'https://www.youtube.com/watch?v=' + i }));
+  const chapters = items.map(({title},i) => ({ title:'同一个频道', subtitle:title,
+    timing_mode:'estimated_source_segment', start_seconds:i * 10 }));
+  const render = (week,title) => playerView({ data:{week,title,chapters,items}, topic:'同一个频道',
+    lines:[], library:lib, prefix:'#', urls:{audio:'https://example.org/a.mp3'}, duration:30 });
+  const html = render('2026-12-12');
+  assert.doesNotMatch(html,/待编辑|<h2 class="track-title">同一个频道/);
+  assert.match(html,/AI 写完了代码/);
+  for (const [i,item] of items.entries()) {
+    assert.ok(html.includes('data-chapter-index="' + i + '"><span>' + clock(i * 10) + '</span>' + item.title));
+    assert.ok(html.includes('href="' + item.url + '"'));
+  }
+  assert.ok(html.includes(items[2].summary));
+  assert.match(render('2026-12-12','节目原题'),/<h2 class="track-title">节目原题<\/h2>/);
+  assert.match(render('2027-01-01'),/<h2 class="track-title">AI 中文晨报<\/h2>/);
+});
+
+test('录音时间发生变化时，简报只校正同名章节的实测时间，不改来源文字和估算时间', () => {
+  const text = '*编辑说明*\n- 00:25　客服回复\n- 02:11　别的话题\n- 04:00　未分章\n正文里也有 00:25。';
+  const updated = notesView(text,{chapters:[
+    {title:'客服回复',start_seconds:27.5,timing_mode:'measured_turns'},
+    {title:'别的话题',start_seconds:121,timing_mode:'estimated_source_segment'}
+  ]});
+  assert.match(updated,/当前录音.*原始简报/);
+  assert.match(updated,/00:28　客服回复.*02:11　别的话题.*04:00　未分章.*正文里也有 00:25/);
+  assert.doesNotMatch(updated,/\*编辑说明\*|00:25　客服回复/);
+  assert.match(notesView(text),/00:25　客服回复/);
+  assert.doesNotMatch(notesView(text),/当前录音/);
+});
+
+test('旧简报不显示编辑标记，表格按话题拆开，原链接和新节目的正文不变', () => {
+  const text = [
+    '## 主题地图',
+    '**共同结论（编辑归纳）：** 这是主持人的推断。**边界：** 还缺少数据。该 Bilibili 条目未标为 `background_only`，属于本窗口。**动作：** 看原视频。',
+    '| 主题 | 涉及来源／标题 | 共同结论（编辑归纳） | 分歧或证据边界 | 可执行动作 |',
+    '|---|---|---|---|---|',
+    '| 先试用 | [原始视频](https://example.org/topic) | 编辑观点 | 只有一份报告 | 询问同事 |',
+  ].join('\n');
+  const html = notesView(text, {week:'2026-12-11'});
+  assert.doesNotMatch(html,/background_only|涉及来源／标题|本窗口|可执行动作/);
+  assert.match(html,/<h3>本期话题与来源<\/h3>.*这是主持人的推断。.*还缺少数据。.*看原视频。/);
+  assert.match(html,/<h3>先试用<\/h3>.*href="https:\/\/example.org\/topic".*编辑观点.*只有一份报告.*询问同事/);
+  assert.match(notesView(text, {week:'2027-01-01'}),/background_only/);
+});
+
+test('12 节课的目录、标题、选择器、练习和摘要共用导读，保留原始讲稿、制作记录和新课内容', () => {
+  const lessons = Array.from({ length:12 },(_,i) => {
+    const stem = '/learning/ai-product-roadmap-2026-11-29/chapter-' + String(i + 1).padStart(2,'0');
+    return Object.freeze({title:'归档课名',summary:stem + '/summary.md',script:stem + '/script.md'});
+  });
+  const library = {lessons};
+  const titles = new Set();
+  for (const [index,data] of lessons.entries()) {
+    const copy = lessonGuide(data);
+    assert.ok(copy && copy.title && copy.intro && copy.objective && copy.action && copy.acceptance);
+    titles.add(copy.title);
+    const notes = notesView('# 归档课名\n- 重点范围：第一单元\n- 主模型：原始模型',data);
+    assert.ok(notes.includes(copy.intro) && notes.includes(copy.title) && notes.includes('原始模型'));
+    for (const prefix of ['#','#/apps/ai-sources/']) {
+      const model = { lines:[],duration:60,course:true,index,library,data,prefix,urls:{
+        audio:'/demo.mp3',notes:sourceOrigin+data.summary,script:sourceOrigin+data.script
+      }};
+      const full = playerView(model);
+      assert.ok(full.includes('<h2 class="track-title">' + copy.title + '</h2>'));
+      assert.ok(editionView(model).includes('第 ' + (index+1) + ' 课　' + copy.title));
+      assert.ok(full.includes('aria-current="page"><span>' + String(index+1).padStart(2,'0') + '</span>' + copy.title));
+      for (const part of [copy.objective,copy.action,copy.acceptance,model.urls.notes,model.urls.script]) assert.ok(full.includes(part));
+      assert.doesNotMatch(full + notes,/归档课名|不完整事项|能力放大器|待编辑|小范围交付包/);
+    }
+  }
+  assert.equal(titles.size,12);
+  const newLesson = {summary:'/learning/new-edition/chapter-10/summary.md',title:'新课标题'};
+  assert.ok(!lessonGuide(newLesson));
+  assert.match(notesView('# 新课标题\n新课的原始摘要',newLesson),/新课的原始摘要/);
+});
+
+test('播客案例把响应时长标明为假设，区分有原片的晨报和听众自选话题', () => {
+  const html = aiSourcesCaseView({route:'#/apps/ai-sources'},'',path=>path);
+  assert.match(html,/假设顾客.*2 分钟.*20 秒/);
+  assert.match(html,/原始来源.*自选主题.*AI.*核实.*不会加入公开节目库/);
+  assert.match(html,/两人共发言 29 次.*10 段.*6 个章节/);
+  assert.match(html,/href="#\/apps\/ai-sources\/topic"/);
 });
 
 test('双入口都具备播放、倍速、逐句稿、讲稿字号、课程切换和返回作品集入口', () => {
