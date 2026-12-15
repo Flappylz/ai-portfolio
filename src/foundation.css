@@ -187,11 +187,7 @@ input::placeholder, textarea::placeholder { color: var(--portfolio-muted); opaci
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.button, .call-action, .companion-dock-button, .companion-action-chip, .demo-choices button, .lab-board button):active:not(:disabled) { translate: 0 1px; }
-  .work-grid > .work-tile, .case-directory > .case-directory-entry, .decision-card:not([hidden]) {
-    animation: reveal-content .18s ease-out;
-  }
 }
-@keyframes reveal-content { from { opacity: .62; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }

@@ -67,6 +67,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   let selectedVoiceName = '';
   let previewStatus = '';
   let voiceStatus = '';
+  let voiceListState = 'pending';
 
   const labelText = (label, disabled) => String(label) + (disabled ? ' <small class="settings-support-note">当前模型不支持，已保留参数</small>' : '');
   const select = (label, key, value, options, disabled = false) =>
@@ -88,6 +89,8 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
 
   function voiceList() {
     const current = read().voiceId;
+    const status = '<p class="voice-catalog-status" role="status">' + escape(voiceStatus) + '</p>';
+    if (!voices.length && voiceListState === 'pending') return status;
     const list = voices.length
       ? '<ul class="voice-catalog-list" aria-label="音色结果">' + voices.map((voice) => {
         const subtitle = [voice.language, voice.accent, voice.category].filter(Boolean).join(' · ');
@@ -97,9 +100,12 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
           '<button type="button" data-sample-voice="' + escape(voice.id) + '"' +
             (!voice.selectable && !voice.previewUrl ? ' disabled>暂无样音' : '>试听') + '</button></li>';
       }).join('') + '</ul>'
-      : '<div class="voice-catalog-empty"><strong>当前筛选没有音色</strong><span>清空语种、口音或搜索条件后重新加载。</span></div>';
-    return '<p class="voice-catalog-status" role="status">' + escape(voiceStatus) + '</p>' + list +
-      (nextCursor != null ? '<button type="button" data-more-voices>加载更多</button>' : '');
+      : voiceListState === 'failed' ? '' :
+        '<div class="voice-catalog-empty"><button type="button" data-clear-voices>清空筛选</button></div>';
+    if (voiceListState === 'failed') return status + list + '<button type="button" data-voice-retry>重新加载音色</button>';
+    return status + list + (nextCursor != null
+      ? '<button type="button" data-more-voices' + (voiceListState === 'pending' ? ' aria-disabled="true"' : '') + '>加载更多</button>'
+      : '');
   }
 
   function draw() {
@@ -107,7 +113,8 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     const previous = dialog.querySelector('.voice-settings-content');
     const scroll = previous?.scrollTop;
     const groups = new Set([...dialog.querySelectorAll('[data-settings-group][open]')].map((node) => node.dataset.settingsGroup));
-    const activeKey = dialog.contains(document.activeElement) ? document.activeElement.dataset.settingsKey : null;
+    const focus = rememberFocus(dialog);
+    const listTop = dialog.querySelector('.voice-catalog-list')?.scrollTop;
     if (!previous) groups.add('basic');
     const current = read();
     const config = current.voiceConfig;
@@ -163,7 +170,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     const voiceLanguageFilter = '<label>筛选语种<select data-voice-language><option value="">当前模型全部语种</option>' +
       modelLanguageOptions.map(([id, name]) => '<option value="' + escape(id) + '"' + (id === voiceLanguage ? ' selected' : '') + '>' + escape(name) + '</option>').join('') +
       '</select></label>';
-    const voiceModelPanel = '<div class="model-voice-panel"><div class="model-voice-panel-head"><div><span class="field-kicker">当前合成模型</span><strong>' + escape(model?.name || current.ttsModel) + '</strong><small>先选择 TTS 模型，再从该模型支持的语种和音色中试听。</small></div><span class="model-voice-badge">' + escape(languages.length ? languages.length + ' LANGUAGES' : 'CATALOG') + '</span></div>' +
+    const voiceModelPanel = '<div class="model-voice-panel"><div class="model-voice-panel-head"><div><span class="field-kicker">当前合成模型</span><strong>' + escape(model?.name || current.ttsModel) + '</strong><small>先选择 TTS 模型，再从该模型支持的语种和音色中试听。</small></div><span class="model-voice-badge">' + escape(languages.length ? languages.length + ' 种语言' : '模型目录') + '</span></div>' +
       '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === defaultVoiceId() ? '场景默认' : selectedVoiceName || current.voiceId) + '</span></strong>' +
       '<button type="button" data-pick-default>恢复场景默认</button>' +
       '<label>音色库<select data-voice-scope><option value="available"' + (scope === 'available' ? ' selected' : '') + '>可用音色</option><option value="shared"' + (scope === 'shared' ? ' selected' : '') + '>共享音色库</option></select></label>' +
@@ -223,21 +230,37 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     dialog.querySelectorAll('[data-settings-group]').forEach((element) => { element.open = groups.has(element.dataset.settingsGroup); });
     updatePreviewControls();
     if (scroll) dialog.querySelector('.voice-settings-content').scrollTop = scroll;
-    if (activeKey) dialog.querySelector('[data-settings-key="' + activeKey + '"]')?.focus({ preventScroll: true });
-    else if (!dialog.contains(document.activeElement) || dialog === document.activeElement) dialog.querySelector('[data-close-settings]')?.focus({ preventScroll: true });
+    const list = dialog.querySelector('.voice-catalog-list');
+    if (list && listTop) list.scrollTop = listTop;
+    focus('[data-close-settings]');
+  }
+
+  // Remote model data can arrive after someone has already started typing.
+  function rememberFocus(root) {
+    const element = root.contains(document.activeElement) ? document.activeElement : null;
+    const attr = element && [...element.attributes].find(item => item.name.startsWith('data-'));
+    const selector = attr ? '[' + attr.name + '="' + CSS.escape(attr.value) + '"]' : null;
+    const { selectionStart, selectionEnd, value } = element || {};
+    return fallback => {
+      const found = selector && root.querySelector(selector);
+      const field = found?.offsetWidth && !found.disabled ? found : root.querySelector(fallback);
+      field?.focus({ preventScroll: true });
+      if (field === found && field && typeof selectionStart === 'number') {
+        field.value = value;
+        field.setSelectionRange(selectionStart, selectionEnd);
+      }
+    };
   }
 
   function replaceVoiceList() {
     const list = dialog?.querySelector('[data-voice-list]');
     if (list) {
-      const current = list.contains(document.activeElement) ? document.activeElement : null;
-      const key = current?.dataset.pickVoice || current?.dataset.sampleVoice;
-      const action = current?.dataset.sampleVoice ? 'data-sample-voice' : 'data-pick-voice';
+      const focus = list.contains(document.activeElement) ? rememberFocus(list) : null;
       const top = list.querySelector('ul')?.scrollTop;
       list.innerHTML = voiceList();
-      const panel = list.querySelector('ul');
-      if (top && panel) panel.scrollTop = top;
-      if (key) list.querySelector('[' + action + '="' + CSS.escape(key) + '"]')?.focus({preventScroll: true});
+      const updated = list.querySelector('ul');
+      if (top && updated) updated.scrollTop = top;
+      focus?.('[data-voice-retry], [data-pick-voice], [data-sample-voice]:enabled, [data-clear-voices]');
     }
     updatePreviewControls();
     const summary = dialog?.querySelector('[data-selected-voice]');
@@ -248,8 +271,11 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
 
   async function loadVoices(append = false) {
     if (!panel?.signal || !dialog.open) return;
+    if (append && (voiceListState === 'pending' || nextCursor == null)) return;
+    clearTimeout(voiceTimer);
     const ticket = ++voiceRequest;
     const cursor = nextCursor;
+    voiceListState = 'pending';
     if (!append) { voices = []; nextCursor = null; }
     voiceStatus = '正在载入 ElevenLabs 音色…';
     replaceVoiceList();
@@ -260,22 +286,30 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const result = await response.json();
       if (ticket !== voiceRequest) return;
+      if (!Array.isArray(result.voices)) throw new Error('音色列表不可用');
       voices = [...voices, ...result.voices];
+      voiceListState = 'ready';
       nextCursor = result.nextCursor;
       voiceStatus = voices.length ? '已连接 ElevenLabs · 已加载 ' + voices.length + ' 个音色' : '没有符合条件的音色';
     } catch (error) {
       if (ticket !== voiceRequest) return;
+      voiceListState = 'failed';
+      if (append) {
+        voiceStatus = '下一页加载失败，已保留当前结果。';
+        replaceVoiceList();
+        return;
+      }
       const fallback = fallbackVoices.filter((voice) => {
         const languageMatch = !voiceLanguage || voice.language === voiceLanguage;
         const accentMatch = !voiceAccent || voice.accent.toLowerCase().includes(voiceAccent.toLowerCase());
         const queryMatch = !query || (voice.name + ' ' + voice.language + ' ' + voice.accent).toLowerCase().includes(query.toLowerCase());
         return languageMatch && accentMatch && queryMatch;
       });
-      voices = append ? [...voices, ...fallback] : fallback;
+      voices = fallback;
       nextCursor = null;
       voiceStatus = fallback.length
         ? '服务端目录暂时不可用 · 显示 ' + fallback.length + ' 个可试听音色'
-        : '音色暂时无法加载 · ' + error.message;
+        : '音色暂时无法加载，请稍后重试。';
     }
     replaceVoiceList();
   }
@@ -374,7 +408,18 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         if (target.hasAttribute('data-close-settings')) return panel.close();
         if (target.hasAttribute('data-play-preview')) void preview();
         if (target.hasAttribute('data-stop-preview')) stopPreview('已停止试听');
-        if (target.hasAttribute('data-more-voices')) void loadVoices(true);
+        if (target.hasAttribute('data-more-voices')) return void loadVoices(true);
+        if (target.hasAttribute('data-voice-retry')) {
+          const append = nextCursor != null;
+          if (!append) dialog.querySelector('[data-voice-search]')?.focus();
+          return void loadVoices(append);
+        }
+        if (target.hasAttribute('data-clear-voices')) {
+          query = voiceLanguage = voiceAccent = '';
+          for (const control of dialog.querySelectorAll('[data-voice-search], [data-voice-language], [data-voice-accent]')) control.value = '';
+          dialog.querySelector('[data-voice-search]').focus();
+          return void loadVoices();
+        }
         if (previewKey && (target.hasAttribute('data-pick-default') || target.dataset.pickVoice)) stopPreview('音色已切换');
         if (target.hasAttribute('data-pick-default')) { change('voiceId', defaultVoiceId()); replaceVoiceList(); }
         if (target.dataset.pickVoice) {
@@ -445,6 +490,10 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       document.body.append(dialog);
     }
     const signal = panel.open(button);
+    voiceListState = 'pending';
+    voiceStatus = '正在载入 ElevenLabs 音色…';
+    voices = [];
+    nextCursor = null;
     catalogStatus = loaded ? '' : '正在读取服务端模型目录…';
     draw();
     if (!loaded) {

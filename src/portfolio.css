@@ -161,3 +161,11 @@
   .feature-episode .episode-wave { display: none; }
   .tile-copy h2 .app-open { font-size: 16px; }
 }
+
+/* Keep full text contrast even if the first frame is held in a background tab. */
+@media (prefers-reduced-motion: no-preference) {
+  .work-grid > .work-tile, .case-directory > .case-directory-entry, .decision-card:not([hidden]) {
+    animation: reveal-content .18s ease-out;
+  }
+}
+@keyframes reveal-content { from { translate: 0 3px; } to { translate: 0 0; } }
