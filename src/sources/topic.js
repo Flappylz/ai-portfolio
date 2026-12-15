@@ -10,7 +10,7 @@ function editor() {
   return `<form data-topic-form novalidate autocomplete="off">
     <section class="current-track topic-intro">
       <h2 class="track-title">今天想聊什么？</h2>
-      <p>写下一个话题，听两位 AI 主播聊一分钟。</p>
+      <p>输入一个问题，听两位 AI 主播聊一分钟。</p>
     </section>
     <div class="listening-layout">
       <div>
@@ -19,7 +19,7 @@ function editor() {
           <button type="button" class="text-link" data-topic-back hidden>${icon('back', 16)}回到上一期</button>
         </div>
         <div class="topic-field">
-          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-count topic-problem topic-privacy" placeholder="比如，为什么睡一觉就能想通昨天的难题？"></textarea>
+          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-count topic-problem topic-privacy" placeholder="比如，为什么一紧张就会忘词？"></textarea>
           <span id="topic-count"></span>
         </div>
         <p id="topic-problem" class="topic-error" role="alert"></p>
@@ -43,7 +43,7 @@ function editor() {
           <button type="button" class="text-link" data-topic-cancel>取消</button>
         </div>
         <p class="topic-error" role="alert" data-topic-error></p>
-        <p id="topic-privacy">主题用于在线生成，请勿输入敏感信息。节目只保留在当前页面，不收录到公开节目库。</p>
+        <p id="topic-privacy">每个网络每天可提交 5 次。请勿输入敏感信息，生成的节目不会加入公开节目库。</p>
       </div>
     </div>
   </form>

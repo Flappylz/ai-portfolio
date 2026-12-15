@@ -3,7 +3,7 @@ import { rentals } from '../labs/projects.js';
 export const apps = [
   {
     id: 'ai-sources',
-    invitation: '输入一个话题，听两位 AI 主播聊一分钟。',
+    invitation: '自选话题，听一分钟双人播客。',
     capability: 'AI 内容产品与质量控制',
     context: '自选主题生成对话，收听可回查来源的每日晨报',
     responsibility: '设计从选题、试听到生成的流程，为每日晨报制定引用和音频验收标准。',
