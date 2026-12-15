@@ -1,3 +1,5 @@
+import { asset } from '../template.js';
+
 // The rental shop is a fictional setting. These are independent interaction
 // prototypes, with links to the specific open-source ideas behind each one.
 export const rentals = [
@@ -9,19 +11,19 @@ export const rentals = [
     nextCheck: '接入真实检索增强生成（RAG）系统前，我会给新旧手册标生效日期，把同一问题换几种问法，分别记录引用过期、缺少依据仍作答和不必要的拒答。',
     question: '两版改期规定都能搜到，客服该信哪一版？',
     responsibility: '设计查证、追问和转人工的条件，让每个结论都能回到生效条款。',
-    prompt: '试着把提前 18 小时改成 24 小时，看看答复和引用怎么变。',
+    prompt: '换个取机时间，看看答复和引用的规定怎么变。',
     source: { name: 'LlamaIndex', repo: 'run-llama/llama_index', concept: '原文引用方式' },
     example: ['提前 18 小时能免费改期吗？', '旧版规定提前 12 小时，现行规定至少 24 小时。', '需要店员复核，不能直接承诺免费。'],
     caseStudy: {
       problem: '顾客明天取相机，今天来问能否改期。旧规则和新规则的措辞只差一个数字，搜到相关文档也可能给错承诺。',
       decision: '我先排除废止条款，再从有效资料里找依据。顾客能展开引用读原文，也能看到旧版为什么没被采用。',
       tradeoff: '少了取机时间就追问。问到条款没写的退款比例时，说明资料不足，避免把相似问题的答案套过来。',
-      result: '用同一个问题替换提前量，检查 18 小时与整 24 小时的处理是否不同。再问一次雨天退款，检查回答有没有杜撰比例。'
+      result: '同一条改期申请，提前 18 小时要交给店员，提前整 24 小时可以继续核对库存。问雨天能退多少，助手说明手册没有给出比例。'
     }
   },
   {
     id: 'reschedule', productTitle: '订单改期助手', short: '订单改期',
-    invitation: '复核改期申请，试试确认前库存被订走的情况。',
+    invitation: '改期前，模拟最后一台相机被订走。',
     capability: '智能体流程与人工复核',
     context: '虚构门店的四笔相机改期申请。用本地订单副本验证智能体的操作权限。',
     nextCheck: '让两位店员同时申请最后一台相机，再模拟提交后断网重试。检查同一库存有没有被占两次、原预约能否保留，以及店员能否看到失败原因。',
@@ -34,7 +36,7 @@ export const rentals = [
       problem: '店员还在跟顾客确认取机时间，最后一台相机可能已经租出去了。若直接执行旧方案，顾客到店时可能无机可取。',
       decision: '助手先检查时限、改期次数和同款库存，列出变更前后差异。由店员确认，再按最新条件检查一次，才能修改模拟订单。',
       tradeoff: '确认多了一步，但顾客仍能保住原来的预约。对超时、无库存或已有改期记录的申请，不允许跳过复核。',
-      result: '对照正常改期和库存临时变化两条路径。检查改期成功后能否重复提交，以及退回或转人工后原订单是否完整。'
+      result: '订单 6102 经确认可以从 13 日改到 15 日。若确认前最后一台被租走，系统保留 13 日的预约，并提示店员另选时段。'
     }
   },
   {
@@ -52,7 +54,7 @@ export const rentals = [
       problem: '漏说取机凭证和擅自承诺改期各扣一分，给顾客带来的麻烦却完全不同。只看平均通过率会放过代价更高的错误。',
       decision: '我把改期、退款和代领列为需优先检查的场景。先看有没有越权承诺，再看总体通过率，点开每条回复都能核对判定依据。',
       tradeoff: '小样本便于复现错误，靠文字规则也可能漏掉同义表达。通过后只建议小范围试用，仍需用真实问法和人工复核验证。',
-      result: '在 80% 的门槛下，先修正越权的候选回复，再把门槛提高到 100%。两次操作分别检验风险拦截与总体质量要求。'
+      result: '候选版通过 8 条，因一条越权承诺被拦截。修复后 9 条通过，可以试用。若要求 10 条全部通过，还得补上漏掉的取机凭证。'
     }
   }
 ].map(item => ({
@@ -82,10 +84,13 @@ export function rentalView(item, back) {
   return `<section class="section-pad portfolio-page lab-page" data-lab="${item.id}">
     ${back}
     <header class="demo-heading">
+      <img class="demo-cover" alt="" src="${asset('assets/gallery/' + item.id + '.webp')}" width="76" height="76">
       <div><h1 class="portfolio-page-title">${item.productTitle}</h1><p>${item.prompt}</p></div>
-      <nav class="lab-nav" aria-label="相机租赁应用">${rentals.map(peer => `<a href="${peer.route}" aria-label="${peer.short}，${peer.productTitle}"${peer === item ? ' aria-current="page"' : ''}>${peer.short}</a>`).join('')}</nav>
     </header>
-    <p class="lab-disclosure">虚构相机租赁店 · 本地规则，离开后重置</p>
+    <div class="lab-bar">
+      <nav class="lab-nav tab-links" aria-label="相机租赁应用">${rentals.map(peer => `<a href="${peer.route}" aria-label="${peer.short}，${peer.productTitle}"${peer === item ? ' aria-current="page"' : ''}>${peer.short}</a>`).join('')}</nav>
+      <p class="lab-disclosure">虚构门店 · 本地模拟，离开后重置</p>
+    </div>
     <div class="lab-board" data-lab-host aria-busy="true"><p role="status">正在载入应用…</p></div>
     <footer class="lab-attribution">${attribution(item)}<a class="text-link" href="${item.caseRoute}">查看产品判断 →</a></footer>
   </section>`;

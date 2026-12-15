@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogue, currentIndex, estimateLines, externalUrl, fileUrl, selection } from '../src/sources/catalog.js';
-import { notesView, playerView } from '../src/sources/view.js';
+import { editionView, notesView, playerView } from '../src/sources/view.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
 import { followCaptions } from '../src/sources/follow.js';
 import { header, footer, shell } from '../src/site-frame.js';
@@ -52,6 +52,29 @@ test('时间、章节边界和没有实录时码的多轮讲稿', () => {
   assert.deepEqual(estimateLines('', 0), []);
 });
 
+test('日期选择跨年时保留年份，课程选择与当前课号一致', () => {
+  const daily = editionView({ course: false, data: latest, library: lib });
+  assert.match(daily, /value="2026-12-15" selected>12 月 15 日/);
+  const mixed = editionView({ course: false, data: latest, library: { episodes: [{ date: '2025-12-15' }] } });
+  assert.match(mixed, /2025 年 12 月 15 日/);
+  assert.match(mixed, /2026 年 12 月 15 日/);
+  assert.match(editionView({ course: true, index: 1, library: lib }), /value="02".* selected>第 2 课/);
+});
+
+test('完整播放器提供跳转、听读与可展开资料，首页试听保持精简', () => {
+  const full = playerView({ data: { ...latest, chapters: [], items: [] }, lines: [], course: false,
+    library: lib, prefix: '#', urls: { audio: sourceOrigin + latest.podcast }, duration: 300 });
+  assert.match(full, /data-jump="-15" aria-label="后退 15 秒"/);
+  assert.match(full, /data-jump="15" aria-label="快进 15 秒"/);
+  assert.match(full, /data-index-toggle aria-expanded="true" aria-controls="track-chapters"/);
+  assert.match(full, /<details class="source-panel">\s*<summary>原始来源/);
+  assert.match(full, /<details class="source-notes">\s*<summary>节目资料/);
+  assert.match(full, /data-audio-duration>05:00/);
+  const cover = transport(latest.podcast, '试听', 300, '<span class="episode-wave"></span>');
+  assert.doesNotMatch(cover, /data-jump|data-seek|data-rate/);
+  assert.match(cover, /data-audio-time>00:00 \/ 05:00/);
+});
+
 test('双入口都具备播放、倍速、逐句稿、讲稿字号、课程切换和返回作品集入口', () => {
   for (const prefix of ['#', '#/apps/ai-sources/']) {
     const html = playerView({ course:true, index:0, data:lib.lessons[0], lines:[], library:lib, prefix,
@@ -66,7 +89,8 @@ test('双入口都具备播放、倍速、逐句稿、讲稿字号、课程切�
   const base = 'https://flappylz.github.io/ai-portfolio/';
   for (const path of [base,'../../','']) {
     assert.ok(header('apps', path).includes('href="' + path + '#/projects"'));
-    assert.ok(footer(path).includes('href="' + path + 'resume/fengliangze-ai-product-manager.pdf'));
+    assert.ok(header('apps', path).includes('href="' + path + 'resume/fengliangze-ai-product-manager.pdf'));
+    assert.ok(footer(path).includes('href="' + path + '#/"'));
     assert.equal((shell('', 'apps', path).match(/aria-current="page"/g) || []).length, 1);
   }
 });

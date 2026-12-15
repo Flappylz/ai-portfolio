@@ -3,7 +3,7 @@ import { followCaptions } from './follow.js';
 import { demoReturn } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
 import { catalogue, currentIndex, estimateLines, fileUrl, lessonNumber, selection } from './catalog.js';
-import { notesView, playerView } from './view.js';
+import { captionRows, editionView, notesView, playerView } from './view.js';
 
 function setting(key) {
   try { return localStorage.getItem('listen-' + key); } catch { return null; }
@@ -28,34 +28,76 @@ function keepVisible(button, force = false) {
   }
 }
 
-function bindPlayer(container, model, next) {
-  const { course, lines, data, library, index } = model;
+function bindNotes(body, url, signal) {
+  const summary = body.querySelector('.source-notes');
+  const notes = body.querySelector('[data-notes]');
+  let hasText = false;
+  let request;
+  async function load() {
+    if (hasText || request || signal.aborted) return;
+    request = new AbortController();
+    const pending = AbortSignal.any([signal, request.signal]);
+    notes.innerHTML = '<p role="status">正在读取…</p>';
+    try {
+      const text = await read(url, pending, true);
+      if (pending.aborted) return;
+      const html = notesView(text);
+      if (!html.trim()) throw new Error();
+      notes.innerHTML = html;
+      hasText = true;
+    } catch {
+      if (pending.aborted || !summary.open) return;
+      notes.innerHTML = '<div class="notes-error"><p role="alert">暂时读不到正文，可重试或查看原件。</p><button type="button" class="button">重新读取</button></div>';
+      notes.querySelector('button').onclick = load;
+    } finally {
+      if (!pending.aborted) request = null;
+    }
+  }
+  summary.ontoggle = () => {
+    if (summary.open) void load();
+    else {
+      request?.abort();
+      request = null;
+    }
+  };
+}
+
+function bindPlayer(container, model, next, signal) {
+  const { course, data, library, index } = model;
+  let lines = model.lines;
   const query = selector => container.querySelector(selector);
   const audio = query('audio');
   const captions = query('#caption-lines');
   const captionSection = query('.caption-section');
   const tracking = followCaptions(captions, query('[data-follow-line]'));
+  signal.addEventListener('abort', tracking.destroy, { once: true });
   const toggle = query('[data-caption-toggle]');
   const decrease = query('[data-caption-size="-1"]');
   const increase = query('[data-caption-size="1"]');
   const chapterButtons = [...container.querySelectorAll('[data-chapter-index]')];
-  const lineButtons = [...container.querySelectorAll('[data-line]')];
+  let lineButtons = [...container.querySelectorAll('[data-line]')];
+  const retryScript = query('[data-script-retry]');
   const previous = query('[data-skip="-1"]');
   const forward = query('[data-skip="1"]');
+  const indexToggle = query('[data-index-toggle]');
+  const chapterList = query('#track-chapters');
   const chapters = course ? [] : data.chapters;
   const nextLesson = library.lessons[index + 1];
   let selectedChapter = -1;
   let currentLine = -1;
+  let position = 0;
   let fontStep = Math.min(3, Math.max(0, Number(setting('size')) || 0));
   let collapsed = setting('collapsed') === 'true';
   function controls() {
     captionSection.dataset.fontStep = fontStep;
-    decrease.disabled = !fontStep || collapsed;
-    increase.disabled = fontStep === 3 || collapsed;
+    decrease.disabled = !fontStep || collapsed || !lines.length;
+    increase.disabled = fontStep === 3 || collapsed || !lines.length;
+    query('.caption-controls').hidden = collapsed || !lines.length;
     captions.hidden = collapsed;
-    query('.caption-hint').hidden = collapsed;
+    query('.caption-hint').hidden = collapsed || !lines.length;
     toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.textContent = collapsed ? '显示字幕' : '收起字幕';
+    toggle.title = collapsed ? '显示字幕' : '收起字幕';
+    toggle.setAttribute('aria-label', '边听边读，' + toggle.title);
     if (!collapsed) tracking.resize();
   }
   function resize(step) {
@@ -71,6 +113,7 @@ function bindPlayer(container, model, next) {
     else if (!active?.parentElement.matches(':focus-within')) keepVisible(active);
   }
   function sync(time) {
+    position = time;
     const chapter = currentIndex(chapters, time);
     if (chapter !== selectedChapter) {
       highlight(chapterButtons, selectedChapter, chapter);
@@ -93,6 +136,7 @@ function bindPlayer(container, model, next) {
     tracking.resume();
   }
   query('[data-seek]').addEventListener('input', tracking.resume);
+  container.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', tracking.resume));
   function step(by) {
     if (course) next(index + by, !audio.paused);
     else playAt(chapters[selectedChapter + by].start_seconds);
@@ -101,21 +145,60 @@ function bindPlayer(container, model, next) {
   forward.onclick = () => step(1);
   decrease.onclick = () => resize(-1);
   increase.onclick = () => resize(1);
+  indexToggle.onclick = () => {
+    chapterList.hidden = !chapterList.hidden;
+    indexToggle.setAttribute('aria-expanded', String(!chapterList.hidden));
+    if (!chapterList.hidden) keepVisible(chapterList.querySelector('[aria-current]'), true);
+  };
   toggle.onclick = () => {
     collapsed = !collapsed;
     persist('collapsed', collapsed);
     controls();
   };
-  lineButtons.forEach((button, i) => button.onclick = () => playAt(lines[i].start_seconds));
+  captions.addEventListener('click', event => {
+    const row = event.target.closest('[data-line]');
+    if (row) playAt(lines[row.dataset.line].start_seconds);
+  });
+  // A slow or unavailable script must not block the audio or force a reload.
+  async function loadScript() {
+    if (!retryScript || retryScript.getAttribute('aria-disabled') === 'true' || signal.aborted) return;
+    const status = query('[data-script-status]');
+    // Keep keyboard focus on the button during the retry, unless the user moves it.
+    retryScript.setAttribute('aria-disabled', 'true');
+    status.textContent = '正在读取讲稿，可先播放音频。';
+    try {
+      const script = await read(model.urls.script, signal, true);
+      if (signal.aborted) return;
+      lines = estimateLines(script, model.duration);
+      if (!lines.length) throw new Error();
+      const restoreFocus = retryScript === captions.ownerDocument.activeElement;
+      captions.innerHTML = captionRows(lines);
+      lineButtons = [...captions.querySelectorAll('[data-line]')];
+      controls();
+      sync(position);
+      tracking.resume();
+      if (restoreFocus && !collapsed) captions.focus({ preventScroll: true });
+    } catch {
+      if (signal.aborted) return;
+      status.textContent = '暂时读不到讲稿，仍可收听音频。';
+      retryScript.hidden = false;
+      retryScript.removeAttribute('aria-disabled');
+    }
+  }
+  if (retryScript) retryScript.onclick = loadScript;
   chapterButtons.forEach((button, i) => button.onclick = () => playAt(chapters[i].start_seconds));
   keepVisible(query('[data-lesson][aria-current]'), true);
   if (new URLSearchParams(location.hash.split('?')[1]).get('view') === 'transcript') {
     collapsed = false;
     controls();
-    captions.focus({ preventScroll: true });
-    captionSection.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // Cached episodes can render before the outer router focuses the main landmark.
+    queueMicrotask(() => {
+      if (signal.aborted || !captions.isConnected) return;
+      captions.focus({ preventScroll: true });
+      captionSection.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
   }
-  return player;
+  return { ...player, loadScript };
 }
 
 export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', origin = sourceOrigin } = {}) {
@@ -127,17 +210,25 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   let daily = 'daily';
   let lesson = 'course';
   host.innerHTML = `${demoReturn('ai-sources', 'AI 信息源', base)}
-    <header class="demo-heading">
-      <div><h1 class="portfolio-page-title">AI 信息源</h1>
-        <p>收听中文 AI 晨报，回看原始视频，或按章节学习 AI 产品课程。</p></div>
+    <header class="listen-heading">
+      <h1 class="portfolio-page-title">AI 信息源</h1>
       <nav class="listen-switch" aria-label="收听内容">
-        <a data-mode="daily" href="${prefix}daily">每日播客</a>
+        <a data-mode="daily" href="${prefix}daily">每日晨报</a>
         <a data-mode="course" href="${prefix}course">AI 课程</a>
       </nav>
+      <div class="edition-picker"></div>
     </header><div data-player-body></div>`;
   const body = host.querySelector('[data-player-body]');
+  const picker = host.querySelector('.edition-picker');
   const dailyTab = host.querySelector('[data-mode="daily"]');
   const courseTab = host.querySelector('[data-mode="course"]');
+  // The shorthand routes (daily, course) and their dated/numbered links
+  // represent the same recording. A click on the active tab must not restart it.
+  function keepPlaying(event) {
+    if (active && event.currentTarget.hasAttribute('aria-current') &&
+        !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.preventDefault();
+  }
+  dailyTab.onclick = courseTab.onclick = keepPlaying;
   function next(index, autoplay) {
     const href = prefix + 'course/' + lessonNumber(index);
     follow = autoplay ? href : '';
@@ -149,6 +240,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     active = null;
   }
   async function select(route = '') {
+    route = route.replace(/^\/+|\/+$/g, '');
     stop();
     controller = new AbortController();
     const { signal } = controller;
@@ -160,7 +252,8 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       else element.removeAttribute('aria-current');
     }
     const loading = isCourse ? '正在读取课程…' : '正在读取晨报…';
-    body.innerHTML = `<p class="player-message" role="status">${loading}</p>`;
+    picker.replaceChildren();
+    body.innerHTML = `<div class="player-message loading" role="status"><span>${loading}</span></div>`;
     current = route;
     if (!autoplay) window.scrollTo({ top: 0, behavior: 'instant' });
     try {
@@ -189,42 +282,31 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       const duration = Number(data.audio_duration || data.duration);
       if (!urls.audio || !Number.isFinite(duration) || duration <= 0) throw new Error();
       if (!course && (!Array.isArray(data.items) || !Array.isArray(data.chapters))) throw new Error();
-      const needsText = !data.transcript?.length;
-      const script = needsText ? await read(urls.script, signal, true).catch(() => '') : '';
-      if (signal.aborted) return;
-      const lines = needsText ? estimateLines(script, duration) : data.transcript;
+      const lines = Array.isArray(data.transcript) ? data.transcript : [];
       const topic = data.transcript_timing === 'measured_turns' ? data.chapters?.[0]?.title : '';
       const model = { library, data, course, lines, index, prefix, duration, urls, topic };
       body.innerHTML = playerView(model);
+      picker.innerHTML = editionView(model);
       if (course) lesson = 'course/' + lessonNumber(index);
       else daily = 'daily/' + data.week;
       dailyTab.href = prefix + daily;
       courseTab.href = prefix + lesson;
-      const edition = body.querySelector('[data-edition]');
-      if (edition) edition.onchange = () => { location.hash = prefix + 'daily/' + edition.value; };
-      active = bindPlayer(body, model, next);
-      if (autoplay) void active.play(0);
-      const summary = body.querySelector('.source-notes');
-      const notes = body.querySelector('[data-notes]');
-      let hasText = false;
-      summary.ontoggle = async () => {
-        if (hasText || !summary.open) return;
-        notes.textContent = '正在读取…';
-        try {
-          const text = await read(urls.notes, signal, true);
-          if (signal.aborted) return;
-          notes.innerHTML = notesView(text);
-          hasText = true;
-        } catch {
-          notes.textContent = '暂时读不到内容，请重新展开或查看原件。';
-        }
-      };
+      const edition = picker.querySelector('select');
+      edition.onchange = () => { location.hash = prefix + (course ? 'course/' : 'daily/') + edition.value; };
+      active = bindPlayer(body, model, next, signal);
+      const currentLesson = body.querySelector('[data-lesson][aria-current]');
+      if (currentLesson) currentLesson.onclick = keepPlaying;
+      if (autoplay) void active.play();
+      bindNotes(body, urls.notes, signal);
+      await active.loadScript();
     } catch (error) {
       if (signal.aborted) return;
+      picker.replaceChildren();
       const message = /^(没有找到|这节课)/.test(error.message) ? error.message : '节目暂时加载失败，请检查网络后重试。';
+      const latest = route && route !== 'daily' ? `<a class="text-link" href="${prefix}daily">查看最新一期 →</a>` : '';
       body.innerHTML = `<div class="player-message"><p role="alert">${e(message)}</p>
-        <button type="button" class="button primary">重试</button>
-        <a class="text-link" href="${prefix}daily">查看最新一期 →</a></div>`;
+        <div><button type="button" class="button primary">重试</button>
+        ${latest}</div></div>`;
       body.querySelector('button').onclick = () => { library = null; select(current); };
     }
   }

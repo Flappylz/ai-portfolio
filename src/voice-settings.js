@@ -62,6 +62,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   let audioUrl;
   let previewRequest = 0;
   let previewAbort;
+  let previewKey = '';
   let previewText = '';
   let selectedVoiceName = '';
   let previewStatus = '';
@@ -73,7 +74,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     options.map(([id, name, unavailable]) => '<option value="' + escape(id) + '"' + (String(id) === String(value) ? ' selected' : '') + (unavailable ? ' disabled' : '') + '>' + escape(name) + '</option>').join('') +
     '</select></label>';
   const number = (label, key, value, min, max, step = 1, disabled = false) =>
-    '<label' + (disabled ? ' class="settings-unsupported"' : '') + '>' + labelText(label, disabled) + '<input type="number" data-settings-key="' + key + '" value="' + escape(value) + '" min="' + min + '" max="' + max + '" step="' + step + '"' + (disabled ? ' disabled' : '') + '></label>';
+    '<label' + (disabled ? ' class="settings-unsupported"' : '') + '>' + labelText(label, disabled) + '<input type="number" required data-settings-key="' + key + '" value="' + escape(value) + '" min="' + min + '" max="' + max + '" step="' + step + '"' + (disabled ? ' disabled' : '') + '></label>';
   const slider = (label, key, value, min, max, step, disabled = false) =>
     '<label' + (disabled ? ' class="settings-unsupported"' : '') + '><span>' + labelText(label, disabled) + ' <output data-settings-output="' + key + '">' + escape(value) + '</output></span><input type="range" data-settings-key="' + key + '" value="' + escape(value) + '" min="' + min + '" max="' + max + '" step="' + step + '"' + (disabled ? ' disabled' : '') + '></label>';
   const toggle = (label, key, value, disabled = false) =>
@@ -93,7 +94,8 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         return '<li><div><strong>' + escape(voice.name) + '</strong><small>' + escape(subtitle) + '</small></div>' +
           (voice.selectable ? '<button type="button" data-pick-voice="' + escape(voice.id) + '" aria-pressed="' + (current === voice.id) + '">' + (current === voice.id ? '已选' : '选择') + '</button>' :
           '<small>需加入 ElevenLabs 账号</small>') +
-          '<button type="button" data-sample-voice="' + escape(voice.id) + '">试听</button></li>';
+          '<button type="button" data-sample-voice="' + escape(voice.id) + '"' +
+            (!voice.selectable && !voice.previewUrl ? ' disabled>暂无样音' : '>试听') + '</button></li>';
       }).join('') + '</ul>'
       : '<div class="voice-catalog-empty"><strong>当前筛选没有音色</strong><span>清空语种、口音或搜索条件后重新加载。</span></div>';
     return '<p class="voice-catalog-status" role="status">' + escape(voiceStatus) + '</p>' + list +
@@ -138,7 +140,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     const supports = (name) => model ? capabilities[name] === true : false;
     const formatOptions = model?.outputFormats?.length ? model.outputFormats : ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_64', 'mp3_44100_128', 'mp3_44100_192'];
     const mediaControls = [
-      '<div class="settings-selection-summary"><span>合成语言</span><b>跟随 Basic 设置 · ' + escape(allLanguages.find(([code]) => code === current.language)?.[1] || current.language) + '</b><small>切换通话语言后，模型会按支持的语言校验音色。</small></div>',
+      '<div class="settings-selection-summary"><span>合成语言</span><b>跟随 基础设置 · ' + escape(allLanguages.find(([code]) => code === current.language)?.[1] || current.language) + '</b><small>切换通话语言后，模型会按支持的语言校验音色。</small></div>',
       select('通话音频格式', 'config.outputFormat', config.outputFormat, formatOptions.map((id) => [id, id]), !model),
       slider('语速', 'config.speed', config.speed, .7, 1.2, .05, !supports('speed')),
       slider('稳定性', 'config.stability', config.stability, 0, 1, .05, !model),
@@ -161,27 +163,26 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     const voiceLanguageFilter = '<label>筛选语种<select data-voice-language><option value="">当前模型全部语种</option>' +
       modelLanguageOptions.map(([id, name]) => '<option value="' + escape(id) + '"' + (id === voiceLanguage ? ' selected' : '') + '>' + escape(name) + '</option>').join('') +
       '</select></label>';
-    const voiceModelPanel = '<div class="model-voice-panel"><div class="model-voice-panel-head"><div><span class="field-kicker">MODEL → VOICE</span><strong>' + escape(model?.name || current.ttsModel) + '</strong><small>先选择 TTS 模型，再从该模型支持的语种和音色中试听。</small></div><span class="model-voice-badge">' + escape(languages.length ? languages.length + ' LANGUAGES' : 'CATALOG') + '</span></div>' +
+    const voiceModelPanel = '<div class="model-voice-panel"><div class="model-voice-panel-head"><div><span class="field-kicker">当前合成模型</span><strong>' + escape(model?.name || current.ttsModel) + '</strong><small>先选择 TTS 模型，再从该模型支持的语种和音色中试听。</small></div><span class="model-voice-badge">' + escape(languages.length ? languages.length + ' LANGUAGES' : 'CATALOG') + '</span></div>' +
       '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === defaultVoiceId() ? '场景默认' : selectedVoiceName || current.voiceId) + '</span></strong>' +
       '<button type="button" data-pick-default>恢复场景默认</button>' +
-      '<label>音色库<select data-voice-scope><option value="available"' + (scope === 'available' ? ' selected' : '') + '>我的可用音色</option><option value="shared"' + (scope === 'shared' ? ' selected' : '') + '>共享音色库</option></select></label>' +
+      '<label>音色库<select data-voice-scope><option value="available"' + (scope === 'available' ? ' selected' : '') + '>可用音色</option><option value="shared"' + (scope === 'shared' ? ' selected' : '') + '>共享音色库</option></select></label>' +
       '<label>搜索音色<input type="search" data-voice-search value="' + escape(query) + '" placeholder="按名称或描述搜索"></label>' + voiceLanguageFilter +
       '<label>筛选口音<input data-voice-accent value="' + escape(voiceAccent) + '" placeholder="例如 american"></label><div data-voice-list>' + voiceList() + '</div></div>' +
       '<div class="voice-preview-block"><label>试听文案<textarea data-preview-text rows="2" maxlength="280" placeholder="留空使用当前语言的默认试听台词">' + escape(previewText) + '</textarea></label>' +
       '<button type="button" class="voice-preview-button" data-play-preview>试听当前模型 · 当前音色</button><p data-preview-status role="status">' + escape(previewStatus) + '</p></div></div>';
     dialog.innerHTML = '<header class="voice-settings-toolbar"><div><h2 id="voice-settings-title">语音设置</h2><p>音量立即生效。模型、音色与高级参数用于下次通话。</p></div>' +
-      '<div class="voice-settings-toolbar-actions"><button type="button" data-expand-all-settings>展开全部</button><button type="button" data-collapse-all-settings>收起全部</button><button type="button" data-close-settings aria-label="关闭语音设置">关闭</button></div></header>' +
+      '<div class="voice-settings-toolbar-actions"><button type="button" data-stop-preview hidden>停止试听</button><button type="button" data-expand-all-settings>展开全部</button><button type="button" data-collapse-all-settings>收起全部</button><button type="button" data-close-settings aria-label="关闭语音设置">关闭</button></div></header>' +
       '<div class="voice-settings-content settings-stack">' +
       (catalogStatus ? '<p class="voice-catalog-status" role="status">' + escape(catalogStatus) + '</p>' : '') +
-      group('basic', 'Basic 设置', '语言 · 主模型 · Prompt',
+      group('basic', '基础设置', '语言与提示词',
         select('通话语言', 'language', current.language, allLanguages) +
         select('主模型（对话）', 'fastModel', current.fastModel, llmOptions) +
-        textarea('主模型 System Prompt', 'config.systemPrompt', config.systemPrompt || defaultSystemPrompt, 8000) +
+        textarea('主模型系统提示词', 'config.systemPrompt', config.systemPrompt || defaultSystemPrompt, 8000) +
         slider('播放音量', 'config.volume', config.volume, 0, 1, .05) +
-        '<div class="settings-selection-summary"><span>声音链路</span><b>' + escape(model?.name || current.ttsModel) + ' → ' + escape(current.voiceId === defaultVoiceId() ? '场景默认音色' : selectedVoiceName || current.voiceId) + '</b><small>音色选择位于“声音合成”，随 TTS 模型分层。</small></div>') +
+        '<div class="settings-selection-summary"><span>声音链路</span><b>' + escape(model?.name || current.ttsModel) + ' → <span data-selected-voice>' + escape(current.voiceId === defaultVoiceId() ? '场景默认音色' : selectedVoiceName || current.voiceId) + '</span></b><small>音色选择位于“声音合成”，随 TTS 模型分层。</small></div>') +
       group('llm', '对话与核验', 'LLM 模型与推理',
         lane('主模型（对话）', 'fast', current.fastModel, false) + lane('核验模型', 'slow', current.slowModel) +
-        toggle('根据实时字幕提前核验', 'config.speculativeLookup', config.speculativeLookup) +
         number('核验超时（毫秒）', 'config.deepTimeoutMs', config.deepTimeoutMs, 500, 12000, 100)) +
       group('asr', '语音识别', 'ASR 模型 · 语言 · 词汇 · 音频',
         select('实时 ASR 模型', 'asrModel', current.asrModel, catalog.asrModels.map((item) => [item.id, item.name])) +
@@ -196,7 +197,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         toggle('词级时间戳', 'config.asrIncludeTimestamps', config.asrIncludeTimestamps, !asr.timestamps)) +
       group('tts', '声音合成', '先选模型 · 再选音色 · 试听',
         select('ElevenLabs TTS 模型', 'ttsModel', current.ttsModel, ttsOptions) + voiceModelPanel + mediaControls) +
-      group('call', '通话控制', 'Interaction · VAD · 降噪 · 打断 · 静默',
+      group('call', '通话控制', '降噪、打断与静音策略',
         select('交互类型', 'config.interactionType', config.interactionType || 'voice_call',
           [['voice_call', 'Voice Call'], ['voice_assistant', 'Voice Assistant']]) +
         select('VAD 引擎', 'config.vad', config.vad || 'silero_vad',
@@ -218,16 +219,29 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         toggle('持续静音后挂断', 'config.hangupStrategy', config.hangupStrategy) +
         number('最长通话（秒）', 'config.maxCallTime', config.maxCallTime, 30, 7200) +
         toggle('规则命中直答（低延迟路径）', 'config.groundedFastPath', config.groundedFastPath) +
-        number('慢模型核验超时（毫秒）', 'config.deepTimeoutMs', config.deepTimeoutMs, 500, 12000, 100) +
         toggle('根据实时字幕提前核验', 'config.speculativeLookup', config.speculativeLookup)) + '</div>';
     dialog.querySelectorAll('[data-settings-group]').forEach((element) => { element.open = groups.has(element.dataset.settingsGroup); });
+    updatePreviewControls();
     if (scroll) dialog.querySelector('.voice-settings-content').scrollTop = scroll;
     if (activeKey) dialog.querySelector('[data-settings-key="' + activeKey + '"]')?.focus({ preventScroll: true });
+    else if (!dialog.contains(document.activeElement) || dialog === document.activeElement) dialog.querySelector('[data-close-settings]')?.focus({ preventScroll: true });
   }
 
   function replaceVoiceList() {
     const list = dialog?.querySelector('[data-voice-list]');
-    if (list) list.innerHTML = voiceList();
+    if (list) {
+      const current = list.contains(document.activeElement) ? document.activeElement : null;
+      const key = current?.dataset.pickVoice || current?.dataset.sampleVoice;
+      const action = current?.dataset.sampleVoice ? 'data-sample-voice' : 'data-pick-voice';
+      const top = list.querySelector('ul')?.scrollTop;
+      list.innerHTML = voiceList();
+      const panel = list.querySelector('ul');
+      if (top && panel) panel.scrollTop = top;
+      if (key) list.querySelector('[' + action + '="' + CSS.escape(key) + '"]')?.focus({preventScroll: true});
+    }
+    updatePreviewControls();
+    const summary = dialog?.querySelector('[data-selected-voice]');
+    if (summary) summary.textContent = read().voiceId === defaultVoiceId() ? '场景默认音色' : selectedVoiceName || read().voiceId;
     const status = dialog?.querySelector('[data-current-voice]');
     if (status) status.textContent = read().voiceId === defaultVoiceId() ? '场景默认' : selectedVoiceName || read().voiceId;
   }
@@ -271,26 +285,50 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     if (feedback) feedback.textContent = message;
   }
 
-  function stopPreview() {
+  function updatePreviewControls() {
+    const stop = dialog?.querySelector('[data-stop-preview]');
+    if (!stop) return;
+    stop.hidden = !previewKey;
+    const primary = dialog.querySelector('[data-play-preview]');
+    primary.textContent = previewKey === 'current' ? '停止试听' : '试听当前模型 · 当前音色';
+    dialog.querySelectorAll('[data-sample-voice]:enabled').forEach(button => {
+      const active = previewKey === 'sample:' + button.dataset.sampleVoice;
+      button.textContent = active ? '停止' : '试听';
+      button.setAttribute('aria-label', button.textContent + ' ' + button.closest('li').querySelector('strong').textContent);
+    });
+  }
+
+  function stopPreview(message = '') {
     previewRequest += 1;
     previewAbort?.abort();
+    previewAbort = null;
+    previewKey = '';
+    if (dialog?.open && document.activeElement?.matches('[data-stop-preview]')) {
+      dialog.querySelector('[data-close-settings]')?.focus({ preventScroll: true });
+    }
+    updatePreviewControls();
+    setPreviewStatus(message);
     audio?.pause();
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioUrl = null;
     audio = null;
   }
 
-  async function preview(sample) {
+  async function preview(voice) {
+    const key = voice ? 'sample:' + voice.id : 'current';
+    if (key === previewKey) return stopPreview('已停止试听');
     stopPreview();
+    previewKey = key;
+    updatePreviewControls();
     const ticket = previewRequest;
     setPreviewStatus('正在准备试听…');
     try {
-      if (sample) audio = new Audio(sample);
+      if (voice?.previewUrl) audio = new Audio(voice.previewUrl);
       else {
         previewAbort = new AbortController();
         const response = await fetch(endpoint('/api/voice/preview'), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...read(), scenario: scenario(), text: previewText.trim() }),
+          body: JSON.stringify({ ...read(), voiceId: voice?.id || read().voiceId, scenario: scenario(), text: previewText.trim() }),
           signal: AbortSignal.any([previewAbort.signal, AbortSignal.timeout(15000)])
         });
         if (!response.ok) {
@@ -303,12 +341,12 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         audio = new Audio(audioUrl);
       }
       audio.volume = Number(read().voiceConfig.volume);
-      audio.addEventListener('ended', () => { if (ticket === previewRequest) setPreviewStatus('试听结束'); });
-      audio.addEventListener('error', () => { if (ticket === previewRequest) setPreviewStatus('试听音频加载失败'); });
+      audio.addEventListener('ended', () => { if (ticket === previewRequest) stopPreview('试听结束'); });
+      audio.addEventListener('error', () => { if (ticket === previewRequest) stopPreview('试听音频加载失败，请重试。'); });
       await audio.play();
       if (ticket === previewRequest) setPreviewStatus('正在播放试听');
     } catch (error) {
-      if (ticket === previewRequest) setPreviewStatus('试听失败 · ' + error.message);
+      if (ticket === previewRequest) stopPreview('试听暂时不可用，请重试或换一个音色。');
     }
   }
 
@@ -319,6 +357,8 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       dialog.className = 'voice-settings-dialog';
       dialog.setAttribute('aria-labelledby', 'voice-settings-title');
       dialog.addEventListener('close', () => {
+        clearTimeout(voiceTimer);
+        voiceRequest += 1;
         stopPreview();
         previewStatus = '';
         if (trigger && !dialog.open) {
@@ -327,13 +367,20 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         }
       });
       dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+          const box = dialog.getBoundingClientRect();
+          if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+          return;
+        }
         const target = event.target.closest('button');
         if (!target) return;
         if (target.hasAttribute('data-expand-all-settings')) { dialog.querySelectorAll('[data-settings-group]').forEach((group) => { group.open = true; }); return; }
         if (target.hasAttribute('data-collapse-all-settings')) { dialog.querySelectorAll('[data-settings-group]').forEach((group) => { group.open = false; }); return; }
         if (target.hasAttribute('data-close-settings')) dialog.close();
         if (target.hasAttribute('data-play-preview')) void preview();
+        if (target.hasAttribute('data-stop-preview')) stopPreview('已停止试听');
         if (target.hasAttribute('data-more-voices')) void loadVoices(true);
+        if (previewKey && (target.hasAttribute('data-pick-default') || target.dataset.pickVoice)) stopPreview('音色已切换');
         if (target.hasAttribute('data-pick-default')) { change('voiceId', defaultVoiceId()); replaceVoiceList(); }
         if (target.dataset.pickVoice) {
           const voice = voices.find((item) => item.id === target.dataset.pickVoice && item.selectable);
@@ -341,7 +388,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         }
         if (target.dataset.sampleVoice) {
           const voice = voices.find((item) => item.id === target.dataset.sampleVoice);
-          if (voice) void preview(voice.previewUrl || null);
+          if (voice && (voice.previewUrl || voice.selectable)) void preview(voice);
         }
       });
       dialog.addEventListener('input', (event) => {
@@ -366,7 +413,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         if (target.matches('[data-voice-accent]')) { voiceAccent = target.value.trim(); void loadVoices(); return; }
         const key = target.dataset.settingsKey;
         if (!key || target.type === 'range') return;
-        if (target.type === 'number' && !target.checkValidity()) {
+        if (target.type === 'number' && (!target.value || !target.checkValidity())) {
           target.reportValidity();
           target.value = read().voiceConfig[key.split('.').at(-1)];
           return;
@@ -388,8 +435,9 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         }
         change(key, value);
         if (key === 'ttsModel') {
+          if (previewKey) stopPreview('模型已切换');
           const chosen = catalog.ttsModels.find((item) => item.id === value);
-          if (!chosen?.languages.some((item) => item.code === read().voiceConfig.ttsLanguage)) change('config.ttsLanguage', 'auto');
+          if (!chosen?.languages?.some((item) => item.code === read().voiceConfig.ttsLanguage)) change('config.ttsLanguage', 'auto');
           if (chosen?.outputFormats?.length && !chosen.outputFormats.includes(read().voiceConfig.outputFormat)) change('config.outputFormat', chosen.outputFormats[0]);
           change('voiceId', defaultVoiceId());
           selectedVoiceName = '';
@@ -407,7 +455,11 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     if (!loaded) {
       fetch(endpoint('/api/voice/catalog'), { signal: AbortSignal.timeout(12000) }).then(async (response) => {
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        catalog = await response.json();
+        const next = await response.json();
+        if (!['llmModels','ttsModels','asrModels'].every(key => Array.isArray(next?.[key]) && next[key].length)) {
+          throw new Error('使用内置配置');
+        }
+        catalog = next;
         loaded = true;
         catalogStatus = '';
         draw();

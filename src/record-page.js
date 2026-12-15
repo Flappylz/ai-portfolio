@@ -1,5 +1,5 @@
-import './styles.css';
-import './portfolio.css';
+import './foundation.css';
+import './reading.css';
 import { header, footer } from './site-frame.js';
 
 const main = document.querySelector('#main-content');

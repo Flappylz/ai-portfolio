@@ -5,7 +5,10 @@ export function followCaptions(list, locate) {
   let automatic = true;
   function setAutomatic(value) {
     automatic = value;
-    if (locate) locate.textContent = automatic ? '定位当前句' : '恢复跟随';
+    if (locate) {
+      locate.textContent = automatic ? '定位当前句' : '恢复跟随';
+      locate.toggleAttribute?.('data-paused', !automatic);
+    }
   }
   function place(force = false) {
     if (!automatic || !current || !list.clientHeight) return;
@@ -22,11 +25,18 @@ export function followCaptions(list, locate) {
     place(true);
   }
   function manual() { setAutomatic(false); }
-  list.addEventListener('wheel', event => {
-    if ((event.deltaY < 0 && list.scrollTop > 0) ||
-        (event.deltaY > 0 && list.scrollTop + list.clientHeight < list.scrollHeight - 1)) manual();
+  function scrollIntent(delta) {
+    if ((delta < 0 && list.scrollTop > 0) ||
+        (delta > 0 && list.scrollTop + list.clientHeight < list.scrollHeight - 1)) manual();
+  }
+  list.addEventListener('wheel', event => scrollIntent(event.deltaY), { passive: true });
+  let touchY;
+  list.addEventListener('touchstart', event => { touchY = event.touches?.[0]?.clientY; }, { passive: true });
+  list.addEventListener('touchmove', event => {
+    const next = event.touches?.[0]?.clientY;
+    if (touchY != null && next != null) scrollIntent(touchY - next);
+    touchY = next;
   }, { passive: true });
-  list.addEventListener('touchmove', manual, { passive: true });
   list.addEventListener('keydown', event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) manual();
   });
@@ -40,9 +50,13 @@ export function followCaptions(list, locate) {
     if (line.bottom <= frame.top || line.top >= frame.bottom) manual();
   });
   if (locate) locate.onclick = resume;
+  const Observer = list.ownerDocument?.defaultView?.ResizeObserver;
+  const observer = Observer && new Observer(() => place(true));
+  observer?.observe(list);
   return {
     update(line) { current = line; place(); },
     resize() { place(true); },
+    destroy() { observer?.disconnect(); },
     resume,
   };
 }

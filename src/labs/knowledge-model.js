@@ -38,13 +38,34 @@ const vocabulary = [
   ['pickup', /自取|取机|取货|取相机|领相机|提货|提机|预约码|凭证|寄送|送上门|邮寄|寄到|配送|快递|送货|送到家/],
 ];
 
+const pickupDetails = /营业|几点|开门|关门|开店|闭店|打烊|预约码|凭证|要带|要准备|取机方式|自取|寄送|邮寄|配送|快递|送货/;
+
 // Parse a lead time, not a requested delay (e.g. 推迟两天). Where two
 // different times or an approximation appear, ask rather than guessing.
-function leadTime(query) {
+function parseTiming(query, pendingChange) {
+  const aboutPickup = (pendingChange || /预约|取机|改期/.test(query)) && !pickupDetails.test(query);
   const timing = query.replace('整天', '天').replace(/个小时/g, '小时')
     .replace(/(?:原来|以往|旧版|之前)(?:的)?(?:提前)?[\d一二三四五六七八九十]+小时(?:的)?规定/g, '');
   const units = [...timing.matchAll(/(\d+(?:\.\d+)?|[零一二两三四五六七八九十]+)(小时|天|h)/g)];
-  if (units.length !== 1 || /不到|不足|超过|少于|不满|接近|大约|左右|以内|以上|之内|半|分钟/.test(query)) return;
+  const countdowns = units.filter(match => {
+    // “提前一天取机” moves the pickup itself. “提前一天申请改期” dates the request.
+    const before = timing.slice(0, match.index);
+    const after = timing.slice(match.index + match[0].length);
+    if (!aboutPickup) return true;
+    if (/(?:往[前后][推挪]|推迟|延后|延期)$/.test(before)) return false;
+    return !before.endsWith('提前') || (!/^(?:去)?取机/.test(after)
+      && !/(?:取机|预约)(?:时间)?(?:想|要|能|可以)?提前$/.test(before));
+  });
+  const newDate = /(?:延期|延后|推迟)(?:到|至|吗|呢|[,.。!?]|$)|改成(?:今天|明天|后天|周[一二三四五六日天])/.test(timing);
+  return {
+    hours: leadTime(timing, countdowns),
+    movesPickup: countdowns.length !== units.length || (aboutPickup && newDate),
+    mentionsDuration: units.length > 0
+  };
+}
+
+function leadTime(timing, units) {
+  if (units.length !== 1 || /不到|不足|超过|少于|不满|接近|大约|左右|以内|以上|之内|半|分钟/.test(timing)) return;
   const [expression, value, unit] = units[0];
   const before = timing.slice(0, units[0].index);
   const after = timing.slice(units[0].index + expression.length);
@@ -59,6 +80,15 @@ function leadTime(query) {
   if (amount >= 0 && amount <= 999 && !/\.\d{3}/.test(value)) return Number((amount * (unit === '天' ? 24 : 1)).toFixed(2));
 }
 
+// A time clarification can include the customer's other constraints. Keep
+// explicit new questions about pickup documents or store hours independent.
+function followsTimePrompt(query, mentionsDuration) {
+  if (pickupDetails.test(query)) return false;
+  if (pastPickup(query)) return true;
+  if (!mentionsDuration) return /(?:今天|明天|后天|分钟).{0,6}取机|取机.{0,8}(?:今天|明天|后天|分钟)/.test(query);
+  return /取机|(?:小时|天|h)(?:左右|以内|半)?(?:了|呢|啊)?(?:$|[。!?.,]|第|能|可以|还|已经?|没)/.test(query);
+}
+
 // Do not turn a past pickup or a depleted allowance into an eligible
 // request. The comparison buttons only model a change in lead time.
 function pastPickup(query) {
@@ -66,7 +96,9 @@ function pastPickup(query) {
 }
 
 function usedChange(query) {
-  const details = query.replace(/(?:还没|没|未|没有|从没|从未|不曾)(?:有)?(?:改过|使用过|用过|用完|用尽|用光|耗尽)/g, '');
+  const details = query.replace(/(?:还没|没|未|没有|从没|从未|不曾)(?:有)?(?:改过|改期(?:过|了)?|使用过|用过|用完|用尽|用光|耗尽)/g, '');
+  // A requested single change is not evidence of a prior one.
+  if (/(?:已经?|之前|上次|曾经)(?:免费)?改期[一1]次|改期(?:过|了)[一1]次/.test(details)) return true;
   return /改过|已改|第[二2]次|改了[一1]次|再次改期|再改一次|(?:次数|机会|额度|免费改期)(?:已经?|全|都|已经全部)?(?:使用完|用完|用光|用尽|耗尽|为[0零])|(?:使?用过|已经?使?用(?:过)?)[一1]次|没有(?:免费)?改期(?:次数|机会)/.test(details);
 }
 
@@ -98,11 +130,11 @@ export function queryKnowledge(question, previous = null) {
     return unsupported();
   }
 
-  const hours = leadTime(query);
-  const continuation = previous?.pending === 'hours' && hours != null
-    && /^(?:提前|只剩|还剩|还有)?[\d.零一二两三四五六七八九十]+(?:个?小时|天|h)[了。!?]*$/.test(query);
+  const pendingChange = previous?.pending === 'hours';
+  const { hours, movesPickup, mentionsDuration } = parseTiming(query, pendingChange);
+  const continuation = pendingChange && followsTimePrompt(query, mentionsDuration);
   const topics = new Set(vocabulary.filter(([, pattern]) => pattern.test(query)).map(([key]) => key));
-  if (continuation || (hours != null && /能改|可以改|想改/.test(query))) topics.add('change');
+  if (movesPickup || continuation || (hours != null && /能改|可以改|想改/.test(query))) topics.add('change');
   const matches = index.filter(entry => entry.tags.some(tag => topics.has(tag)));
   const current = matches.filter(entry => entry.version === policy.version);
   const cite = (...ids) => current.filter(entry => ids.includes(entry.id));
@@ -152,5 +184,5 @@ export function queryKnowledge(question, previous = null) {
       '改期需要同款库存。请转人工核对目标时段，不自动修改订单。', cite('check', 'review'));
   }
   const citations = cite('hours', 'pickup');
-  return result('answer', '到店取机', citations.map(clause => clause.text).join(''), citations);
+  return result('answer', topics.has('pickup') ? '到店取机' : '营业时间', citations.map(clause => clause.text).join(''), citations);
 }

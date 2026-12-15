@@ -26,9 +26,21 @@ export const COMPANION_ACTIONS = Object.freeze([
 
 const DEFAULT_REPLY = '这句话我还不会回答。这里用的是本机规则，可以问“你能做什么”，或直接发“挥手”。';
 
+const actionPhrases = {
+  wave: /^挥(?:一?挥|个|一下)?手$/,
+  nod: /^点(?:一?点|个|一下)?头$/,
+  heart: /^比(?:一?个|颗|一下)?心心?$/,
+  closer: /^(?:靠近|凑近|走近)(?:镜头)?(?:一点儿?|点儿?)?$/,
+  hair: /^(?:撩|整理|理)(?:一?撩|一下)?头发$/,
+  sunglasses: /^戴(?:上|个|一?副|一下)?(?:墨镜|太阳镜)$/,
+};
+
 function localReply(input) {
-  const command = input.replace(/^(?:小满[，, ]*)?(?:请你?|帮我|来个)?/, '').replace(/(?:一下|吧|好吗|可以吗|[。！？，!? ])+$/, '');
-  const action = COMPANION_ACTIONS.find(item => item.label === command);
+  // Match a complete request so “不要挥手” and “挥手是什么意思” never trigger an action.
+  const command = input.normalize('NFKC').replace(/[\s,!。?]/g, '')
+    .replace(/^(?:小满)?(?:麻烦|请|你|能不能|可不可以|可以|能|给我|帮我|再|来个)*/, '')
+    .replace(/(?:一下|吧|好吗|好不好|可以吗|吗|谢谢)+$/, '');
+  const action = COMPANION_ACTIONS.find(item => item.label === command || actionPhrases[item.id]?.test(command));
   if (action) return { text: action.response, action };
   if (/能做什么|会什么|动作|怎么玩|帮助/.test(input)) {
     return { text: '可以直接发动作名称让我试试。我会' + COMPANION_ACTIONS.map(item => item.label).join('、') + '。' };
@@ -55,7 +67,8 @@ function clone(value) {
     subtitle: value.subtitle ? { ...value.subtitle } : null,
     messages: value.messages.map((message) => ({ ...message })),
     events: value.events.map((event) => ({ ...event, data: event.data ? { ...event.data } : undefined })),
-    actionQueue: [...value.actionQueue],
+    currentAction: value.currentAction && { ...value.currentAction },
+    actionQueue: value.actionQueue.map(action => ({ ...action })),
   };
 }
 
@@ -91,12 +104,11 @@ export function createCompanionSandbox(options = {}) {
     actionDelayMs = 260,
   } = options;
 
-  const sessionId = id('cmp');
-  const traceId = id('trace');
   const timers = new Map();
   let actionRunning = false;
   let destroyed = false;
   let replySequence = 0;
+  let replies = Promise.resolve();
 
   const state = {
     mode: 'sandbox',
@@ -105,8 +117,8 @@ export function createCompanionSandbox(options = {}) {
     provider: 'sandboxProvider',
     status: COMPANION_STATUS.IDLE,
     connected: false,
-    sessionId,
-    traceId,
+    sessionId: id('cmp'),
+    traceId: id('trace'),
     simulated: true,
     statusLabel: 'SANDBOX / SIMULATED',
     subtitle: null,
@@ -131,8 +143,8 @@ export function createCompanionSandbox(options = {}) {
       type,
       timestamp: new Date().toISOString(),
       at: now(),
-      sessionId,
-      traceId,
+      sessionId: state.sessionId,
+      traceId: state.traceId,
       source: 'sandbox',
       simulated: true,
       data: { ...data },
@@ -146,7 +158,6 @@ export function createCompanionSandbox(options = {}) {
   const setStatus = (status, reason) => {
     state.status = status;
     emit('status_changed', { status, reason });
-    publish();
   };
 
   const schedule = (callback, delay, onCancel) => {
@@ -204,12 +215,7 @@ export function createCompanionSandbox(options = {}) {
     return clone(state);
   };
 
-  const chat = async (text) => {
-    if (destroyed) throw new Error('Companion Sandbox has been destroyed');
-    await startSession();
-    if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
-    const input = String(text ?? '').trim();
-    if (!input) return clone(state);
+  const respond = async (input) => {
     const started = now();
     const sequence = ++replySequence;
     setStatus(COMPANION_STATUS.LISTENING, 'user message received');
@@ -222,13 +228,20 @@ export function createCompanionSandbox(options = {}) {
 
     await new Promise((resolve) => schedule(resolve, responseDelayMs, resolve));
     if (destroyed || sequence !== replySequence) return clone(state);
-    const reply = replyGenerator ? { text: await replyGenerator(input, clone(state)) } : localReply(input);
+    let reply;
+    try {
+      reply = replyGenerator ? { text: await replyGenerator(input, clone(state)) } : localReply(input);
+    } catch (error) {
+      if (destroyed || sequence !== replySequence) return clone(state);
+      setStatus(COMPANION_STATUS.LISTENING, 'reply failed');
+      throw error;
+    }
     const generated = String(reply.text || DEFAULT_REPLY);
     if (destroyed || sequence !== replySequence) return clone(state);
 
     state.firstTokenLatencyMs = now() - started;
-    if (reply.action) queueAction(reply.action, true);
-    emit('tts_started', { model: 'browser-speechSynthesis', voice: 'caller-selected', text: generated });
+    if (reply.action) queueAction(reply.action, true, input);
+    emit('tts_started', { model: 'browser-speechSynthesis', voice: 'caller-selected', text: generated, actionId: reply.action?.id });
     setStatus(COMPANION_STATUS.SPEAKING, 'reply audio ready');
     appendMessage('assistant', generated, { phase: 'final' });
     emit('assistant_transcript', { role: 'assistant', text: generated, phase: 'final' });
@@ -243,9 +256,25 @@ export function createCompanionSandbox(options = {}) {
     return clone(state);
   };
 
-  const queueAction = (action, fromChat = false) => {
+  const active = sessionId => !destroyed && sessionId === state.sessionId && state.status !== COMPANION_STATUS.ENDED;
+
+  const chat = async (text) => {
+    if (destroyed) throw new Error('Companion Sandbox has been destroyed');
+    const input = String(text ?? '').trim();
+    if (!input || state.status === COMPANION_STATUS.ENDED) return clone(state);
+    const { sessionId } = state;
+    await startSession();
+    if (!active(sessionId)) return clone(state);
+    // Keep fast consecutive text or voice commands in order. An ended session
+    // releases the queue so a slow generator cannot block a fresh session.
+    const turn = replies.then(() => active(sessionId) ? respond(input) : clone(state));
+    replies = turn.catch(() => {});
+    return turn;
+  };
+
+  const queueAction = (action, fromChat = false, prompt = '') => {
     if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
-    const next = { ...actionFor(action), fromChat };
+    const next = { ...actionFor(action), fromChat, prompt };
     state.actionQueue = [...state.actionQueue, next];
     emit('action_queued', { actionId: next.id, label: next.label });
     processActions();
@@ -259,8 +288,9 @@ export function createCompanionSandbox(options = {}) {
   const receiveVoiceTranscript = (text) => chat(text);
 
   const startListening = async () => {
+    const { sessionId } = state;
     await startSession();
-    if (state.status !== COMPANION_STATUS.ENDED) {
+    if (active(sessionId)) {
       setStatus(COMPANION_STATUS.LISTENING, 'voice input enabled by caller');
       emit('listening', { source: 'caller-microphone' });
     }
@@ -277,6 +307,7 @@ export function createCompanionSandbox(options = {}) {
     if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
     clearTimers();
     replySequence += 1;
+    replies = Promise.resolve();
     state.connected = false;
     state.currentAction = null;
     state.actionQueue = [];
@@ -289,6 +320,8 @@ export function createCompanionSandbox(options = {}) {
 
   const reset = () => {
     endSession();
+    state.sessionId = id('cmp');
+    state.traceId = id('trace');
     state.status = COMPANION_STATUS.IDLE;
     state.connected = false;
     state.subtitle = null;
@@ -306,6 +339,9 @@ export function createCompanionSandbox(options = {}) {
 
   const destroy = () => {
     clearTimers();
+    replySequence += 1;
+    replies = Promise.resolve();
+    actionRunning = false;
     destroyed = true;
   };
 

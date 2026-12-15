@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { clauses, queryKnowledge, sampleQuestions } from './knowledge-model.js';
 import { policy } from './policy.js';
 
@@ -6,66 +7,75 @@ const variants = [18, policy.cutoffHours, 48];
 const verdicts = {
   answer: ['有据可答', 'lab-good'],
   handoff: ['转人工', 'lab-warn'],
-  clarify: ['追问', 'lab-warn'],
-  abstain: ['暂不回答', 'lab-warn']
+  clarify: ['需要补充', 'lab-warn'],
+  abstain: ['暂不回答', 'lab-muted']
 };
 
 function manual() {
-  return clauses.map(clause => `<details id="knowledge-${clause.id}" data-clause="${clause.id}">
+  // Only the fixed handbook is marked up. Customer input always uses textContent.
+  const keyText = {
+    window: `至少 ${policy.cutoffHours} 小时`, check: '工作人员确认后', review: '转人工核实',
+    hours: `${policy.opensAt} 至 ${policy.closesAt}`, pickup: '预约码'
+  };
+  return clauses.map(clause => `<details class="lab-details" id="knowledge-${clause.id}" data-clause="${clause.id}">
     <summary><span class="knowledge-number">${clause.number}</span>${clause.title}
-      <span class="knowledge-used lab-label lab-good" hidden>已引用</span>
-      <span class="knowledge-sign" aria-hidden="true"></span>
+      <span class="knowledge-used" hidden>已引用</span>
     </summary>
-    <p>${clause.text}</p>
+    <p>${clause.text.replace(keyText[clause.id], '<strong>$&</strong>')}</p>
   </details>`).join('');
 }
 
 function view() {
   return `<div class="knowledge-lab lab-split">
     <section class="lab-panel lab-stack" aria-labelledby="knowledge-question-title">
-      <div class="lab-row knowledge-heading">
-        <h2 id="knowledge-question-title"><label for="knowledge-input">问门店</label></h2>
-        <span class="lab-label">本地检索 · 样例资料</span>
-      </div>
-      <form class="knowledge-query">
-        <textarea id="knowledge-input" data-knowledge-input rows="2" maxlength="160" required autocomplete="off" enterkeyhint="search"
-          placeholder="输入改期或取机问题"></textarea>
-        <button class="primary" type="submit" data-knowledge-submit>查询</button>
-      </form>
-      <div class="knowledge-samples" role="group" aria-label="示例问题">
+      <h2 id="knowledge-question-title"><label for="knowledge-input">问门店</label></h2>
+      <div class="lab-presets knowledge-samples" role="group" aria-label="示例问题">
         ${labels.map((label, i) => `<button type="button" data-knowledge-sample="${i}"
           aria-label="${label}，${sampleQuestions[i]}">${label}</button>`).join('')}
       </div>
-      <div class="knowledge-response lab-stack">
+      <form class="lab-editor knowledge-query">
+        <textarea id="knowledge-input" data-knowledge-input rows="2" maxlength="160" required autocomplete="off" enterkeyhint="search"
+          placeholder="输入改期或取机问题"></textarea>
+        <div class="lab-editor-actions">
+          <button type="button" class="lab-link" data-restore-question hidden>恢复上次提问</button>
+          <button class="button primary" type="submit" data-knowledge-submit>查询 ${icon('arrow')}</button>
+        </div>
+      </form>
+      <div class="knowledge-response lab-feedback">
         <div role="status" aria-atomic="true">
-          <p class="lab-muted" data-previous-question hidden></p>
-          <div class="lab-row">
+          <p data-previous-question hidden></p>
+          <div data-current-answer>
             <span data-verdict></span>
             <h3 data-answer-title></h3>
+            <p data-answer-text></p>
           </div>
-          <p data-answer-text></p>
         </div>
-        <div class="lab-row knowledge-citations" data-citations></div>
+        <div class="lab-row knowledge-citations" data-citations role="group" aria-label="答案引用条款"></div>
       </div>
-      <div class="lab-row knowledge-variants" data-variants role="group" aria-label="比较距取机时间">
-        <span class="lab-muted" data-follow-label></span>
-        ${variants.map(hours => `<button type="button" data-hours="${hours}">${hours} 小时</button>`).join('')}
+      <div class="knowledge-actions">
+        <div class="knowledge-variants" data-variants role="group" aria-labelledby="knowledge-follow">
+          <span class="sr-only" data-follow-label id="knowledge-follow"></span>
+          ${variants.map(hours => `<button type="button" data-hours="${hours}">${hours} 小时</button>`).join('')}
+        </div>
+        <a class="text-link" data-try-order hidden></a>
       </div>
-      <a class="text-link" data-try-order hidden></a>
     </section>
-    <aside class="lab-panel lab-stack" aria-labelledby="knowledge-manual">
-      <div class="lab-row knowledge-heading">
-        <h2 id="knowledge-manual">门店手册</h2>
-        <span class="lab-muted">现行版 v${policy.version}</span>
+    <section class="lab-panel lab-stack" aria-labelledby="knowledge-manual">
+      <h2 class="lab-title" id="knowledge-manual">
+        ${icon('book', 24)} 门店手册 <span class="lab-muted">v${policy.version}</span>
+      </h2>
+      <div class="knowledge-passages">
+        ${manual()}
+        <details class="lab-details knowledge-archive" data-archive hidden>
+          <summary>
+            ${icon('refresh', 21)}<span data-archive-title></span>
+          </summary>
+          <p data-old-text></p>
+          <p data-old-note></p>
+        </details>
       </div>
-      <div class="knowledge-passages">${manual()}</div>
-      <details class="knowledge-archive" data-archive hidden>
-        <summary class="lab-warn">为什么排除旧版条款？</summary>
-        <p class="lab-muted" data-old-text></p>
-        <p data-old-note></p>
-      </details>
-      <button data-back-to-query class="lab-link" type="button">回到提问 ↑</button>
-    </aside>
+      <button data-back-to-query class="lab-link" type="button">回到提问 ${icon('up')}</button>
+    </section>
   </div>`;
 }
 
@@ -79,66 +89,84 @@ export function mount(host) {
   const sources = root.querySelectorAll('[data-clause]');
   const archive = find('[data-archive]');
   const earlier = find('[data-previous-question]');
+  const order = find('[data-try-order]');
+  const times = find('[data-variants]');
+  const timeButtons = root.querySelectorAll('[data-hours]');
+  const citations = find('[data-citations]');
+  const restore = find('[data-restore-question]');
   let lastQuestion = '';
-  let previous;
+  let previous, lastContext;
 
   function markQuestion() {
     const draft = field.value.trim();
-    earlier.hidden = draft === lastQuestion;
-    earlier.textContent = earlier.hidden ? '' : `上次提问　${lastQuestion}`;
-    samples.forEach((button, i) => button.setAttribute('aria-pressed', String(draft === sampleQuestions[i])));
+    const current = draft === lastQuestion;
+    earlier.hidden = current;
+    const tip = previous.pending
+      ? '补充距取机还有多少小时，再查询改期条件。'
+      : draft ? '问题已修改，查询后更新答案和引用。' : '输入问题或选择上方示例，查看门店答复。';
+    if (!current && earlier.textContent !== tip) earlier.textContent = tip;
+    restore.hidden = current;
+    find('[data-current-answer]').hidden = !current;
+    citations.hidden = !current || !previous.citations.length;
+    archive.hidden = !current || !previous.archive;
+    samples.forEach((button, i) => button.setAttribute('aria-pressed', String(current && draft === sampleQuestions[i])));
+    for (const disclosure of sources) {
+      const cited = current && previous.citations.some(clause => clause.id === disclosure.dataset.clause);
+      disclosure.querySelector('.knowledge-used').hidden = !cited;
+      if (!current) disclosure.removeAttribute('data-located');
+    }
+
+    // Only the submitted answer owns the shortcuts. Restoring its question
+    // reactivates them without losing the context of a time clarification.
+    const compare = current && previous.compareTime;
+    times.hidden = !compare;
+    timeButtons.forEach(button => {
+      button.disabled = !compare;
+      button.setAttribute('aria-pressed', String(!!compare && previous.hours === Number(button.dataset.hours)));
+    });
+    const example = previous.hours === 18 ? '6104' : previous.hours === policy.cutoffHours ? '6102' : '';
+    order.hidden = !compare || !example;
+    if (order.hidden) {
+      order.removeAttribute('href');
+      order.textContent = '';
+    } else {
+      order.href = '#/apps/reschedule?order=' + example;
+      order.innerHTML = `查看 ${previous.hours} 小时订单 ${icon('arrow')}`;
+    }
   }
 
   function ask(question, context) {
     const answer = queryKnowledge(question, context);
     previous = answer;
+    lastContext = context;
     lastQuestion = question;
     field.value = question;
-    markQuestion();
     const [label, tone] = verdicts[answer.outcome];
     const verdict = find('[data-verdict]');
     verdict.dataset.outcome = answer.outcome;
-    verdict.className = `lab-label ${tone}`;
+    verdict.className = `lab-status ${tone}`;
     verdict.textContent = label;
     find('[data-answer-title]').textContent = answer.title;
     find('[data-answer-text]').textContent = answer.text;
-
-    const citations = find('[data-citations]');
-    citations.innerHTML = answer.citations.length
-      ? `<span class="lab-muted">查看原文</span>` + answer.citations.map(clause =>
-        `<button type="button" class="lab-link" data-cite="${clause.id}" aria-controls="knowledge-${clause.id}">${clause.number} ${clause.title}</button>`
-      ).join('')
-      : `<span class="lab-muted">没有可引用的现行条款</span>`;
+    citations.innerHTML = answer.citations.map(clause =>
+      `<button type="button" class="lab-link" data-cite="${clause.id}" aria-controls="knowledge-${clause.id}">`
+      + `门店手册 &#167;${Number(clause.number)} · ${clause.title}</button>`
+    ).join('');
     for (const disclosure of sources) {
-      const cited = answer.citations.some(clause => clause.id === disclosure.dataset.clause);
-      disclosure.open = cited;
-      disclosure.querySelector('.knowledge-used').hidden = !cited;
+      disclosure.open = answer.citations.some(clause => clause.id === disclosure.dataset.clause);
       disclosure.removeAttribute('data-located');
     }
-    archive.hidden = !answer.archive;
     if (answer.archive) {
-      find('[data-old-text]').textContent = `已停用的 v${answer.archive.version} 规定，${answer.archive.text}`;
+      find('[data-archive-title]').textContent = `旧版条款 v${answer.archive.version}（已停用）`;
+      find('[data-old-text]').textContent = answer.archive.text;
       find('[data-old-note]').textContent = answer.note;
     } else {
       archive.open = false;
       find('[data-old-text]').textContent = '';
       find('[data-old-note]').textContent = '';
     }
-    const order = find('[data-try-order]');
-    const example = answer.hours === 18 ? '6104' : answer.hours === policy.cutoffHours ? '6102' : '';
-    order.hidden = !example || !answer.compareTime;
-    if (order.hidden) {
-      order.removeAttribute('href');
-      order.textContent = '';
-    } else {
-      order.href = '#/apps/reschedule?order=' + example;
-      order.textContent = `查看提前 ${answer.hours} 小时的改期申请 →`;
-    }
-    find('[data-variants]').hidden = !answer.compareTime;
-    find('[data-follow-label]').textContent = answer.pending ? '补充剩余时间' : '换个时间试试';
-    root.querySelectorAll('[data-hours]').forEach(button => {
-      button.setAttribute('aria-pressed', String(answer.hours === Number(button.dataset.hours)));
-    });
+    find('[data-follow-label]').textContent = answer.pending ? '补充剩余时间' : '比较距取机时间';
+    markQuestion();
   }
 
   function locate(id) {
@@ -155,7 +183,7 @@ export function mount(host) {
   function submit(event) {
     event.preventDefault();
     const question = field.value.trim();
-    if (question) ask(question, previous);
+    if (question) ask(question, question === lastQuestion ? lastContext : previous);
     else {
       field.value = '';
       markQuestion();
@@ -170,12 +198,16 @@ export function mount(host) {
   }
   function choose(event) {
     const button = event.target.closest('button[type="button"]');
-    if (!button) return;
-    const { knowledgeSample, cite, hours, backToQuery } = button.dataset;
+    if (!button || button.disabled) return;
+    const { knowledgeSample, cite, hours, backToQuery, restoreQuestion } = button.dataset;
     if (knowledgeSample != null) ask(sampleQuestions[Number(knowledgeSample)]);
     if (hours != null) ask(`提前 ${hours} 小时还能免费改期吗？`);
     if (cite) locate(cite);
-    if (backToQuery != null) {
+    if (restoreQuestion != null) {
+      field.value = lastQuestion;
+      markQuestion();
+    }
+    if (backToQuery != null || restoreQuestion != null) {
       field.focus();
       field.select();
     }

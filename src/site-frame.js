@@ -1,25 +1,34 @@
+import { backTo } from './navigation.js';
+import { icon, mark } from './icons.js';
+
 const navItems = [
   ['apps', '应用'], ['projects', '案例'], ['method', '方法'], ['contact', '联系'],
 ];
 
 export function resumeLink(primary = false, base = './') {
-  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}resume/fengliangze-ai-product-manager.pdf?v=34025c74" download="冯良泽-AI应用产品经理-简历.pdf">下载简历 <span aria-hidden="true">↓</span></a>`;
+  const separate = /^https?:/.test(base) ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}resume/fengliangze-ai-product-manager.pdf?v=34025c74" download="冯良泽-AI应用产品经理-简历.pdf" aria-label="下载简历（PDF）"${separate}>${icon('download', 17)}<span>下载简历</span></a>`;
 }
 
 export function header(activePage, base = '') {
   const links = navItems.map(([route, label]) => `<a href="${base}#/${route === 'apps' ? '' : route}"${(activePage || 'apps') === route ? ' aria-current="page"' : ''}>${label}</a>`).join('');
-  return `<header class="site-header portfolio-header"><a class="brand" href="${base}#/" aria-label="冯良泽作品集首页">
-    <span class="brand-mark" aria-hidden="true"><i></i><i></i></span><strong>冯良泽</strong><span class="brand-role">AI 产品经理</span></a>
-    <nav class="site-nav" aria-label="主导航">${links}</nav></header>`;
+  return `<header class="site-header portfolio-header">
+    <a class="brand" href="${base}#/" aria-label="冯良泽 AI 产品经理作品集首页">${mark()}<strong>冯良泽</strong><span class="brand-role">AI 产品经理</span></a>
+    <nav class="site-nav" aria-label="主导航">${links}</nav>${resumeLink(false, base)}
+  </header>`;
 }
 
 export function footer(base = '') {
   return `<footer class="site-footer portfolio-footer"><a class="footer-brand" href="${base}#/">冯良泽 <span>AI 产品经理</span></a>
-    <div class="footer-links">${resumeLink(false, base)}<a href="${base}#/contact">联系我 →</a></div></footer>`;
+    <div class="footer-links"><a href="${base}#/contact">联系我 ${icon('open',16)}</a><a href="${base}#/projects">全部案例 ${icon('arrow',16)}</a></div></footer>`;
 }
 
 export function demoReturn(id, title, base = '') {
-  return `<a class="demo-back" href="${base}#/projects/${id}" aria-label="返回${title}案例"><span aria-hidden="true">←</span> 返回案例</a>`;
+  const [target, caption] = backTo('apps');
+  return `<nav class="demo-crumbs" aria-label="应用导航">
+    <a class="demo-back" data-collection-back="apps" href="${base}${target}">${icon('back')}${caption}</a>
+    <a class="text-link" href="${base}#/projects/${id}" aria-label="查看${title}案例">查看案例 ${icon('open',16)}</a>
+  </nav>`;
 }
 
 export function shell(content, activePage, base = '') {

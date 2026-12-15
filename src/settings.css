@@ -1,0 +1,90 @@
+/* A native dialog traps focus and supports Escape. Its toolbar stays visible. */
+body:has(.voice-settings-dialog[open]) { overflow: hidden; }
+.voice-settings-dialog {
+  width: min(832px,100vw - 40px); max-width: none; max-height: min(88dvh,900px);
+  border: 0; padding: 0; background: var(--portfolio-bg); color: var(--ink);
+  border-radius: 19px; box-shadow: 0 18px 65px rgb(19 25 52 / 20%); overflow: hidden;
+}
+.voice-settings-dialog[open] { display: flex; flex-direction: column; }
+.voice-settings-dialog::backdrop { background: rgb(11 22 44 / 42%); }
+.voice-settings-toolbar {
+  display: flex; gap: 12px 18px; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--line); padding: 22px 26px;
+}
+.voice-settings-toolbar p, .settings-selection-summary, .voice-catalog-status, [data-preview-status] {
+  color: var(--muted); font-size: 14px; margin-top: 5px;
+}
+.voice-settings-toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.voice-settings-toolbar-actions [data-stop-preview] { color: var(--portfolio-error); border-color: currentColor; }
+.voice-settings-toolbar-actions [data-stop-preview][hidden] { display: none; }
+.settings-selection-summary b, .model-voice-panel-head strong { overflow-wrap: anywhere; }
+.voice-settings-dialog button, .trace-refresh {
+  min-height: 44px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px;
+  font-weight: 550; color: var(--portfolio-copy); background: var(--white); font-size: 14px;
+}
+.voice-settings-dialog button:hover, .voice-settings-dialog button[aria-pressed=true] {
+  border-color: #9ab5fd; color: var(--accent); background: var(--portfolio-hover);
+}
+.voice-settings-dialog [data-close-settings], .voice-settings-dialog [data-play-preview] { background: var(--accent); border-color: var(--accent); color: white; }
+.voice-settings-dialog [data-close-settings]:hover, .voice-settings-dialog [data-play-preview]:hover { background: #1537ae; color: white; }
+.voice-settings-content { overflow: auto; overscroll-behavior: contain; padding: 4px 26px 22px; scrollbar-width: thin; }
+.settings-disclosure { padding: 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.settings-disclosure summary { display: flex; align-items: center; gap: 14px; min-height: 62px; padding-block: 10px; list-style: none; font-weight: 610; }
+.settings-disclosure summary::-webkit-details-marker { display: none; }
+.settings-disclosure summary:hover { color: var(--accent); }
+.settings-disclosure summary small { font-size: 14px; font-weight: 450; color: var(--muted); margin-left: auto; text-align: right; }
+.settings-disclosure summary span { flex: none; }
+.settings-disclosure summary b { font-size: 0; width: 9px; height: 9px; flex: none; border-bottom: 1.8px solid; border-right: 1.8px solid; transform: rotate(45deg); margin: -5px 5px 0 0; }
+.settings-disclosure[open] > summary b { transform: rotate(225deg); margin-top: 5px; }
+.settings-disclosure[open] > summary span { color: var(--accent); }
+.settings-disclosure-body, .voice-catalog-controls {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 16px 20px; padding-bottom: 22px;
+}
+.settings-disclosure-body > :is(details,.model-voice-panel,.settings-selection-summary,.voice-preview-block),
+.settings-disclosure-body > label:has(textarea), .voice-catalog-controls > [data-voice-list] { grid-column: 1/-1; }
+.settings-disclosure-body label { display: flex; flex-direction: column; gap: 6px; align-self: end; min-width: 0; font-size: 14px; font-weight: 530; color: var(--portfolio-copy); }
+.voice-settings-dialog :is(input,textarea,select) {
+  min-height: 44px; width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid #c2c8d2;
+  border-radius: 9px; color: var(--ink); font-weight: 430; background-color: var(--white); font-size: 16px;
+}
+.voice-settings-dialog textarea { resize: vertical; word-break: break-word; line-height: 1.68; }
+.voice-settings-dialog input[type="range"] { padding: 0; border: 0; margin: 0; }
+.voice-settings-dialog input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; }
+.settings-disclosure-body .toggle-field { min-height: 44px; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+.settings-disclosure-body output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; }
+.voice-settings-dialog :is(input,textarea,select):disabled { color: var(--muted); background: var(--portfolio-surface); }
+.settings-support-note { display: block; font-size: 13px; color: var(--muted); }
+.settings-selection-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; background: var(--portfolio-selected); border-radius: 9px; padding: 14px; overflow-wrap: anywhere; }
+.settings-selection-summary b { color: var(--ink); }
+.settings-disclosure-body details { border: 1px solid var(--line); border-radius: 12px; padding-inline: 16px; }
+.model-voice-panel { min-width: 0; }
+.model-voice-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px; background: var(--portfolio-surface); border-radius: 9px; }
+.model-voice-panel-head .field-kicker, .model-voice-panel-head small, .voice-catalog-list small { display: block; color: var(--muted); font-size: 13px; }
+.model-voice-badge { flex: none; font-size: 14px; color: var(--accent); }
+.voice-catalog-controls { margin-top: 14px; }
+.voice-catalog-controls > strong { align-self: center; font-size: 15px; overflow-wrap: anywhere; }
+.voice-catalog-controls > button { justify-self: end; }
+.voice-catalog-list { list-style: none; padding: 0 4px; margin-block: 8px; max-height: 32vh; overflow-y: auto; overscroll-behavior: contain; }
+.voice-catalog-list li { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-block: 10px; font-size: 14px; }
+.voice-catalog-list li > div { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.voice-catalog-list button { flex: none; }
+.voice-catalog-empty { display: grid; gap: 6px; padding-block: 10px; font-size: 14px; }
+.voice-preview-button { margin: 12px 0 0; }
+@media (max-width: 650px) {
+  .voice-settings-dialog { width: 100%; margin: auto auto 0; max-height: 94dvh; border-radius: 18px 18px 0 0; }
+  .voice-settings-toolbar { padding: 17px 18px 12px; gap: 10px; }
+  .voice-settings-toolbar-actions { width: 100%; }
+  .voice-settings-dialog button { padding-inline: 11px; }
+  .voice-settings-toolbar-actions [data-close-settings] { margin-left: auto; }
+  .voice-settings-toolbar-actions:has([data-stop-preview]:not([hidden])) button { padding-inline: clamp(5px,4.8vw - 10px,11px); }
+  .model-voice-panel-head { flex-wrap: wrap; gap: 7px; }
+  .voice-settings-content { padding: 4px 18px max(24px,env(safe-area-inset-bottom)); }
+  .settings-disclosure-body, .voice-catalog-controls { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .settings-disclosure summary { gap: 10px; }
+  .settings-disclosure summary small { font-size: 13px; overflow-wrap: anywhere; }
+  .settings-disclosure-body details { padding-inline: 12px; }
+  .voice-catalog-controls > button { justify-self: start; }
+  .voice-catalog-list li { flex-wrap: wrap; }
+  .voice-catalog-list li > div { flex: 1 0 45%; }
+  .voice-settings-dialog textarea { height: 110px; }
+}

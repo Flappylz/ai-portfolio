@@ -2,8 +2,34 @@ import { rentals } from '../labs/projects.js';
 
 export const apps = [
   {
+    id: 'ai-sources',
+    invitation: '把每天的 AI 动态做成能查原文的中文播客。',
+    capability: 'AI 内容产品与质量控制',
+    context: '每天将公开视频整理成一份可回查原文的中文晨报',
+    responsibility: '定义选题标准和引用规则，设计按章节试听、回看原文和验收录音的流程。',
+    question: '通勤中听到一条 AI 消息，怎么找到它的依据？',
+    access: 'listen',
+    productTitle: 'AI 信息源',
+    value: '把分散在 YouTube 和 Bilibili 上的更新编成中文晨间播客。听到感兴趣的话题，可以回到原视频核对。',
+    result: '中文晨间播客',
+    type: 'PODCAST',
+    number: '04',
+    title: 'AI 信息源',
+    label: 'AI 信息源',
+    route: '#/apps/ai-sources',
+    caseRoute: '#/projects/ai-sources',
+    description: '在应用内收听每日节目，查阅编辑稿、演示文稿和单条来源。',
+    tags: ['中文播客', '公开来源', '每日更新'],
+    caseStudy: {
+      problem: '听众在通勤中想先了解当天的 AI 话题，只有个别条目值得回去细看。可听的摘要和可查的出处要能互相找到。',
+      decision: '我把音频、讲稿、PDF、PPTX 和原始链接归到同一期。听众能沿一个话题读回原文，复查编辑归纳有没有超出来源。',
+      tradeoff: '只有标题的短片只用来提示话题。例如，有位嘉宾说写代码并非开发中最难的部分。简介没说什么最难，我就把这个问题留给听众回看原片。',
+      result: '12 月 15 日这一期读取了 12 个频道，收录 12 条更新，其中 8 条是上期没有的。播客分成 6 章，29 轮对话按实际录音时间对齐字幕。'
+    }
+  },
+  {
     id: 'carrier',
-    invitation: '查宽带资费，排查断网问题，或转接人工。',
+    invitation: '报一次宽带故障，试试追问和转人工。',
     capability: '语音客服策略',
     context: '模拟用户致电运营商咨询宽带和账单',
     responsibility: '设计来电分流、业务核验和转人工规则，定义有效答复的时延口径。',
@@ -20,7 +46,8 @@ export const apps = [
     label: '运营商呼入',
     description: '模拟用户来电咨询套餐、账单和故障，展示意图识别、知识检索和转人工。',
     tags: ['呼入分流', '知识库', '转人工'],
-    route: '#/apps/voice?scenario=carrier',
+    callRoute: '#/apps/voice?scenario=carrier',
+    route: '#/apps/voice?scenario=carrier&mode=text',
     accent: 'violet'
   },
   {
@@ -42,12 +69,13 @@ export const apps = [
     label: '足球人格测试',
     description: '通过连续语音问答完成足球人格测试，展示题库、轮次状态和结果评估。',
     tags: ['多轮问答', '进度', '结果解释'],
-    route: '#/apps/voice?scenario=football',
+    callRoute: '#/apps/voice?scenario=football',
+    route: '#/apps/voice?scenario=football&mode=text',
     accent: 'orange'
   },
   {
     id: 'companion',
-    invitation: '发一句话，让小满用表情和动作回应。',
+    invitation: '发一句“比个心”，看小满的动作和回复。',
     capability: '数字人交付验收',
     context: '用固定人像和可触发的动作验证交互顺序',
     responsibility: '拆分字幕、动作、通话状态的验收顺序，定义开放真实唇形体验的条件。',
@@ -72,32 +100,6 @@ export const apps = [
       decision: '我给准备、聆听、回复和结束分别定义可观察的状态，让一次输入能对应到回复字幕、动作和同一段事件记录。',
       tradeoff: '先开放可重复操作的文字模拟，让访客能检查状态。真实唇形要等待云端音视频、声音打断和连续回复一同通过验收。',
       result: '12 月 5 日的本机测试用固定画面与测试音频建立了一次 WebRTC 连接，耗时 174 毫秒。该值只描述这次建连，口型同步仍待真实模型验证。'
-    }
-  },
-  {
-    id: 'ai-sources',
-    invitation: '听 AI Big Bang 每日晨报，查原文、学课程。',
-    capability: 'AI 内容产品与质量控制',
-    context: '每天将公开视频整理成一份可回查原文的中文晨报',
-    responsibility: '定义选题标准和引用规则，设计按章节试听、回看原文和验收录音的流程。',
-    question: '通勤中听到一条 AI 消息，怎么找到它的依据？',
-    access: 'listen',
-    productTitle: 'AI 信息源',
-    value: '把分散在 YouTube 和 Bilibili 上的更新编成中文晨间播客。听到感兴趣的话题，可以回到原视频核对。',
-    result: '中文晨间播客',
-    type: 'PODCAST',
-    number: '04',
-    title: 'AI 信息源',
-    label: 'AI 信息源',
-    route: '#/apps/ai-sources',
-    caseRoute: '#/projects/ai-sources',
-    description: '在应用内收听每日节目，查阅编辑稿、演示文稿和单条来源。',
-    tags: ['中文播客', '公开来源', '每日更新'],
-    caseStudy: {
-      problem: '听众在通勤中想先了解当天的 AI 话题，只有个别条目值得回去细看。可听的摘要和可查的出处要能互相找到。',
-      decision: '我把音频、讲稿、PDF、PPTX 和原始链接归到同一期。听众能沿一个话题读回原文，复查编辑归纳有没有超出来源。',
-      tradeoff: '只有标题的短片只用来提示话题。例如，有位嘉宾说写代码并非开发中最难的部分。简介没说什么最难，我就把这个问题留给听众回看原片。',
-      result: '12 月 15 日这一期读取了 12 个频道，收录 12 条更新，其中 8 条是上期没有的。播客分成 6 章，29 轮对话按实际录音时间对齐字幕。'
     }
   },
   ...rentals

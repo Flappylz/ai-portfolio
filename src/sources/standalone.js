@@ -1,7 +1,7 @@
 import './transport.css';
 // Public Worker entry point. The portfolio imports the same player and site frame.
 import '../foundation.css';
-import '../portfolio.css';
+
 import { shell } from '../site-frame.js';
 import { mountPlayer } from './player.js';
 

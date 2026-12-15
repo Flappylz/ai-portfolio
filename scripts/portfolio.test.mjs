@@ -93,3 +93,45 @@ test('用知识库回复复测，只有实际修正高风险样例才能解除�
   fix('approval');
   assert.equal(evaluate(edited,100).ready,true);
 });
+
+test('首页和案例采用同一组实物封面，六个动作帧均为可解码的 WebP 文件', async () => {
+  const { COMPANION_ACTIONS } = await import('../src/companion/sandbox.js');
+  const home = appLauncher();
+  const directory = projectsView();
+  for (const { id } of apps) {
+    for (const html of [home, directory, projectsView(id)]) {
+      assert.ok(html.includes('assets/gallery/' + id + '.webp'), id);
+    }
+  }
+  assert.equal(COMPANION_ACTIONS.length, 6);
+  const fingerprints = new Set();
+  for (const { id } of [...apps, ...COMPANION_ACTIONS]) {
+    const bytes = await readFile('public/assets/gallery/' + id + '.webp');
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(bytes.readUInt32LE(4) + 8, bytes.byteLength, id);
+    assert.ok(bytes.byteLength < 160_000, id);
+    fingerprints.add(bytes.subarray(12, 280).toString('hex'));
+  }
+  assert.equal(fingerprints.size, apps.length + COMPANION_ACTIONS.length);
+});
+
+test('独立播放器跨站访问简历另开窗口，本页下载链接保留用户文件名', async () => {
+  const { resumeLink, header } = await import('../src/site-frame.js');
+  const external = header('apps', 'https://flappylz.github.io/ai-portfolio/');
+  assert.match(external, /target="_blank" rel="noopener noreferrer"/);
+  assert.doesNotMatch(resumeLink(), /target=/);
+  for (const view of [external, header('apps'), resumeLink()]) {
+    assert.match(view, /download="冯良泽-AI应用产品经理-简历\.pdf"/);
+    assert.match(view, /resume\/fengliangze-ai-product-manager\.pdf\?v=34025c74/);
+  }
+});
+
+test('方法页的来源入口可直达案例制作记录，首屏试听与打开应用独立', () => {
+  assert.match(methodView('sources'), /#\/projects\/ai-sources\?view=sources/);
+  assert.match(projectsView('ai-sources'), /id="episode-record"/);
+  const home = appLauncher();
+  assert.match(home, /aria-label="打开应用，AI 信息源"/);
+  assert.match(home, /data-episode-toggle aria-label="[^"]*试听"/);
+  assert.equal((home.match(/data-episode-toggle/g) || []).length, 1);
+});

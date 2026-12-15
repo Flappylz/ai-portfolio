@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
+import { header } from '../src/site-frame.js';
 import { appLauncher } from '../src/portfolio.js';
 import { sourceOrigin } from '../src/sources/transport.js';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { episodePreview, aiSourcesCaseView } from '../src/ai-sources-case.js';
 
-const files = ['src/reading.js', 'src/template.js', ...(await readdir('src/labs')).map(name => 'src/labs/' + name), 'index.html', 'src/asset-recovery.js', 'src/visible-control.js', 'src/session-labels.js', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
+const files = ['src/icons.js', 'src/navigation.js', 'src/voice-progress.js', 'src/reading.css', 'src/voice.css', 'src/settings.css', 'src/companion/stage.css', 'src/reading.js', 'src/template.js', ...(await readdir('src/labs')).map(name => 'src/labs/' + name), 'index.html', 'src/asset-recovery.js', 'src/visible-control.js', 'src/session-labels.js', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).filter(name => /\.(js|css)$/.test(name)).map(name => 'src/sources/' + name)];
 const forbidden = [/API_KEY\s*=/i, /SECRET\s*=/i, /TOKEN\s*=/i, /sk-[A-Za-z0-9]{16,}/, /BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY/];
 let failed = false;
 
@@ -37,11 +38,19 @@ const demo = await readFile('src/text-demo.js', 'utf8');
 const siteText = (await Promise.all(files.map(file => readFile(file, 'utf8')))).join('\n');
 const forbiddenCopy = /百融云创|百信银行|快手|小冰|北京大学|中国传媒大学|工作经历|教育经历|工作履历|任职经历|人均在线|#\/about|外部公开应用|\bruba\b|2594[–-]3382/i;
 assert.doesNotMatch(siteText + await readFile('README.md','utf8'), forbiddenCopy);
-for (const required of ['apps', 'appLauncher', 'identity-hero', '打开应用', '联系我', 'work-tile', '应用作品集', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'accessLegend', 'accessBadge', '/api/health', 'og:image', 'twitter:card', 'mountPlayer', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'companion-dock-button', 'companion-action-chip', 'COMPANION_STATUS', 'createCompanionSandbox', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'SANDBOX / SIMULATED', 'hashchange', "segments[1] === 'airline'", "query.get('scenario') === 'airline'", 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'model-voice-panel', 'config.systemPrompt', 'Basic 设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
+for (const required of ['apps', 'appLauncher', 'identity-hero', '打开应用', '联系我', 'work-tile', '应用作品集', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'accessLegend', 'accessBadge', '/api/health', 'og:image', 'twitter:card', 'mountPlayer', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'companion-dock-button', 'companion-action-chip', 'COMPANION_STATUS', 'createCompanionSandbox', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'SANDBOX / SIMULATED', 'hashchange', "segments[1] === 'airline'", "query.get('scenario') === 'airline'", 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-open-voice-settings', 'data-voice-mute', 'data-voice-answer', 'data-voice-call', 'data-voice-reject', 'data-voice-end', 'data-stop-preview', 'data-resume-call', 'voiceInsights', 'eleven_flash_v2_5', 'data-play-preview', 'data-settings-key', 'data-pick-voice', 'model-voice-panel', 'config.systemPrompt', '基础设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
   if (!siteText.includes(required)) {
     console.error(`Missing required site behavior: ${required}`);
     failed = true;
   }
+}
+// Verify controls in the active settings dialog.
+for (const [field, type] of Object.entries({
+  ttsModel: 'select', fastModel: 'select', asrModel: 'select', 'config.tone': 'select',
+  'config.volume': 'slider', 'config.speed': 'slider', 'config.style': 'slider',
+  'config.outputFormat': 'select', 'config.chunkSchedule': 'input', 'config.bargeIn': 'select',
+})) {
+  assert.ok(voiceSettings.split('\n').some(line => line.includes(type + '(') && line.includes("'" + field + "'")), field);
 }
 for (const [file, text, required] of [
   ['runtime/agent/agent.mjs', runtimeAgent, 'customSystemPrompt'],
@@ -91,11 +100,11 @@ const { apps, voiceScenarios } = await import('../src/data/projects.js');
 assert.equal((home.match(/class="work-tile"/g) || []).length, 7);
 assert.equal((home.match(/class="text-link app-open"/g) || []).length, 7);
 assert.equal((home.match(/class="text-link case-open"/g) || []).length, 7);
-assert.ok(home.includes('download="冯良泽-AI应用产品经理-简历.pdf"'));
+assert.ok(header('apps').includes('download="冯良泽-AI应用产品经理-简历.pdf"'));
 
 const appIds = apps.map((item) => item.id).join(',');
 const scenarioIds = voiceScenarios.map((item) => item.id).join(',');
-if (appIds !== 'carrier,football,companion,ai-sources,knowledge,reschedule,evaluation' || scenarioIds !== 'carrier,football') {
+if (appIds !== 'ai-sources,carrier,football,companion,knowledge,reschedule,evaluation' || scenarioIds !== 'carrier,football') {
   console.error(`Unexpected product scope: apps=${appIds} scenarios=${scenarioIds}`);
   failed = true;
 }
@@ -118,11 +127,13 @@ for (const item of apps) {
   assert.equal(item.caseRoute, '#/projects/' + item.id, `Missing case route for ${item.id}`);
 }
 assert.ok(reading.includes("asset('evidence/' + item.id + '/')"));
-assert.ok(reading.includes('免麦克风文字体验') && reading.includes('&amp;mode=text'));
+assert.ok(reading.includes('语音通话') && apps.filter(item => item.access === 'call').every(item => item.callRoute && item.route === item.callRoute + '&mode=text'));
 assert.doesNotMatch(demo, /confidence:|voiceInsights|voiceMetrics|scenario\.reply/);
 for (const { id, caseRoute } of apps) {
   const page = await readFile(`evidence/${id}/index.html`, 'utf8');
   assert.ok(page.includes(`href="../../${caseRoute}"`), id + ' needs a return link');
+  const launch = apps.find(app => app.id === id).route.replaceAll('&', '&amp;');
+  assert.ok(page.includes('href="../../' + launch), id + ' needs a direct link to try the example');
   assert.match(page, /2026\.\d{2}\.\d{2}/);
   assert.match(page, /<dd>\d/);
   const file = id === 'ai-sources' ? 'snapshot.json' : 'observations.json';
@@ -139,7 +150,7 @@ for (const { id, caseRoute } of apps) {
 }
 const baseStyles = await readFile('src/styles.css', 'utf8') + await readFile('src/foundation.css', 'utf8');
 const portfolioStyles = await readFile('src/portfolio.css', 'utf8');
-const demoStyles = (await Promise.all(files.filter(f => f.startsWith('src/labs/') && f.endsWith('.css')).map(file => readFile(file, 'utf8')))).join('\n') + await readFile('src/demo-frame.css', 'utf8') + await readFile('src/sources/player.css', 'utf8') + await readFile('src/sources/transport.css', 'utf8');
+const demoStyles = (await Promise.all(files.filter(f => !f.startsWith('src/sources/') && f.endsWith('.css')).map(file => readFile(file, 'utf8')))).join('\n') + await readFile('src/demo-frame.css', 'utf8') + await readFile('src/sources/player.css', 'utf8') + await readFile('src/sources/transport.css', 'utf8');
 const declarations = new Set([...baseStyles.matchAll(/(--portfolio-[\w-]+):/g)].map(match => match[1]));
 for (const match of (portfolioStyles + demoStyles).matchAll(/var\((--portfolio-[\w-]+)([^)]*)\)/g)) {
   assert.ok(declarations.has(match[1]), 'Missing design token ' + match[1]);

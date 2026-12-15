@@ -19,7 +19,7 @@ export function aiSourcesCaseView(item, sections, asset) {
 
   return `<section class="case-proof episode-listen" aria-labelledby="episode-title">
       <h2 id="episode-title">试听 2026 年 ${label}</h2>
-      <p>客服 20 秒就回复，问题解决了吗？这期节目长 6 分 49 秒。点击话题可直接试听，也可以按讲稿末尾的链接核对原话。</p>
+      <p>客服 20 秒就回复，问题解决了吗？这期节目长 6 分 49 秒。点击话题可直接试听。要核对原话，打开节目，展开「原始来源」即可查看原片。</p>
       ${transport(issue + 'podcast.mp3', label, duration)}
       <div class="episode-chapters" role="group" aria-label="按话题播放">
         ${topics.map(([offset, title]) =>
@@ -32,7 +32,7 @@ export function aiSourcesCaseView(item, sections, asset) {
       </div>
     </section>
     ${sections}
-    <details class="case-technical">
+    <details class="case-technical" id="episode-record">
       <summary>本期的制作记录与原始来源</summary>
       <p>GPT-6.2 Sol 生成编辑稿和对话稿，ElevenLabs Eleven v4 合成双人播客。29 轮对话分别录制，再按实测时间对齐字幕和 6 个章节。</p>
       <p>本期收录 11 条 YouTube 视频和 1 条哔哩哔哩视频。与上一期相比，新增 8 条，重合 4 条。</p>
@@ -57,7 +57,7 @@ export function episodePreview() {
   // Show the RMS contour relative to a quiet passage, so peaks remain legible on a phone.
   const wave = `<span class="episode-wave" aria-hidden="true">${samples.map(value =>
     `<i style="height:${Math.max(5, (value - 66) * 2.45)}%"></i>`).join('')}</span>`;
-  return transport(issue + 'podcast.mp3', label, duration, wave);
+  return transport(issue + 'podcast.mp3', label + '试听', duration, wave);
 }
 
 export function bindEpisode(root) {
