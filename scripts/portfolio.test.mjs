@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { syncImage } from '../src/template.js';
+import { esc, syncImage } from '../src/template.js';
 import { cover } from '../src/cover.js';
 import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
 import { policy } from '../src/labs/policy.js';
@@ -200,6 +200,17 @@ test('小满只在切换动作时更新图片，字幕或描述刷新不重复�
   render('./wave.webp', '小满挥手');
   render('./wave.webp', '小满挥手');
   assert.deepEqual(changes, [['alt', '小满比心'], ['src', './wave.webp'], ['alt', '小满挥手']]);
+});
+
+test('卡片文案在指定位置换行，两句都完整保留在同一张卡片内', () => {
+  const home = appLauncher();
+  for (const { id, invitation } of apps) {
+    const card = home.split(`data-app="${id}"`)[1].split('</article>')[0];
+    const phrases = invitation.split('\n');
+    assert.equal(phrases.length, 2, id);
+    assert.ok(phrases.every(phrase => phrase.trim()), id);
+    assert.ok(card.includes(`<p><span>${esc(phrases[0])}</span><span>${esc(phrases[1])}</span></p>`), id);
+  }
 });
 
 test('每个作品在应用、案例和验证页中有同一个独立名称，业务路由沿用原 ID', async () => {

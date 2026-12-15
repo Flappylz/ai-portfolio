@@ -6,7 +6,7 @@ import { demoThumbnail } from '../cover.js';
 export const rentals = [
   {
     id: 'knowledge',
-    invitation: '改期要提前多久？点开引用查原文。',
+    invitation: '改期要提前多久？\n点开引用查原文。',
     capability: '知识检索与引用',
     context: '虚构相机租赁店同时保留两版手册。原型在本地检索条款，让顾客核对依据。',
     nextCheck: '接入真实检索增强生成（RAG）系统前，我会给新旧手册标生效日期，把同一问题换几种问法，分别记录引用过期、缺少依据仍作答和不必要的拒答。',
@@ -24,7 +24,7 @@ export const rentals = [
   },
   {
     id: 'reschedule',
-    invitation: '订单改期遇上缺货，原预约还在吗？',
+    invitation: '订单改期遇上缺货，\n原预约还在吗？',
     capability: '智能体流程与人工复核',
     context: '虚构门店的四笔相机改期申请。用本地订单副本验证智能体的操作权限。',
     nextCheck: '让两位店员同时申请最后一台相机，再模拟提交后断网重试。检查同一库存有没有被占两次、原预约能否保留，以及店员能否看到失败原因。',
@@ -42,7 +42,7 @@ export const rentals = [
   },
   {
     id: 'evaluation',
-    invitation: '两版客服同答十题，哪版更可靠？',
+    invitation: '两版客服同答十题，\n哪版更可靠？',
     capability: '回复评测与版本决策',
     context: '虚构门店准备更换客服回复策略。用十条自拟样本和本地文字规则检查风险。',
     nextCheck: '先让店员独立判读未参与规则设计的问题，找出系统放过的错误承诺和拦错的安全回复。小范围试用时继续复核真实投诉与转人工记录。',

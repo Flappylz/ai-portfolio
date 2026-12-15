@@ -42,8 +42,8 @@
 [data-app="ai-sources"] .tile-image img { object-position: center 37%; }
 [data-app="ai-sources"] .tile-copy { padding: 0; width: 50%; }
 [data-app="ai-sources"] h2 { font-size: clamp(41px, 4.65vw, 60px); line-height: 1.18; font-weight: 700; letter-spacing: -.045em; color: #080e1b; }
-[data-app="ai-sources"] h2 .app-open { font: inherit; color: inherit; letter-spacing: inherit; min-height: 0; }
-[data-app="ai-sources"] h2 .app-open:hover { color: var(--accent); }
+[data-app="ai-sources"] .tile-copy h2 .app-open { font: inherit; color: inherit; letter-spacing: inherit; }
+[data-app="ai-sources"] .tile-copy h2 .app-open:hover { color: var(--accent); }
 [data-app="ai-sources"] .tile-copy p { color: #192b45; font-size: clamp(16px,1.42vw,18px); margin-top: 12px; max-width: 25em; }
 [data-app="ai-sources"] .tile-links { margin-top: clamp(18px,2vw,26px); gap: 4px clamp(14px,2vw,28px); }
 [data-app="ai-sources"] .topic-open {

@@ -40,7 +40,7 @@ export function applicationLinks(item, prioritiseCase = false) {
 
 function experienceCard(item) {
   const featured = item.id === 'ai-sources';
-  const intro = item.invitation.split(/(?<=[，？])/u)
+  const intro = item.invitation.split('\n')
     .map(phrase => `<span>${esc(phrase)}</span>`).join('');
   return `<article class="work-tile" data-app="${item.id}">
     <div class="tile-image">${cover(item.id, 'tile')}</div>
