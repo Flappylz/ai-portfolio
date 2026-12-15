@@ -52,7 +52,13 @@
 [data-font-step="1"] #caption-lines button { font-size:18px; }
 [data-font-step="2"] #caption-lines button { font-size:20px; }
 [data-font-step="3"] #caption-lines button { font-size:23px; }
-.sources-app .caption-hint { margin:8px 0 0; }
+.sources-app .caption-hint:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 0; }
+.sources-app [data-follow-line] {
+  flex:none; min-height:44px; background:none; border:0; padding:0 4px;
+  font:550 14px/1.5 var(--portfolio-font); color:var(--portfolio-accent);
+  text-decoration:underline; text-underline-offset:4px;
+}
+.sources-app [data-follow-line]:hover { color:var(--portfolio-ink); }
 .track-materials { margin:28px 0 30px; border-block:1px solid var(--portfolio-line); padding:9px 0; }
 .sources-app summary { font-weight:600; font-size:15px; line-height:1.5; color:var(--portfolio-accent); padding:11px 0; }
 .sources-app summary:hover { text-decoration:underline; text-underline-offset:4px; }

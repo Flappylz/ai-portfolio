@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { catalogue, currentIndex, estimateLines, externalUrl, fileUrl, selection } from '../src/sources/catalog.js';
 import { notesView, playerView } from '../src/sources/view.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
+import { followCaptions } from '../src/sources/follow.js';
 import { header, footer, shell } from '../src/site-frame.js';
 
 const latest = { week: '2026-12-15', podcast: '/digest/2026-12-15/podcast.mp3' };
@@ -67,5 +68,56 @@ test('双入口都具备播放、倍速、逐句稿、讲稿字号、课程切�
     assert.ok(header('apps', path).includes('href="' + path + '#/projects"'));
     assert.ok(footer(path).includes('href="' + path + 'resume/fengliangze-ai-product-manager.pdf'));
     assert.equal((shell('', 'apps', path).match(/aria-current="page"/g) || []).length, 1);
+  }
+});
+
+test('长字幕对齐开头。用户翻稿时暂停跟随，定位按钮只移动字幕框', () => {
+  const list = Object.assign(new EventTarget(), {
+    clientHeight: 198, clientTop: 0, scrollTop: 0, scrollHeight: 3500,
+    getBoundingClientRect: () => ({ top: 50, bottom: 248 }),
+  });
+  function line(y, height = 140) {
+    return { getBoundingClientRect() {
+      const top = 50 + y - list.scrollTop;
+      return { top, bottom: top + height };
+    } };
+  }
+  const locate = { textContent: '定位当前句' };
+  const follow = followCaptions(list, locate);
+  follow.update(line(6));
+  assert.equal(list.scrollTop, 0);
+  follow.update(line(896, 318));
+  assert.equal(list.scrollTop, 890);
+  list.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: -40 }));
+  list.scrollTop = 240;
+  follow.update(line(1286));
+  assert.equal(list.scrollTop, 240);
+  assert.equal(locate.textContent, '恢复跟随');
+  locate.onclick();
+  assert.equal(list.scrollTop, 1280);
+  assert.equal(locate.textContent, '定位当前句');
+  list.dispatchEvent(Object.assign(new Event('keydown'), { key: 'PageUp' }));
+  follow.update(line(1526));
+  assert.equal(list.scrollTop, 1280);
+  follow.resume();
+  assert.equal(list.scrollTop, 1520);
+  list.clientHeight = 0;
+  follow.update(line(2006));
+  assert.equal(list.scrollTop, 1520);
+  list.clientHeight = 198;
+  follow.resize();
+  assert.equal(list.scrollTop, 2000);
+});
+
+test('每日节目和课程都能定位当前句，没有分句时不显示无效按钮', () => {
+  for (const prefix of ['#', '#/apps/ai-sources/']) {
+    for (const course of [true, false]) {
+      const view = lines => playerView({ course, lines, index: 0, library: lib, prefix,
+        data: course ? lib.lessons[0] : { ...latest, chapters: [], items: [] },
+        urls: { audio: sourceOrigin + latest.podcast }, duration: 400 });
+      assert.match(view([{ speaker: '主持人', start_seconds: 0, text: '今天聊客服。' }]),
+        /data-follow-line aria-controls="caption-lines">定位当前句/);
+      assert.doesNotMatch(view([]), /data-follow-line/);
+    }
   }
 });

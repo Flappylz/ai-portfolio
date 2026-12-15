@@ -52,17 +52,43 @@ body.companion-route::before { content: none; }
   width: min(400px, 100%); height: clamp(210px, 34vh, 360px); border-color: var(--demo-line); border-radius: 12px; box-shadow: none;
 }
 .companion-route .companion-avatar-window img { object-position: center 27%; }
-.companion-route .companion-mode-chip { color: var(--portfolio-public); border-color: var(--portfolio-amber-line); background: var(--portfolio-amber-shade); }
+.companion-route .companion-topbar-status { gap: 10px; font: 14px/1.5 var(--portfolio-font); }
+.companion-route .companion-mode-chip {
+  padding: 4px 9px;
+  color: var(--portfolio-public);
+  border-color: var(--portfolio-amber-line);
+  background: var(--portfolio-amber-shade);
+  font: 550 13px/1.5 var(--portfolio-font);
+}
+.companion-route .companion-connection i { background: var(--portfolio-accent); box-shadow: none; }
+.companion-route :is(.companion-window-head,.companion-panel-label) { font: 550 14px/1.5 var(--portfolio-font); }
+.companion-route .companion-subtitle-row { background: var(--portfolio-bg); }
+.companion-route :is(.companion-subtitle-row,.companion-message) span { font: 550 13px/1.5 var(--portfolio-font); }
+.companion-route :is(.companion-subtitle-row,.companion-message) p { font: 14px/1.55 var(--portfolio-font); overflow-wrap: anywhere; }
+.companion-route .companion-message { min-width: 0; border-color: var(--portfolio-line); }
+.companion-route .companion-messages { grid-template-columns: minmax(0, 1fr); }
+.companion-route .companion-empty { color: var(--demo-muted); font-size: 14px; line-height: 1.65; margin: 0 0 4px; }
+.companion-route .companion-actions-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.companion-route .companion-actions-grid button { padding-inline: 3px; font-size: 13px; border-radius: 8px; }
+@media (min-width: 520px) {
+  .companion-route .companion-actions-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 .companion-route .companion-stage[data-companion-mode="live"] .companion-mode-chip { color: var(--demo-link); background: var(--portfolio-teal-shade); border-color: var(--demo-line); }
 .companion-route :is(.companion-panel-label, .companion-window-head, .companion-topbar-status, .companion-footer, .companion-inspector p) { color: var(--demo-muted); }
 .companion-route .companion-input-row { width: min(520px, 100%); }
 .companion-route .companion-input-row input { min-height: 44px; border-color: var(--demo-line); background: var(--demo-bg); color: var(--demo-text); font: inherit; }
 .companion-route .companion-input-row button { padding-inline: 20px; color: var(--portfolio-accent-ink); background: var(--demo-link); font: inherit; font-weight: 650; }
 .companion-route .companion-input-row input::placeholder { color: var(--portfolio-muted); }
-.companion-route .companion-floating-dock { flex-wrap: wrap; justify-content: center; border: 0; padding: 0; gap: 6px; background: none; box-shadow: none; }
-.companion-route .companion-dock-button { background: var(--portfolio-raised); color: var(--demo-text); border-radius: 8px; }
-.companion-route .companion-dock-button small { color: var(--demo-muted); font-family: inherit; font-size: 11px; line-height: 1.2; }
-.companion-route .companion-dock-button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) { background: var(--portfolio-hover); color: var(--demo-link); }
+.companion-route .companion-floating-dock { width: min(520px, 100%); flex-wrap: wrap; justify-content: center; border: 0; padding: 0; gap: 6px; background: none; box-shadow: none; }
+.companion-route .companion-dock-button {
+  flex: 1 0 44px; padding: 0 2px; min-height: 44px;
+  background: var(--portfolio-raised);
+  color: var(--demo-text);
+  border: 1px solid var(--portfolio-line);
+  border-radius: 8px;
+  font: 550 13px/1.4 var(--portfolio-font);
+}
+.companion-route .companion-dock-button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) { background: var(--portfolio-selected); color: var(--demo-link); border-color: var(--portfolio-wave); }
 .companion-route .companion-dock-button.danger { color: var(--portfolio-error); }
 .companion-route .companion-action-panel { width: min(520px,100%); padding-block: 5px; }
 .companion-route .companion-action-chip { min-height: 44px; color: var(--demo-muted); background: var(--demo-bg); border-color: var(--demo-line); }
@@ -71,6 +97,23 @@ body.companion-route::before { content: none; }
 .companion-route .companion-side-right .companion-messages { max-height: 42vh; margin: 12px 0 18px; overflow-y: auto; }
 .companion-route .companion-inspector { border-top: 1px solid var(--demo-line); }
 .companion-route .companion-inspector summary { min-height: 44px; padding-block: 10px; color: var(--demo-link); font-size: 14px; font-weight: 600; cursor: pointer; }
+/* Use the same disclosure affordance in both interactive demos. */
+:is(.companion-route .companion-inspector,.voice-demo-route .observe-detail) > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+}
+:is(.companion-route .companion-inspector,.voice-demo-route .observe-detail) > summary::-webkit-details-marker { display: none; }
+:is(.companion-route .companion-inspector,.voice-demo-route .observe-detail) > summary::before {
+  content: "";
+  flex: 0 0 0;
+  height: 0;
+  border-block: 5px solid transparent;
+  border-inline-start: 8px solid currentColor;
+}
+:is(.companion-route .companion-inspector,.voice-demo-route .observe-detail)[open] > summary::before { transform: rotate(90deg); }
+:is(.companion-route .companion-inspector,.voice-demo-route .observe-detail) > summary:hover { text-decoration: underline; text-underline-offset: 4px; }
 .companion-route .companion-inspector p { overflow-wrap: anywhere; margin: 4px 0 10px; font-size: 13px; }
 .companion-route .companion-state-list { display: flex; flex-wrap: wrap; gap: 3px; }
 .companion-route .companion-state-list li { padding: 3px 7px; }
@@ -91,6 +134,7 @@ body.companion-route::before { content: none; }
 @media (max-width: 760px) {
   :is(.voice-demo-route, .companion-route) .demo-heading { display: grid; gap: 9px; padding-bottom: 12px; }
   .voice-demo-route .voice-screen-head > div:first-child { padding-inline-end: 0; }
+  #app .demo-heading p { text-wrap: pretty; }
   .voice-demo-route .voice-stage .caller-orb { width: 160px; height: 156px; flex-basis: 156px; }
   .voice-demo-route .voice-observe-panel .architecture-pipeline { grid-auto-columns: auto; grid-template-rows: none; }
   .companion-route .companion-avatar-window { width: min(290px, 100%); height: clamp(160px, 27svh, 240px); }

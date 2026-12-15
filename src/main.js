@@ -5,6 +5,7 @@ import './portfolio.css';
 import { accessBadge, accessLegend, appLauncher, applicationLinks, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
+import { companionLabel, voiceSessionLabels } from './session-labels.js';
 import { visibleControl } from './visible-control.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
@@ -155,7 +156,7 @@ const brandName = '冯良泽 · AI 产品经理';
 let activePage = '';
 const companionGreeting = '你好，我是小满。试着发“挥手”或“比心”，也可以问我会什么。';
 const newCompanionState = () => ({
-  status: 'idle', connected: false, mic: false, micAvailable: false, subtitles: true,
+  status: 'idle', connected: false, mic: false, micAvailable: false, subtitles: true, narration: false,
   actionOpen: true, sessionId: '', latency: null, rtcMs: null, subtitleUser: '',
   subtitleAssistant: companionGreeting, messages: [], events: [], action: 'idle',
   input: '', mode: 'sandbox', notice: '', actions: [], hasVideo: false, suppressMedia: false,
@@ -170,7 +171,7 @@ let companionFrameRequest;
 let onCompanionRoute = false;
 
 function playCompanionSpeech(text) {
-  if (!text || !window.speechSynthesis) return;
+  if (!companionState.narration || !text || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const session = companionState;
@@ -182,6 +183,8 @@ function playCompanionSpeech(text) {
   };
   utterance.onerror = ({ error }) => {
     if (companionState === session && session.status !== 'ended' && !['canceled', 'interrupted'].includes(error)) {
+      session.narration = false;
+      session.notice = '此浏览器暂时无法朗读，可以继续使用文字和字幕。';
       companionEvent('browser_tts_error', '浏览器语音播报不可用', 'orange');
       companionRender();
     }
@@ -195,6 +198,7 @@ function startCompanionSandbox(notice = '') {
     responseDelayMs: 220,
     actionDelayMs: 480,
     onEvent: ({ type, data }) => {
+      if (!companionState.narration && (type === 'tts_started' || type === 'speaking')) return;
       companionEvent(type, data.label || data.text || data.reason || '本地模拟', 'rose');
       if (type === 'tts_started') playCompanionSpeech(data.text);
       if (type === 'action_completed' && !data.fromChat) {
@@ -222,9 +226,6 @@ function shell(content) {
   return pageShell(content, activePage);
 }
 
-function companionStatusLabel() {
-  return { idle: '待机', listening: '聆听中', thinking: '思考中', speaking: '讲话中', ended: '已结束' }[companionState.status];
-}
 function companionEvent(type, label, tone = 'rose') {
   companionState.events.unshift({ time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), type, label, tone });
   companionState.events = companionState.events.slice(0, 16);
@@ -233,38 +234,39 @@ function companionRenderMessage(role, text) {
   return '<div class="companion-message ' + role + '"><span>' + (role === 'user' ? '你' : '小满') + '</span><p>' + esc(text) + '</p></div>';
 }
 function companionView() {
-  const { mode, connected, status, micAvailable, mic, action, actionOpen, subtitles, hasVideo, suppressMedia } = companionState;
+  const { mode, connected, status, micAvailable, mic, narration, action, actionOpen, subtitles, hasVideo, suppressMedia } = companionState;
   const live = mode === 'live';
   const connecting = mode === 'connecting';
-  const label = live ? 'MYNAH · WEBRTC' : connecting ? 'MYNAH · 连接中' : 'SANDBOX / SIMULATED';
+  const label = live ? 'MYNAH · WEBRTC' : connecting ? 'MYNAH · 连接中' : '文字模拟';
   const actions = live ? companionState.actions.map((id) => ({ id, label: COMPANION_ACTIONS.find((item) => item.id === id)?.label || id })) : COMPANION_ACTIONS;
   const disabled = connected ? '' : ' disabled';
   const actionButtons = actions.map(({ id, label }) => '<button type="button" class="companion-action-chip' + (action === id ? ' active' : '') + '" data-companion-action="' + esc(id) + '"' + disabled + '>' + esc(label) + '</button>').join('');
   const events = companionState.events.map((event) => '<li><time>' + esc(event.time) + '</time><b class="companion-event-dot ' + esc(event.tone) + '"></b><span><strong>' + esc(event.type) + '</strong>' + esc(event.label) + '</span></li>').join('');
   const messages = companionState.messages.slice(-8).map((message) => companionRenderMessage(message.role, message.text)).join('');
   const latency = companionState.latency == null ? '等待首轮回复' : companionState.latency + ' ms';
-  const statusLabel = connecting ? '正在连接' : companionStatusLabel();
+  const statusLabel = connecting ? '正在连接' : companionLabel(companionState);
   const rtc = live ? '<span>建连 <b>' + companionState.rtcMs + ' ms</b></span>' : '';
   const liveButton = companionConfig.endpoint && (!live || status === 'ended') && !connecting ? '<button type="button" class="companion-action-chip" data-companion-live>连接 Mynah</button>' : '';
-  const sandboxButton = live || connecting || status === 'ended' ? '<button type="button" class="companion-action-chip" data-companion-sandbox>启动 Sandbox</button>' : '';
+  const restart = !live && !connecting && status === 'ended';
+  const sandboxButton = live || connecting ? '<button type="button" class="companion-action-chip" data-companion-sandbox>重新开始模拟</button>' : '';
   const micDisabled = !connected || (live && !micAvailable) ? ' disabled' : '';
   const stageBadge = !live && actions.find(({ id }) => id === action)?.label || statusLabel;
   const avatarClass = ['companion-avatar-window', status, live ? 'mynah' : '', hasVideo ? 'media-ready' : '', suppressMedia ? 'media-suppressed' : '', live ? '' : 'action-' + action].join(' ');
   const modeStatus = `<div class="companion-topbar-status" data-companion-ui="status">
     <span class="companion-mode-chip">${label}</span>
-    <span class="companion-connection"><i></i>${connected ? (live ? 'WebRTC 已连接' : '模拟会话已启动') : statusLabel}</span>
+    <span class="companion-connection"><i></i>${connected ? (live ? 'WebRTC 已连接' : mic ? '麦克风已开启' : '麦克风未开启') : statusLabel}</span>
     ${liveButton}${sandboxButton}</div>`;
   const session = `<details class="companion-inspector"><summary>会话状态与时延</summary>
-    <div data-companion-ui="session"><p>${esc(companionState.sessionId || '尚未建立')} · ${live ? 'Mynah WebRTC' : connecting ? '正在连接 Mynah' : '浏览器 Sandbox'}</p>
+    <div data-companion-ui="session"><p>${esc(companionState.sessionId || '尚未建立')} · ${live ? 'Mynah WebRTC' : connecting ? '正在连接 Mynah' : '本机模拟'}</p>
       <p>${live ? '首条回复字幕' : '本机模拟用时（含预设等待）'}　${latency} ${rtc}</p>
-      <ol class="companion-state-list">${[['idle','待机'],['listening','聆听'],['thinking','思考'],['speaking','播报'],['ended','结束']].map(([id, name]) => `<li class="${status === id ? 'active' : ''}">${name}</li>`).join('')}</ol>
+      <ol class="companion-state-list">${[['idle','待机'],['listening',mic ? '聆听' : '等待消息'],['thinking','思考'],['speaking',live || narration ? '播报' : '回复'],['ended','结束']].map(([id, name]) => `<li class="${status === id ? 'active' : ''}">${name}</li>`).join('')}</ol>
     </div></details>`;
   const form = `<div class="companion-input-row">
-    <input data-companion-input aria-label="输入给小满的消息" value="${esc(companionState.input)}" placeholder="${live ? '给小满发消息' : '给小满发一句话'}" maxlength="500"${disabled}>
+    <input data-companion-input aria-label="输入给小满的消息" value="${esc(companionState.input)}" placeholder="${restart ? '本次会话已结束' : live ? '给小满发消息' : '给小满发一句话'}" maxlength="500"${disabled}>
     <button type="button" data-companion-send${disabled}>发送</button></div>`;
   return shell(`<section class="companion-stage section-pad" data-companion-status="${status}" data-companion-mode="${mode}">
     ${demoReturn(companionProject.id, companionProject.productTitle)}
-    <header class="companion-topbar demo-heading"><div><h1 class="portfolio-page-title">小满数字人</h1><p>发一句消息，再切换一个动作，观察字幕和舞台的变化。</p></div>${modeStatus}</header>
+    <header class="companion-topbar demo-heading"><div><h1 class="portfolio-page-title">小满数字人</h1><p>给小满发一句话，或选个动作，看看她怎么回应。</p></div>${modeStatus}</header>
     <div class="companion-workspace">
       <section class="companion-center" aria-label="数字人互动舞台">
         <div class="companion-window-head" data-companion-ui="stage-status"><span>小满</span><span>${statusLabel}</span></div>
@@ -274,27 +276,29 @@ function companionView() {
           <div class="companion-avatar-badge" data-companion-ui="badge"><b>${stageBadge}</b></div><div class="companion-breath-indicator"><i></i><i></i><i></i></div>
         </div>
         ${form}
-        <div class="companion-floating-dock" data-companion-ui="dock">
-          <button type="button" class="companion-dock-button${mic ? ' active' : ''}" data-companion-mic aria-label="${mic ? '关闭麦克风' : '开启麦克风'}" aria-pressed="${mic}"${micDisabled}>⌁<small>麦克风</small></button>
-          <button type="button" class="companion-dock-button" data-companion-action-toggle aria-controls="companion-actions" aria-expanded="${actionOpen}" aria-label="动作">✦<small>动作</small></button>
-          <button type="button" class="companion-dock-button" data-companion-subtitles aria-pressed="${subtitles}" aria-label="字幕">文<small>字幕</small></button>
-          ${live ? '<button type="button" class="companion-dock-button" data-companion-interrupt aria-label="打断小满">Ⅱ<small>打断</small></button>' : ''}
-          <button type="button" class="companion-dock-button danger" data-companion-hangup aria-label="结束会话"${connected || connecting ? '' : ' disabled'}>×<small>结束</small></button>
+        <div class="companion-floating-dock" data-companion-ui="dock" role="group" aria-label="互动设置">
+          ${restart ? '<button type="button" class="companion-dock-button" data-companion-sandbox>重新开始模拟</button>' : `
+          <button type="button" class="companion-dock-button${mic ? ' active' : ''}" data-companion-mic aria-label="${mic ? '关闭麦克风' : '开启麦克风'}" aria-pressed="${mic}"${micDisabled}>${mic ? "关麦" : "开麦"}</button>
+          <button type="button" class="companion-dock-button" data-companion-action-toggle aria-controls="companion-actions" aria-expanded="${actionOpen}" aria-label="动作">动作</button>
+          <button type="button" class="companion-dock-button" data-companion-subtitles aria-pressed="${subtitles}" aria-label="字幕">字幕${subtitles ? '开' : '关'}</button>
+          ${!live && !connecting && window.speechSynthesis ? `<button type="button" class="companion-dock-button" data-companion-narration aria-label="朗读回复" aria-pressed="${narration}"${disabled}>朗读${narration ? '开' : '关'}</button>` : ''}
+          ${live ? '<button type="button" class="companion-dock-button" data-companion-interrupt aria-label="打断小满">打断</button>' : ''}
+          <button type="button" class="companion-dock-button danger" data-companion-hangup aria-label="结束会话"${connected || connecting ? '' : ' disabled'}>结束</button>`}
         </div>
-        <div class="companion-action-panel" id="companion-actions" data-companion-ui="actions"${actionOpen ? '' : ' hidden'}>
+        <div class="companion-action-panel" id="companion-actions" data-companion-ui="actions"${actionOpen && !restart ? '' : ' hidden'}>
           <div class="companion-panel-label">${live ? '动作指令' : '模拟动作'}</div>
           <div class="companion-actions-grid">${actionButtons || '<small>当前角色没有可用动作。</small>'}</div></div>
-        <div class="companion-subtitles" data-companion-ui="subtitles"${subtitles ? '' : ' hidden'} aria-live="polite">
-          <div class="companion-subtitle-row user"><span>你</span><p>${esc(companionState.subtitleUser || '可以说话，也可以打字。')}</p></div>
+        <div class="companion-subtitles" data-companion-ui="subtitles"${subtitles && !restart ? '' : ' hidden'} aria-live="polite">
+          <div class="companion-subtitle-row user"><span>你</span><p>${esc(companionState.subtitleUser || (mic ? '请说话，或直接打字。' : '请打字，或点击「开麦」说话。'))}</p></div>
           <div class="companion-subtitle-row assistant"><span>小满</span><p>${esc(companionState.subtitleAssistant || '…')}</p></div></div>
       </section>
       <aside class="companion-side companion-side-right"><div class="companion-panel-title"><h2>会话记录</h2></div>
-        <div class="companion-messages" data-companion-ui="messages">${messages}</div>
+        <div class="companion-messages" data-companion-ui="messages" role="region" aria-label="最近对话">${messages || '<p class="companion-empty">发送第一条消息后，这里会显示最近 8 条对话。</p>'}</div>
         ${session}
         <details class="companion-inspector"><summary>事件记录</summary><div class="companion-events" data-companion-ui="events"><ul>${events}</ul></div></details>
       </aside>
     </div>
-    <footer class="companion-footer" data-companion-ui="notice"><span>${esc(companionState.notice || (live ? '字幕和会话状态来自 Mynah。' : connecting ? '正在申请麦克风权限并建立 WebRTC。' : companionConfig.endpoint ? 'Sandbox 使用模拟回复与动作，语音由浏览器提供。' : 'Sandbox 展示小满的写实人像和模拟互动。实时数字人待接入云端服务。'))}</span>
+    <footer class="companion-footer" data-companion-ui="notice"><span>${esc(companionState.notice || (live ? '字幕和会话状态来自 Mynah。' : connecting ? '正在申请麦克风权限并建立 WebRTC。' : companionConfig.endpoint ? '模拟模式使用预设回复与动作，语音由浏览器提供。' : '当前使用预设回复和动作，未连接实时数字人服务。'))}</span>
     ${live && !hasVideo ? '<button type="button" class="companion-action-chip" data-companion-play>播放音视频</button>' : ''}</footer></section>`);
 }
 
@@ -370,7 +374,7 @@ function projectsView(id) {
       </article>`).join('');
     return shell(`<section class="page-intro section-pad portfolio-page">
       <header class="folio-page-head"><a class="secondary-link" href="#/">← 全部应用</a>
-        <h1>产品案例</h1><p class="folio-lede">从一个具体问题出发，看我如何选择方案、处理例外，再用实测记录验证结果。</p>
+        <h1>产品案例</h1><p class="folio-lede">先看每个产品的关键取舍和验证记录，再打开应用试一试。</p>
       </header>
       <div class="case-directory">${cards}</div>${accessLegend()}</section>`);
   }
@@ -402,6 +406,13 @@ function companionRender() {
   for (const slot of stage.querySelectorAll('[data-companion-ui]')) {
     const next = nextStage.querySelector(`[data-companion-ui="${slot.dataset.companionUi}"]`);
     if (slot.isEqualNode(next)) continue;
+    if (slot.dataset.companionUi === 'messages') {
+      // Keep the latest reply in view without pulling someone away from an older turn.
+      const atEnd = slot.scrollHeight - slot.scrollTop - slot.clientHeight < 8;
+      slot.replaceChildren(...next.childNodes);
+      if (atEnd) slot.scrollTop = slot.scrollHeight;
+      continue;
+    }
     const focused = slot.contains(document.activeElement) ? document.activeElement : null;
     const buttons = [...slot.querySelectorAll('button')];
     const index = buttons.indexOf(focused);
@@ -445,7 +456,7 @@ function stopCompanion() {
 function endCompanion() {
   stopCompanion();
   Object.assign(companionState, {
-    status: 'ended', connected: false, mic: false, hasVideo: false, suppressMedia: false, action: 'idle',
+    status: 'ended', connected: false, mic: false, narration: false, hasVideo: false, suppressMedia: false, action: 'idle',
   });
   companionEvent('ended', '会话已结束');
   companionRender();
@@ -495,7 +506,7 @@ function handleMynahEvent({ type, kind, state, message }) {
           if (!video.requestVideoFrameCallback) companionState.suppressMedia = false;
         }
       }
-      companionEvent(message.event || 'mynah', message.text || companionStatusLabel(), 'cyan');
+      companionEvent(message.event || 'mynah', message.text || companionLabel(companionState), 'cyan');
     } else if (message.status === 'start') {
       companionState.subtitleAssistant = '';
       if (companionState.messages.at(-1)?.role === 'assistant') {
@@ -534,7 +545,7 @@ async function connectCompanionLive() {
   function fallback(error) {
     if (!onCompanionRoute || companionState !== pendingSession || companionClient !== client) return;
     stopCompanion();
-    startCompanionSandbox(error.message + '。已恢复 Sandbox。');
+    startCompanionSandbox(error.message + '。已恢复文字模拟。');
     companionEvent('live_unavailable', error.message, 'orange');
     companionRender();
   }
@@ -684,6 +695,7 @@ function bindCompanionEvents() {
     if ('companionSandbox' in dataset) {
       stopCompanion();
       startCompanionSandbox();
+      input.focus({ preventScroll: true });
     }
     if ('companionMic' in dataset) companionStartMic();
     if ('companionActionToggle' in dataset) {
@@ -693,11 +705,20 @@ function bindCompanionEvents() {
         stage.querySelector('#companion-actions').scrollIntoView({ block: 'nearest' });
       }
     }
+    if ('companionNarration' in dataset) {
+      companionState.narration = !companionState.narration;
+      if (companionState.narration) playCompanionSpeech(companionState.subtitleAssistant);
+      else window.speechSynthesis?.cancel();
+      companionRender();
+    }
     if ('companionSubtitles' in dataset) {
       companionState.subtitles = !companionState.subtitles;
       companionRender();
     }
-    if ('companionHangup' in dataset) endCompanion();
+    if ('companionHangup' in dataset) {
+      endCompanion();
+      stage.querySelector('[data-companion-sandbox]')?.focus({ preventScroll: true });
+    }
     if ('companionPlay' in dataset) void video.play().catch(() => {});
     if ('companionInterrupt' in dataset) {
       suppressCompanionMedia();
@@ -713,7 +734,7 @@ function bindCompanionEvents() {
 function methodView() {
   return shell(`<section class="page-intro section-pad portfolio-page info-page">
     <header class="page-header folio-page-head"><a class="secondary-link" href="#/">← 首页</a><h1>产品方法</h1>
-      <p class="portfolio-lede folio-lede">我用两件个人作品说明怎样选择模型该做什么、怎样发现它做错了。一个发生在通话里的几秒钟，一个发生在晨报发布之前。</p>
+      <p class="portfolio-lede folio-lede">哪些判断可以交给模型，哪些需要规则或原文来约束？我用一次通话和一期晨报来说明。</p>
     </header>
     <div class="decision-list">
       <article class="decision-card" id="method-voice" tabindex="-1"><p class="decision-topic">实时语音 · 呼入客服</p>
@@ -823,7 +844,6 @@ function updateVoiceWaveform() {
   if (avatarOrb) {
     avatarOrb.style.setProperty('--voice-level', String(Math.min(1, smoothed * 5.6)));
     avatarOrb.style.setProperty('--voice-ripple', `${Math.round(1 + smoothed * 24)}px`);
-    avatarOrb.style.setProperty('--voice-tilt', `${((smoothed * 2.4) - 1.2).toFixed(2)}deg`);
     avatarOrb.style.setProperty('--voice-state-strength', state.voiceStatus === 'thinking' ? '.8' : state.voiceStatus === 'speaking' ? '1' : '.35');
   }
   if (canvas) {
@@ -997,9 +1017,10 @@ function voiceScenarioView(id) {
     captionRow('你' + (state.voicePartial ? ' · 正在转写' : ''), state.voicePartial || latestUser, '你的话会实时转写', 'user') +
     captionRow('语音助手', state.voiceTtsPartial || state.voiceTtsText, '助手的播报会在这里显示', 'assistant') + '</div>';
   const liveCaption = state.voiceSubtitleVisible && isDemo() ? demoCaptions : state.voiceSubtitleVisible ? '<div class="live-subtitle ' + (liveCaptionText ? 'has-text' : 'placeholder') + '" role="status" aria-live="polite"><span>' + liveCaptionRole + '</span><p>' + esc(liveCaptionText || '说话时，实时字幕会显示在这里') + '</p></div>' : '';
-  const transcriptPanel = state.voiceSubtitleVisible ? '<div class="voice-transcript"><div class="transcript-head"><span>' + (isDemo() ? '完整通话记录' : 'ASR / TTS TRANSCRIPT') + ' · ' + state.voiceConversation.length + ' 轮</span><b>' + state.voiceCallStatus.toUpperCase() + '</b></div><div class="transcript-layer partial"><span>实时转写（ASR）</span><p>' + esc(state.voicePartial || '等待用户说话…') + '</p></div><div class="conversation-thread" aria-live="polite">' + messages + '</div><div class="transcript-layer tts"><span>播报字幕（TTS）</span><p>' + esc(state.voiceTtsPartial || state.voiceTtsText || '等待 Agent 播报…') + '</p></div></div>' : '<div class="subtitle-hidden">字幕已隐藏。你仍可以在右侧日志与指标面板查看事件。</div>';
+  const stages = { idle:'待拨号', ringing:'来电中', connecting:'正在连接', connected:'通话中', listening:'正在听', speaking:'正在播报', thinking:'正在处理', interrupted:'播报已打断', reconnecting:'正在重连', error:'连接异常', ended:'已结束' };
+  const transcriptPanel = state.voiceSubtitleVisible ? '<div class="voice-transcript"><div class="transcript-head"><span>' + (isDemo() ? '完整通话记录' : 'ASR / TTS TRANSCRIPT') + ' · ' + state.voiceConversation.length + ' 轮</span><b>' + (stages[state.voiceCallStatus] || '待接通') + '</b></div><div class="transcript-layer partial"><span>实时转写（ASR）</span><p>' + esc(state.voicePartial || '等待用户说话…') + '</p></div><div class="conversation-thread" aria-live="polite">' + messages + '</div><div class="transcript-layer tts"><span>播报字幕（TTS）</span><p>' + esc(state.voiceTtsPartial || state.voiceTtsText || '等待语音助手播报…') + '</p></div></div>' : '<div class="subtitle-hidden">字幕已隐藏，可在会话日志中查看事件。</div>';
   const avatar = scenario.avatar || { image: '', roleCode: 'VOICE / 00', shortRole: 'Voice Agent', alt: scenario.title, accent: 'cyan', signal: 'Realtime voice' };
-  const agentAvatar = '<div class="agent-identity"><div class="agent-avatar ' + esc(avatar.accent || scenario.accent) + '"><img ' + portraitSources(avatar.image, '220px') + ' alt="' + esc(avatar.alt) + '"></div><div><b>' + esc(scenario.agentName || scenario.title) + '</b><small>' + esc(scenario.agentRole || 'Voice Agent') + '</small></div></div>';
+  const agentAvatar = '<div class="agent-identity"><div class="agent-avatar ' + esc(avatar.accent || scenario.accent) + '"><img ' + portraitSources(avatar.image, '80px') + ' alt=""></div><div><b>' + esc(scenario.agentName || scenario.title) + '</b><small>' + esc(scenario.agentRole || 'Voice Agent') + '</small></div></div>';
   const option = (value, current, label) => '<option value="' + esc(value) + '"' + (current === value ? ' selected' : '') + '>' + label + '</option>';
   const settingsDisclosure = (title, hint, body, open = false) => '<details class="settings-disclosure"' + (open ? ' open' : '') + '><summary><span>' + title + '</span><small>' + hint + '</small><b>⌄</b></summary><div class="settings-disclosure-body">' + body + '</div></details>';
   const baseSettings = '<div class="settings-stack">' +
@@ -1052,10 +1073,7 @@ function voiceScenarioView(id) {
   const tracePanel = '<details class="observe-detail trace-query-panel" data-detail-key="trace"><summary>' + (isDemo() ? '会话日志' : 'SESSION LOG QUERY') + ' <span>' + filteredTrace.length + ' / ' + traceSource.length + '</span></summary><div class="trace-query-tools"><input type="search" placeholder="搜索事件、文本或错误码" value="' + esc(state.voiceLogQuery) + '" data-voice-log-query><select data-voice-log-scope><option value="all" ' + (state.voiceLogScope === 'all' ? 'selected' : '') + '>全部事件</option><option value="partial_transcript" ' + (state.voiceLogScope === 'partial_transcript' ? 'selected' : '') + '>实时转写（ASR）</option><option value="final_transcript" ' + (state.voiceLogScope === 'final_transcript' ? 'selected' : '') + '>最终转写</option><option value="tts_text" ' + (state.voiceLogScope === 'tts_text' ? 'selected' : '') + '>播报文本（TTS）</option><option value="knowledge_hit" ' + (state.voiceLogScope === 'knowledge_hit' ? 'selected' : '') + '>知识库命中</option><option value="error" ' + (state.voiceLogScope === 'error' ? 'selected' : '') + '>错误</option></select><button type="button" class="trace-refresh" data-voice-trace-load ' + (!state.voiceSession?.sessionId ? 'disabled' : '') + '>刷新日志</button></div><div class="trace-query-status">' + esc(state.voiceTraceStatus) + ' · trace ' + esc(state.voiceSession?.traceId || '尚未建立') + '</div><ul class="voice-log trace-query-results">' + traceRows + '</ul></details>';
   const conversationArchive = '<details class="observe-detail conversation-archive" data-detail-key="archive"><summary>' + (isDemo() ? '完整对话' : 'FULL CONVERSATION') + ' <span>' + state.voiceConversation.length + ' 轮</span></summary><div class="archive-meta">按时间保留最终转写和播报</div><div class="archive-thread">' + messages + '</div></details>';
   const callActive = isDemo() ? ['connecting', 'connected'].includes(state.voiceCallStatus) || Boolean(state.voiceRoom) : ['connecting', 'connected', 'error'].includes(state.voiceCallStatus);
-  const micStatus = state.runtimeMode === 'sandbox' ? '文字演示无需麦克风' : state.voiceLocalTrack
-    ? (isDemo() && state.voiceMuted ? '麦克风已静音' : '麦克风已开启')
-    : isDemo() && state.voiceCallStatus === 'ended' ? '麦克风已关闭'
-    : state.voiceApiState.includes('microphone') ? '等待麦克风权限' : '拨号时自动申请麦克风';
+  const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
   const muteButton = callActive && state.runtimeMode !== 'sandbox' ? '<button class="call-action mute ' + (state.voiceMuted ? 'active' : '') + '" type="button" data-voice-mute aria-pressed="' + state.voiceMuted + '" aria-label="' + (state.voiceMuted ? '取消静音' : '静音') + '">' + (state.voiceMuted ? '取消静音' : '静音') + '</button>' : '';
   const endButton = callActive ? '<button class="call-action end" type="button" data-voice-end aria-label="结束通话">结束</button>' : '';
   const callButton = probingRuntime && state.runtimeMode !== 'sandbox'
@@ -1070,7 +1088,6 @@ function voiceScenarioView(id) {
     [['call','通话'], ['scenario','场景'], ['metrics','指标'], ['logs','日志']].map(([key, title]) =>
       '<button type="button" data-voice-panel="' + key + '"' + (key === selectedMobilePanel ? ' aria-current="true"' : '') + '>' + title + '</button>').join('') +
     '<button type="button" data-open-voice-settings aria-haspopup="dialog">设置</button></nav>';
-  const stages = { idle:'待拨号', ringing:'来电中', connecting:'正在连接', connected:'通话中', listening:'正在听', speaking:'正在播报', thinking:'正在处理', interrupted:'播报已打断', reconnecting:'正在重连', error:'连接异常', ended:'已结束' };
   const chipText = state.runtimeMode === 'sandbox' ? '文字演示' : isDemo() ? stages[state.voiceStatus] || stages[state.voiceCallStatus] || '待拨号' : state.voiceStatus.toUpperCase();
   const oldSettings = '<details class="voice-settings compact-settings"><summary>语音配置 <span>语言 / 音色 / 参数</span></summary>' + settings + '</details>';
   const sessionReadout = isDemo()
@@ -1112,7 +1129,7 @@ function voiceScenarioView(id) {
       ${voiceScenarios.map(item => `<a class="${item.id === scenario.id ? 'selected' : ''}" ${item.id === scenario.id ? 'aria-current="page"' : ''} href="#/apps/voice?scenario=${item.id}">${esc(item.title)}</a>`).join('')}
     </nav></div></header>`;
   return shell('<section class="voice-screen section-pad" ' + (isDemo() ? 'data-mobile-panel="' + selectedMobilePanel + '" ' : '') + 'data-direction="' + scenario.direction + '">' +
-    demoReturn(scenario.id, scenario.title) + voiceHeading + (isDemo() ? mobileNav : '') + '<div class="voice-console"><aside class="voice-context-panel"><div class="panel-title"><span>' + (isDemo() ? '场景' : 'SCENARIO') + '</span><b>' + scenario.direction.toUpperCase() + '</b></div><div class="context-intro"><span class="scenario-icon ' + esc(avatar.accent) + '"><img ' + portraitSources(avatar.image, '220px') + ' alt=""></span><div><h2>' + scenario.title + '</h2><p>' + esc(avatar.roleCode + ' · ' + avatar.signal) + '</p></div></div>' + (isDemo() ? settingsButton : '') + '<details class="observe-detail context-detail" data-detail-key="context"><summary>连接与配置</summary><div class="context-meta"><span>会话编号</span><b>' + esc(sessionLabel) + '</b><span>传输</span><b>' + (state.runtimeMode === 'sandbox' ? '本地模拟' : 'LiveKit WebRTC') + '</b><span>合成模型（TTS）</span><b>' + esc(ttsModel) + '</b><span>快模型</span><b>' + esc(fastModel) + '</b><span>核验模型</span><b>' + esc(slowModel) + '</b><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><span>音色</span><b>' + esc(displayVoice === 'default' ? isDemo() ? '场景默认' : 'server default' : displayVoice) + '</b></div></details><div class="panel-title workflow-title"><span>' + (isDemo() ? '业务流程' : 'WORKFLOW') + '</span><b>' + state.voiceStep + '/' + scenario.workflow.length + '</b></div><div class="voice-workflow compact">' + steps + '</div>' + (isDemo() ? '' : oldSettings) + detailsLink + '</aside><section class="voice-stage"><div class="stage-top"><div>' + agentAvatar + '<span class="mini-label">通话</span><b>' + (scenario.direction === 'outbound' ? '外呼流程演示（访客侧接听）' : '用户主动拨号') + '</b></div><span class="voice-state ' + state.voiceStatus + '"><i></i>' + chipText + '</span></div><div class="call-session-strip"><span>' + (state.runtimeMode === 'sandbox' ? '文字模拟' : state.voiceCallStatus === 'idle' ? '待接通' : '实时传输（WebRTC）') + '</span><b>' + (state.runtimeMode === 'sandbox' ? '本地演示' : state.voiceCallStatus === 'connected' ? '已接通' : (stages[state.voiceCallStatus] || state.voiceCallStatus)) + '</b>' + sessionReadout + '</div><div class="call-actions" role="group" aria-label="通话控制">' + callButton + '<button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="' + state.voiceSubtitleVisible + '" aria-label="' + (state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕') + '">' + (state.voiceSubtitleVisible ? '字幕开' : '字幕关') + '</button>' + muteButton + endButton + sandboxControl + '</div><small>' + micStatus + '</small>' + '<div class="caller-orb ' + state.voiceCallStatus + ' ' + state.voiceStatus + ' ' + esc(avatar.accent) + '"><canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><div class="avatar-rings" aria-hidden="true"><i></i><i></i><i></i></div><span class="avatar-aura" aria-hidden="true"></span><div class="avatar-figure"><img class="avatar-figure-image idle" ' + portraitSources(avatar.image, '220px') + ' alt="' + esc(avatar.alt) + '"><img class="avatar-figure-image speaking" ' + portraitSources(avatar.speakingImage || avatar.image, '220px') + ' alt="" aria-hidden="true"></div><span class="avatar-state-dot" aria-hidden="true"></span><span class="avatar-code">' + esc(avatar.roleCode) + '</span></div><div class="call-wave ' + state.voiceStatus + '" data-audio-state="' + state.voiceStatus + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="voice-state-caption"><span>' + esc(avatar.shortRole) + '</span><b>' + esc(avatar.signal) + '</b></div>' + liveCaption + '<strong role="status" aria-live="polite">' + callHeadline + '</strong>' + transcriptPanel + '</section>' + observation + '</div></section>' + detailPages);
+    demoReturn(scenario.id, scenario.title) + voiceHeading + (isDemo() ? mobileNav : '') + '<div class="voice-console"><aside class="voice-context-panel"><div class="panel-title"><span>' + (isDemo() ? '场景' : 'SCENARIO') + '</span><b>' + (scenario.direction === 'outbound' ? '外呼' : '呼入') + '</b></div><div class="context-intro"><span class="scenario-icon ' + esc(avatar.accent) + '"><img ' + portraitSources(avatar.image, '80px') + ' alt=""></span><div><h2>' + scenario.title + '</h2><p>' + esc(avatar.signal) + '</p></div></div>' + (isDemo() ? settingsButton : '') + '<details class="observe-detail context-detail" data-detail-key="context"><summary>连接与配置</summary><div class="context-meta"><span>会话编号</span><b>' + esc(sessionLabel) + '</b><span>传输</span><b>' + (state.runtimeMode === 'sandbox' ? '本地模拟' : 'LiveKit WebRTC') + '</b><span>合成模型（TTS）</span><b>' + esc(ttsModel) + '</b><span>快模型</span><b>' + esc(fastModel) + '</b><span>核验模型</span><b>' + esc(slowModel) + '</b><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><span>音色</span><b>' + esc(displayVoice === 'default' ? isDemo() ? '场景默认' : 'server default' : displayVoice) + '</b></div></details><div class="panel-title workflow-title"><span>' + (isDemo() ? '业务流程' : 'WORKFLOW') + '</span><b>' + state.voiceStep + '/' + scenario.workflow.length + '</b></div><div class="voice-workflow compact">' + steps + '</div>' + (isDemo() ? '' : oldSettings) + detailsLink + '</aside><section class="voice-stage"><div class="stage-top"><div>' + agentAvatar + '<span class="mini-label">通话</span><b>' + (scenario.direction === 'outbound' ? '外呼流程演示（访客侧接听）' : '用户主动拨号') + '</b></div><span class="voice-state ' + state.voiceStatus + '"><i></i>' + chipText + '</span></div><div class="call-session-strip"><span>' + transport + '</span><b>' + (state.runtimeMode === 'sandbox' ? '本地演示' : state.voiceCallStatus === 'connected' ? '已接通' : (stages[state.voiceCallStatus] || state.voiceCallStatus)) + '</b>' + sessionReadout + '</div><div class="call-actions" role="group" aria-label="通话控制">' + callButton + '<button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="' + state.voiceSubtitleVisible + '" aria-label="' + (state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕') + '">' + (state.voiceSubtitleVisible ? '字幕开' : '字幕关') + '</button>' + muteButton + endButton + sandboxControl + '</div><small>' + micStatus + '</small>' + '<div class="caller-orb ' + state.voiceCallStatus + ' ' + state.voiceStatus + ' ' + esc(avatar.accent) + '"><canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><div class="avatar-rings" aria-hidden="true"><i></i><i></i><i></i></div><span class="avatar-aura" aria-hidden="true"></span><div class="avatar-figure"><img class="avatar-figure-image idle" ' + portraitSources(avatar.image, '220px') + ' alt="' + esc(avatar.alt) + '"><img class="avatar-figure-image speaking" ' + portraitSources(avatar.speakingImage || avatar.image, '220px') + ' alt="" aria-hidden="true"></div><span class="avatar-state-dot" aria-hidden="true"></span><span class="avatar-code">' + esc(avatar.roleCode) + '</span></div><div class="call-wave ' + state.voiceStatus + '" data-audio-state="' + state.voiceStatus + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="voice-state-caption"><span>' + esc(avatar.shortRole) + '</span><b>' + esc(avatar.signal) + '</b></div>' + liveCaption + '<strong role="status" aria-live="polite">' + callHeadline + '</strong>' + transcriptPanel + '</section>' + observation + '</div></section>' + detailPages);
 }
 
 function notFoundView() { return shell('<section class="page-intro section-pad portfolio-page"><h1>找不到这个页面</h1><div class="page-actions"><a class="button primary" href="#/projects">查看案例</a><a class="text-link" href="#/">回到首页 →</a></div></section>'); }

@@ -1,4 +1,5 @@
 import './player.css';
+import { followCaptions } from './follow.js';
 import { demoReturn } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
 import { catalogue, currentIndex, estimateLines, fileUrl, lessonNumber, selection } from './catalog.js';
@@ -33,6 +34,7 @@ function bindPlayer(container, model, next) {
   const audio = query('audio');
   const captions = query('#caption-lines');
   const captionSection = query('.caption-section');
+  const tracking = followCaptions(captions, query('[data-follow-line]'));
   const toggle = query('[data-caption-toggle]');
   const decrease = query('[data-caption-size="-1"]');
   const increase = query('[data-caption-size="1"]');
@@ -54,7 +56,7 @@ function bindPlayer(container, model, next) {
     query('.caption-hint').hidden = collapsed;
     toggle.setAttribute('aria-expanded', String(!collapsed));
     toggle.textContent = collapsed ? '显示字幕' : '收起字幕';
-    if (!collapsed) keepVisible(lineButtons[currentLine], true);
+    if (!collapsed) tracking.resize();
   }
   function resize(step) {
     fontStep = Math.min(3, Math.max(0, fontStep + step));
@@ -65,7 +67,8 @@ function bindPlayer(container, model, next) {
     buttons[old]?.removeAttribute('aria-current');
     const active = buttons[current];
     active?.setAttribute('aria-current', 'true');
-    if (!active?.parentElement.matches(':focus-within')) keepVisible(active);
+    if (buttons === lineButtons) tracking.update(active);
+    else if (!active?.parentElement.matches(':focus-within')) keepVisible(active);
   }
   function sync(time) {
     const chapter = currentIndex(chapters, time);
@@ -85,9 +88,14 @@ function bindPlayer(container, model, next) {
     if (course && nextLesson) next(index + 1, true);
   });
   controls();
+  function playAt(seconds) {
+    player.play(+seconds);
+    tracking.resume();
+  }
+  query('[data-seek]').addEventListener('input', tracking.resume);
   function step(by) {
     if (course) next(index + by, !audio.paused);
-    else player.play(+chapters[selectedChapter + by].start_seconds);
+    else playAt(chapters[selectedChapter + by].start_seconds);
   }
   previous.onclick = () => step(-1);
   forward.onclick = () => step(1);
@@ -98,8 +106,8 @@ function bindPlayer(container, model, next) {
     persist('collapsed', collapsed);
     controls();
   };
-  lineButtons.forEach((button, i) => button.onclick = () => player.play(+lines[i].start_seconds));
-  chapterButtons.forEach((button, i) => button.onclick = () => player.play(+chapters[i].start_seconds));
+  lineButtons.forEach((button, i) => button.onclick = () => playAt(lines[i].start_seconds));
+  chapterButtons.forEach((button, i) => button.onclick = () => playAt(chapters[i].start_seconds));
   keepVisible(query('[data-lesson][aria-current]'), true);
   if (new URLSearchParams(location.hash.split('?')[1]).get('view') === 'transcript') {
     collapsed = false;

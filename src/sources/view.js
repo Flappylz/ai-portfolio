@@ -82,7 +82,8 @@ function captions(lines, measured) {
     <div id="caption-lines" tabindex="0" role="region" aria-label="逐句讲稿">
       ${lines.map((line, i) => `<button type="button" data-line="${i}"><span>${e(line.speaker)} · ${clock(line.start_seconds)}</span>${e(line.text)}</button>`).join('') || '<p>本集暂无分句字幕。</p>'}
     </div>
-    <p class="caption-hint">${measured ? '字幕按录音时间对齐' : '字幕和章节时间为估算值'}，点击句子即可跳转。</p>
+    <div class="caption-hint">${lines.length ? `<span>${measured ? '字幕按录音时间对齐' : '字幕和章节时间为估算值'}，点击句子即可跳转。</span>
+      <button type="button" data-follow-line aria-controls="caption-lines">定位当前句</button>` : ''}</div>
   </section>`;
 }
 
