@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-12",
+  "input": "合成普通话录音，接入真实语音服务",
+  "timing": "以点击拨号或接听为起点，单位为毫秒。rtc_to_agent_ms 指房间连通到助手加入的间隔。",
+  "runs": [
+    {
+      "scenario": "football",
+      "t_session_201_ms": 1065.6,
+      "t_rtc_connected_ms": 5150.7,
+      "t_agent_joined_ms": 6167,
+      "rtc_to_agent_ms": 1016.3,
+      "finalTranscript": "可以并开始足球人格测试。我更喜欢在球场上协作。",
+      "replyCaption": "你倾向先用沟通和配合创造机会。第二题，反击时队友位置更好，你会传球还是自己射门？",
+      "remoteAudioAttached": true,
+      "cleanup": {
+        "endStatus": 200,
+        "localInputTracks": [
+          "ended"
+        ],
+        "remoteAudioElements": 0,
+        "roomState": "disconnected",
+        "rtcPeers": [
+          "closed"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-05",
+  "fixture": "Mynah cored，本机固定测试画面和音频",
+  "video": "VP8 320×400",
+  "audio": "Opus",
+  "connection_ms": 174,
+  "mute": true,
+  "unmute": true,
+  "cleanup": {
+    "mic": "ended",
+    "peer": "closed",
+    "src": null,
+    "stage": "ended"
+  },
+  "pending": [
+    "模型驱动唇形",
+    "真实语音连续回复",
+    "语义打断"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-12",
+  "input": "合成普通话录音，接入真实语音服务",
+  "timing": "以点击拨号或接听为起点，单位为毫秒。rtc_to_agent_ms 指房间连通到助手加入的间隔。",
+  "runs": [
+    {
+      "scenario": "carrier",
+      "t_session_201_ms": 1047.2,
+      "t_rtc_connected_ms": 3400.8,
+      "t_agent_joined_ms": 4365.3,
+      "rtc_to_agent_ms": 964.5,
+      "finalTranscript": "你好，我想了解一下家庭宽带有什么套餐？",
+      "replyCaption": "具体套餐和资费需要通过运营商系统确认，目前没有可核验的套餐清单。你想了解哪家运营商、哪个城市的家庭宽带？",
+      "remoteAudioAttached": true,
+      "cleanup": {
+        "endStatus": 200,
+        "localInputTracks": [
+          "ended"
+        ],
+        "remoteAudioElements": 0,
+        "roomState": "disconnected",
+        "rtcPeers": [
+          "closed"
+        ]
+      }
+    },
+    {
+      "scenario": "carrier",
+      "t_session_201_ms": 1021.1,
+      "t_rtc_connected_ms": 3800.1,
+      "t_agent_joined_ms": 4408.3,
+      "rtc_to_agent_ms": 608.2,
+      "finalTranscript": "你好，我想了解一下家庭宽带有什么套餐？",
+      "replyCaption": "具体有哪些套餐和价格，需要接入运营商业务系统才能确认。你想办哪个运营商、哪个城市的宽带？",
+      "remoteAudioAttached": true,
+      "cleanup": {
+        "endStatus": 200,
+        "localInputTracks": [
+          "ended"
+        ],
+        "remoteAudioElements": 0,
+        "roomState": "disconnected",
+        "rtcPeers": [
+          "closed"
+        ]
+      }
+    }
+  ]
+}

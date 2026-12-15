@@ -1,5 +1,5 @@
 /**
- * Browser-only companion runtime used when the Vidu adapter is not configured.
+ * Browser-only companion runtime used for the portfolio Sandbox.
  *
  * The module deliberately does not own audio playback. A caller may use the
  * browser SpeechSynthesis API (or another player) when it receives `tts_*`
@@ -24,7 +24,19 @@ export const COMPANION_ACTIONS = Object.freeze([
   { id: 'nod', label: '点头', response: '嗯，我记住了。' },
 ]);
 
-const DEFAULT_REPLY = '我听到了。这里是 Sandbox 演示，会把对话、动作和运行事件完整记录下来。';
+const DEFAULT_REPLY = '这句话我还不会回答。这里用的是本机规则，可以问“你能做什么”，或直接发“挥手”。';
+
+function localReply(input) {
+  const command = input.replace(/^(?:小满[，, ]*)?(?:请你?|帮我|来个)?/, '').replace(/(?:一下|吧|好吗|可以吗|[。！？，!? ])+$/, '');
+  const action = COMPANION_ACTIONS.find(item => item.label === command);
+  if (action) return { text: action.response, action };
+  if (/能做什么|会什么|动作|怎么玩|帮助/.test(input)) {
+    return { text: '可以直接发动作名称让我试试。我会' + COMPANION_ACTIONS.map(item => item.label).join('、') + '。' };
+  }
+  if (/你好|您好|你是谁|嗨|hello/i.test(input)) return { text: '你好，我是小满。给我发“比心”，看看动作和字幕怎么一起变化。' };
+  if (/谢谢|再见|拜拜/.test(input)) return { text: '很高兴和你见面，下次再聊。' };
+  return { text: DEFAULT_REPLY };
+}
 const MAX_MESSAGES = 80;
 const MAX_EVENTS = 160;
 
@@ -81,7 +93,7 @@ export function createCompanionSandbox(options = {}) {
 
   const sessionId = id('cmp');
   const traceId = id('trace');
-  const timers = new Set();
+  const timers = new Map();
   let actionRunning = false;
   let destroyed = false;
   let replySequence = 0;
@@ -137,13 +149,21 @@ export function createCompanionSandbox(options = {}) {
     publish();
   };
 
-  const schedule = (callback, delay) => {
+  const schedule = (callback, delay, onCancel) => {
     const timer = setTimeout(() => {
       timers.delete(timer);
       callback();
     }, Math.max(0, Number(delay) || 0));
-    timers.add(timer);
+    timers.set(timer, onCancel);
     return timer;
+  };
+
+  const clearTimers = () => {
+    for (const [timer, onCancel] of timers) {
+      clearTimeout(timer);
+      onCancel?.();
+    }
+    timers.clear();
   };
 
   const appendMessage = (role, text, extra = {}) => {
@@ -162,7 +182,7 @@ export function createCompanionSandbox(options = {}) {
     publish();
     emit('action_started', { actionId: next.id, label: next.label });
     schedule(() => {
-      emit('action_completed', { actionId: next.id, label: next.label });
+      emit('action_completed', { actionId: next.id, label: next.label, fromChat: next.fromChat });
       state.currentAction = null;
       actionRunning = false;
       publish();
@@ -177,7 +197,7 @@ export function createCompanionSandbox(options = {}) {
       state.startedAt = new Date().toISOString();
       state.connected = true;
       emit('session_created', { mode: 'sandbox', transport: state.transport });
-      emit('sandbox_ready', { reason: 'VIDU credentials are not required for Sandbox' });
+      emit('sandbox_ready', { reason: '无需密钥的本地模拟会话' });
       setStatus(COMPANION_STATUS.LISTENING, 'session ready');
       emit('listening', { source: 'sandbox' });
     }
@@ -187,6 +207,7 @@ export function createCompanionSandbox(options = {}) {
   const chat = async (text) => {
     if (destroyed) throw new Error('Companion Sandbox has been destroyed');
     await startSession();
+    if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
     const input = String(text ?? '').trim();
     if (!input) return clone(state);
     const started = now();
@@ -199,18 +220,15 @@ export function createCompanionSandbox(options = {}) {
     setStatus(COMPANION_STATUS.THINKING, 'sandbox reply generation');
     emit('thinking_started', { model: 'sandbox-reply' });
 
-    const generated = await new Promise((resolve) => {
-      schedule(async () => {
-        const reply = replyGenerator ? await replyGenerator(input, clone(state)) : DEFAULT_REPLY;
-        resolve(String(reply || DEFAULT_REPLY));
-      }, responseDelayMs);
-    });
+    await new Promise((resolve) => schedule(resolve, responseDelayMs, resolve));
+    if (destroyed || sequence !== replySequence) return clone(state);
+    const reply = replyGenerator ? { text: await replyGenerator(input, clone(state)) } : localReply(input);
+    const generated = String(reply.text || DEFAULT_REPLY);
     if (destroyed || sequence !== replySequence) return clone(state);
 
     state.firstTokenLatencyMs = now() - started;
-    emit('knowledge_hit', { source: 'sandbox-demo-kb', confidence: 1, simulated: true });
+    if (reply.action) queueAction(reply.action, true);
     emit('tts_started', { model: 'browser-speechSynthesis', voice: 'caller-selected', text: generated });
-    emit('tts_first_byte', { latencyMs: state.firstTokenLatencyMs });
     setStatus(COMPANION_STATUS.SPEAKING, 'reply audio ready');
     appendMessage('assistant', generated, { phase: 'final' });
     emit('assistant_transcript', { role: 'assistant', text: generated, phase: 'final' });
@@ -218,16 +236,16 @@ export function createCompanionSandbox(options = {}) {
     // The caller owns actual speech playback; this timer only models the
     // speaking window so the avatar can return to listening in a predictable way.
     schedule(() => {
-      if (destroyed || state.status === COMPANION_STATUS.ENDED) return;
+      if (destroyed || sequence !== replySequence || state.status === COMPANION_STATUS.ENDED) return;
       setStatus(COMPANION_STATUS.LISTENING, 'reply complete');
       emit('listening', { source: 'sandbox' });
     }, Math.min(1400, Math.max(280, generated.length * 28)));
     return clone(state);
   };
 
-  const queueAction = (action) => {
+  const queueAction = (action, fromChat = false) => {
     if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
-    const next = actionFor(action);
+    const next = { ...actionFor(action), fromChat };
     state.actionQueue = [...state.actionQueue, next];
     emit('action_queued', { actionId: next.id, label: next.label });
     processActions();
@@ -257,12 +275,12 @@ export function createCompanionSandbox(options = {}) {
 
   const endSession = () => {
     if (destroyed || state.status === COMPANION_STATUS.ENDED) return clone(state);
-    for (const timer of timers) clearTimeout(timer);
-    timers.clear();
+    clearTimers();
     replySequence += 1;
     state.connected = false;
     state.currentAction = null;
     state.actionQueue = [];
+    actionRunning = false;
     state.endedAt = new Date().toISOString();
     setStatus(COMPANION_STATUS.ENDED, 'user ended Sandbox session');
     emit('ended', { reason: 'user_hangup' });
@@ -287,8 +305,7 @@ export function createCompanionSandbox(options = {}) {
   };
 
   const destroy = () => {
-    for (const timer of timers) clearTimeout(timer);
-    timers.clear();
+    clearTimers();
     destroyed = true;
   };
 

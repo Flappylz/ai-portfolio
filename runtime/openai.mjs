@@ -29,6 +29,8 @@ function outputText(payload) {
   return parts.filter((item) => item?.type === 'output_text').map((item) => item.text || '').join('').trim();
 }
 
+export { config as getOpenAIConfig, outputText as getOpenAIOutputText };
+
 export async function probeOpenAI({ generation = false, timeoutMs = defaultTimeoutMs } = {}) {
   const { apiKey, baseUrl, model } = config();
   if (!apiKey) return { configured: false, verified: false, status: null, code: 'MISSING_SECRET' };

@@ -34,11 +34,13 @@ jobs:
         run: npm ci
 
       - name: Check
-        run: npm run check
+        run: npm run check && npm run companion:check
 
       - name: Build
+        # Publish the labeled simulator only. Live avatar verification is separate.
         env:
-          VITE_COMPANION_RUNTIME_URL: https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/companion
+          VITE_MYNAH_URL: ''
+          VITE_MYNAH_CHANNEL: ''
         run: npm run build
 
       - name: Configure Pages

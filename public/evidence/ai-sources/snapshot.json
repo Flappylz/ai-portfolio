@@ -1,0 +1,225 @@
+{
+  "note": "2026 年 12 月 15 日单期快照。最新节目见公开播放器。",
+  "latest": "https://ai-big-bang.760871196.workers.dev/",
+  "evidence": {
+    "manifest": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/manifest.json",
+    "overview": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/overview.json"
+  },
+  "week": "2026-12-15",
+  "cadence": "daily",
+  "generated_at": "2026-12-15T06:47:52.670Z",
+  "window": {
+    "from": "2026-12-13",
+    "to": "2026-12-15",
+    "timezone": "Asia/Riyadh"
+  },
+  "registry_source_count": 23,
+  "active_source_count": 15,
+  "source_status_counts": {
+    "ok": 12,
+    "watchlist_only": 3,
+    "deferred": 8
+  },
+  "ok_platform_counts": {
+    "youtube": 9,
+    "bilibili": 3
+  },
+  "included_item_count": 12,
+  "background_item_count": 0,
+  "audio_duration": 408.74,
+  "editorial": {
+    "model": "gpt-6.2-sol",
+    "digest": "model",
+    "script": "model",
+    "brief": "editor_reviewed"
+  },
+  "audio": {
+    "status": "elevenlabs_dialogue",
+    "engine": "elevenlabs",
+    "model": "eleven_v4",
+    "voices": [
+      "Shirley Wong · 北京普通话",
+      "Anzhao · 北京普通话"
+    ],
+    "turns": 29,
+    "chunks": 29,
+    "duration": 408.74,
+    "timing_mode": "measured_turns",
+    "loudness": {
+      "integrated_lufs": -16.9,
+      "true_peak_dbtp": -1.56,
+      "target_lufs": -16,
+      "target_peak_dbtp": -1.7
+    }
+  },
+  "artifacts": [
+    "digest.md",
+    "script.md",
+    "podcast.mp3",
+    "deck.pptx",
+    "deck.pdf",
+    "sources.csv",
+    "coverage.md"
+  ],
+  "artifact_urls": {
+    "digest.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/digest.md",
+    "script.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/script.md",
+    "podcast.mp3": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/podcast.mp3",
+    "deck.pptx": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pptx",
+    "deck.pdf": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pdf",
+    "sources.csv": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/sources.csv",
+    "coverage.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/coverage.md"
+  },
+  "sources": [
+    {
+      "source_name": "Lenny's Podcast",
+      "platform": "youtube",
+      "title": "A grounding conversation on what AI is not changing | Jeff Patton",
+      "url": "https://www.youtube.com/watch?v=asPA1ke_c8c",
+      "published_at": "2026-12-13"
+    },
+    {
+      "source_name": "The MAD Podcast with Matt Turck",
+      "platform": "youtube",
+      "title": "Why Bragging About Your 50 AI Agents Misses the Point #ai #podcast",
+      "url": "https://www.youtube.com/watch?v=FXWGlTYn-mE",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "The MAD Podcast with Matt Turck",
+      "platform": "youtube",
+      "title": "\"Coding Was Actually Never the Hard Part of Software Development\" #ai #podcast",
+      "url": "https://www.youtube.com/watch?v=Rqwsy98RS3k",
+      "published_at": "2026-12-13"
+    },
+    {
+      "source_name": "Latent Space",
+      "platform": "youtube",
+      "title": "⚡ How Silicon Valley Fakes Its Numbers — Jessy Huang",
+      "url": "https://www.youtube.com/watch?v=c6005rsvdAg",
+      "published_at": "2026-12-13"
+    },
+    {
+      "source_name": "Ripster, Tenet Trade Group",
+      "platform": "youtube",
+      "title": "Trading $META $664 Flag Breakout Long & $RH 10 AM Fade",
+      "url": "https://www.youtube.com/watch?v=LohYau_s6mM",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "Ripster, Tenet Trade Group",
+      "platform": "youtube",
+      "title": "How to Trade Chop Into Trend: $SPY, $QQQ & VIX 25 Strategy ($AVGO +$20/Share)",
+      "url": "https://www.youtube.com/watch?v=Iv-hX1pmFdk",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "Ripster, Tenet Trade Group",
+      "platform": "youtube",
+      "title": "How To Turn Market Chop Into High-Probability Trading Opportunities #SPY #QQQ",
+      "url": "https://www.youtube.com/watch?v=_WZ9VI9Xc88",
+      "published_at": "2026-12-13"
+    },
+    {
+      "source_name": "a16z",
+      "platform": "youtube",
+      "title": "Nobody could explain the quote, so Adam Neumann priced it himself",
+      "url": "https://www.youtube.com/watch?v=UD5QSH03xqE",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "a16z",
+      "platform": "youtube",
+      "title": "Not taking no for an answer",
+      "url": "https://www.youtube.com/watch?v=xkNcpnwD8zE",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "a16z",
+      "platform": "youtube",
+      "title": "Reid Hoffman on How AI Will Reach the Rest of the Economy",
+      "url": "https://www.youtube.com/watch?v=-UcrbIE1Mu0",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "Dwarkesh Patel",
+      "platform": "youtube",
+      "title": "What will AI actually look like next year?",
+      "url": "https://www.youtube.com/watch?v=-8I-Vfmd66Q",
+      "published_at": "2026-12-14"
+    },
+    {
+      "source_name": "同济子豪兄",
+      "platform": "bilibili",
+      "title": "盘点地瓜机器人黑客松，25个硬件创客项目",
+      "url": "https://www.bilibili.com/video/BV1dACXzAEDV",
+      "published_at": "2026-12-14"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "chapter-1",
+      "index": 1,
+      "title": "一个漂亮的数字能证明什么？",
+      "subtitle": "开场",
+      "start_seconds": 0,
+      "end_seconds": 25.8,
+      "timing_mode": "measured_turns"
+    },
+    {
+      "id": "chapter-2",
+      "index": 2,
+      "title": "假如客服 20 秒就回复，问题解决了吗？",
+      "subtitle": "Lenny’s Podcast、The MAD Podcast",
+      "start_seconds": 25.8,
+      "end_seconds": 107,
+      "timing_mode": "measured_turns"
+    },
+    {
+      "id": "chapter-3",
+      "index": 3,
+      "title": "从硬件演示到同事独立使用",
+      "subtitle": "同济子豪兄、a16z、The MAD Podcast、Dwarkesh Patel",
+      "start_seconds": 107,
+      "end_seconds": 205.14,
+      "timing_mode": "measured_turns"
+    },
+    {
+      "id": "chapter-4",
+      "index": 4,
+      "title": "拆一笔报价，再看全年收入",
+      "subtitle": "a16z、Latent Space",
+      "start_seconds": 205.14,
+      "end_seconds": 297.6,
+      "timing_mode": "measured_turns"
+    },
+    {
+      "id": "chapter-5",
+      "index": 5,
+      "title": "遮住走势图的后半段，还会怎么判断？",
+      "subtitle": "Ripster, Tenet Trade Group",
+      "start_seconds": 297.6,
+      "end_seconds": 380.92,
+      "timing_mode": "measured_turns"
+    },
+    {
+      "id": "chapter-6",
+      "index": 6,
+      "title": "早餐后可以做的三件事",
+      "subtitle": "重复求助、实际回款和纸面复盘",
+      "start_seconds": 380.92,
+      "end_seconds": 408.74,
+      "timing_mode": "measured_turns"
+    }
+  ],
+  "coverage_counts": {
+    "read_ok": 12,
+    "failed": 0,
+    "watchlist_only": 3,
+    "deferred": 8,
+    "included_youtube": 11,
+    "included_bilibili": 1,
+    "new_since_previous": 8,
+    "overlap_with_previous": 4
+  }
+}

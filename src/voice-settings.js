@@ -1,3 +1,6 @@
+import { defaultSystemPrompt } from './voice-defaults.js';
+export { newVoiceSettings } from './voice-defaults.js';
+
 const fallbackLanguages = [
   ['en', 'English'], ['zh', '中文'], ['ja', '日本語'], ['de', 'Deutsch'], ['hi', 'हिन्दी'],
   ['fr', 'Français'], ['ko', '한국어'], ['pt', 'Português'], ['it', 'Italiano'], ['es', 'Español'],
@@ -17,8 +20,6 @@ const fallbackModels = {
     capabilities: { stability: true, similarity: true, style: false, speed: true, speakerBoost: true, chunkSchedule: true, autoMode: true, ssml: true, pronunciationDictionaries: true }
   }]
 };
-
-const defaultSystemPrompt = '你是一个交付级 Voice Agent。回答短、自然、可打断。先直接回应用户当前问题，无法确认时明确说明并提出一个具体澄清问题。';
 
 // These are public ElevenLabs voice IDs. They make the selector immediately
 // usable while the live catalog is loading or temporarily unavailable.
@@ -40,58 +41,6 @@ const languageName = new Intl.DisplayNames(['zh-CN'], { type: 'language' });
 const localeName = (language) => {
   try { return languageName.of(language.code) || language.name; }
   catch { return language.name; }
-};
-
-export const newVoiceSettings = {
-  interactionType: 'voice_call',
-  vad: 'silero_vad',
-  bargeIn: 'server_vad',
-  noiseReduction: true,
-  groundedFastPath: true,
-  fastReasoningEffort: 'low',
-  slowReasoningEffort: 'low',
-  fastMaxOutputTokens: 512,
-  slowMaxOutputTokens: 1024,
-  fastUseWebSocket: true,
-  slowUseWebSocket: true,
-  fastParallelToolCalls: true,
-  slowParallelToolCalls: true,
-  fastServiceTier: 'default',
-  slowServiceTier: 'default',
-  systemPrompt: defaultSystemPrompt,
-  fastTemperature: 1,
-  slowTemperature: 1,
-  deepTimeoutMs: 5000,
-  speculativeLookup: true,
-  asrLanguage: 'auto',
-  asrPrompt: '',
-  asrKeyterms: '',
-  asrNoiseReductionType: 'near_field',
-  asrSampleRate: 16000,
-  asrChunkMs: 100,
-  asrIncludeTimestamps: false,
-  ttsLanguage: 'auto',
-  enableSsmlParsing: false,
-  applyTextNormalization: 'auto',
-  applyLanguageTextNormalization: false,
-  preferredAlignment: 'original',
-  pronunciationDictionaries: [],
-  ttsInactivityTimeoutSec: 60,
-  useSpeakerBoost: false,
-  autoMode: false,
-  vadMinSilenceMs: 370,
-  vadMinSpeechMs: 100,
-  vadThreshold: 0.5,
-  vadPrefixPaddingMs: 500,
-  endpointMinMs: 100,
-  endpointMaxMs: 2000,
-  interruptionMinMs: 500,
-  interruptionMinWords: 0,
-  silenceStrategy: false,
-  hangupStrategy: false,
-  userAwayTimeoutSec: 18,
-  allowInterruption: true,
-  maxCallTime: 1800
 };
 
 export function createVoiceSettings({ endpoint, read, change, scenario, defaultVoiceId = () => 'default' }) {

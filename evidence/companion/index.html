@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0d1923">
+    <title>小满的音视频验收 · 冯良泽</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <script type="module" src="/src/record-page.js"></script>
+  </head>
+  <body class="mission-control-route">
+    <div id="app">
+      <a class="skip-link" href="#main-content">跳至正文</a>
+      <main id="main-content" tabindex="-1">
+        <article class="section-pad portfolio-page record-page">
+          <header class="folio-page-head">
+            <div class="case-nav"><a class="case-back" href="../../#/projects/companion">← 返回案例</a><span>2026.12.05 · 数字人</span></div>
+            <h1>小满的音视频验收</h1>
+            <p class="folio-lede">在本机浏览器和 Mynah 服务之间传输固定画面与测试音频。先验证连接、打断和释放资源，再决定是否开放真人可用的语音回合。</p>
+          </header>
+          <dl class="record-stats">
+            <div><dt>本机建连样本</dt><dd>1 次</dd></div>
+            <div><dt>建连耗时</dt><dd>174 毫秒</dd></div>
+            <div><dt>接收视频尺寸</dt><dd>320 × 400</dd></div>
+          </dl>
+          <div class="record-notes">
+            <section>
+              <h2>已经验证</h2>
+              <p>浏览器收到 Opus 音频和 VP8 视频。触发动作时，待机画面切换到测试片段。发出打断后立即静音并隐藏讲话画面，收到待机帧后恢复。挂断后麦克风音轨结束、连接关闭、播放器清空。</p>
+            </section>
+            <section>
+              <h2>开放真实体验前还要验证什么</h2>
+              <p>固定色块和测试音频只能验证传输。仍需用真实模型验证语音驱动的口型、连续对话和语义打断。作品集目前开放文字和动作模拟。</p>
+              <a class="text-link" href="../../#/apps/companion">进入模拟舞台 →</a>
+            </section>
+          </div>
+          <a class="text-link" href="./observations.json" download>下载核验数据（JSON） ↓</a>
+        </article>
+      </main>
+    </div>
+  </body>
+</html>
