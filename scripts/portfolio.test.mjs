@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { syncImage } from '../src/template.js';
 import { cover } from '../src/cover.js';
 import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
 import { policy } from '../src/labs/policy.js';
@@ -175,4 +176,27 @@ test('方法页的来源入口可直达案例制作记录，首屏试听与打�
   assert.match(home, /aria-label="打开应用，AI 信息源"/);
   assert.match(home, /data-episode-toggle aria-label="[^"]*试听"/);
   assert.equal((home.match(/data-episode-toggle/g) || []).length, 1);
+});
+
+test('小满只在切换动作时更新图片，字幕或描述刷新不重复设置同一张图', () => {
+  const attributes = new Map([['src', './heart.webp'], ['alt', '比心']]);
+  const changes = [];
+  const image = {
+    src: 'https://example.org/portfolio/heart.webp',
+    getAttribute: key => attributes.get(key) ?? null,
+    setAttribute(key, value) {
+      changes.push([key, value]);
+      attributes.set(key, value);
+    }
+  };
+  function render(src, alt) {
+    const next = { src, alt, getAttribute(key) { return this[key]; } };
+    syncImage(image, next);
+  }
+  render('./heart.webp', '比心');
+  assert.deepEqual(changes, []);
+  render('./heart.webp', '小满比心');
+  render('./wave.webp', '小满挥手');
+  render('./wave.webp', '小满挥手');
+  assert.deepEqual(changes, [['alt', '小满比心'], ['src', './wave.webp'], ['alt', '小满挥手']]);
 });

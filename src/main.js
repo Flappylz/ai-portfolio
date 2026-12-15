@@ -9,7 +9,7 @@ import { rentals, rentalView } from './labs/projects.js';
 import { loadLab } from './labs/loader.js';
 import { watchNavigation, restoreCollection } from './navigation.js';
 import { icon } from './icons.js';
-import { asset, esc } from './template.js';
+import { asset, esc, syncImage } from './template.js';
 import { appLauncher, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
@@ -357,10 +357,7 @@ function companionRender() {
   const avatar = stage.querySelector('.companion-avatar-window');
   const art = avatar.querySelector('[data-companion-art]');
   const nextArt = nextStage.querySelector('[data-companion-art]');
-  if (art.src !== nextArt.src) {
-    art.src = nextArt.src;
-    art.alt = nextArt.alt;
-  }
+  syncImage(art, nextArt);
   const avatarClass = nextStage.querySelector('.companion-avatar-window').className;
   if (avatar.className !== avatarClass) avatar.className = avatarClass;
   const input = stage.querySelector('[data-companion-input]');
