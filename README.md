@@ -2,11 +2,21 @@
 
 [打开作品集](https://flappylz.github.io/ai-portfolio/) · [产品案例](https://flappylz.github.io/ai-portfolio/#/projects) · [下载简历](https://flappylz.github.io/ai-portfolio/resume/fengliangze-ai-product-manager.pdf?v=34025c74)
 
-四个个人作品分别展示语音客服的业务边界、足球人格测试的多轮计分、数字人的音视频验收和 AI 晨报的来源核验。每个案例附验证记录和脱敏数据。
+七个应用分成对话与内容、相机租赁两个场景。每个应用都可以直接体验，也可以从案例进入验证记录。
 
 - [呼入客服](https://flappylz.github.io/ai-portfolio/#/projects/carrier)和[足球人格测试](https://flappylz.github.io/ai-portfolio/#/projects/football)都提供免麦克风文字体验，采用公开规则，实时通话需要浏览器授权和语音服务。
 - [小满](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
 - [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。
+
+## 相机租赁专题
+
+[打开三个交互原型](https://flappylz.github.io/ai-portfolio/#/apps?group=rental)。门店、订单、问答和评分样例均为虚构。页面使用本地规则，离开后重置。下列项目提供设计参考，交互和判定逻辑独立编写，页面没有嵌入这些框架或调用在线大模型。
+
+- [知识库问答](https://flappylz.github.io/ai-portfolio/#/apps/knowledge)参考 [LlamaIndex 的原文引用](https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/query_engine/citation_query_engine.py)。用词表、版本筛选和时间识别处理提问。把 18 小时改成 24 小时可核对结论和引用。
+- [订单改期助手](https://flappylz.github.io/ai-portfolio/#/apps/reschedule)参考 [LangGraph 的暂停与恢复](https://github.com/langchain-ai/langgraph/blob/main/libs/langgraph/langgraph/types.py)。用四笔模拟订单检查提交前的库存复核、人工确认、转交和重复提交。
+- [客服评测台](https://flappylz.github.io/ai-portfolio/#/apps/evaluation)参考 [Promptfoo 的断言与指标](https://www.promptfoo.dev/docs/configuration/expected-outputs/)。同一批问题分别检查基准和候选答复。可直接调用本站知识库生成修订稿，再按风险和通过率重算试用建议。
+
+三项共用 `src/labs/policy.js`。调整规则后，先复查用例，再更新 `scripts/lab-records.mjs` 中的验证日期和说明，执行 `npm run records:labs` 生成验证页和 JSON。`npm run check` 重新计算结果，核对公开记录和页面入口。
 
 ## 本地开发
 

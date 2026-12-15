@@ -1,3 +1,5 @@
+import { rentals } from '../labs/projects.js';
+
 export const apps = [
   {
     id: 'carrier',
@@ -97,7 +99,8 @@ export const apps = [
       tradeoff: '只有标题的短片只用来提示话题。例如，有位嘉宾说写代码并非开发中最难的部分。简介没说什么最难，我就把这个问题留给听众回看原片。',
       result: '12 月 15 日这一期读取了 12 个频道，收录 12 条更新，其中 8 条是上期没有的。播客分成 6 章，29 轮对话按实际录音时间对齐字幕。'
     }
-  }
+  },
+  ...rentals
 ];
 
 export const companionProject = apps.find((item) => item.id === 'companion');

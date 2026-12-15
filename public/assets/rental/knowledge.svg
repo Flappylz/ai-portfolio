@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220" viewBox="0 0 420 220" fill="none">
+  <title>条款检索与原文核对</title>
+  <defs>
+    <linearGradient id="face" x2=".72" y2="1"><stop stop-color="#c2f0e4"/><stop offset="1" stop-color="#66baa9"/></linearGradient>
+    <linearGradient id="paper" x2=".6" y2="1"><stop stop-color="#fffdf1"/><stop offset="1" stop-color="#c2f0e4"/></linearGradient>
+    <linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#c2f0e4"/><stop offset=".5" stop-color="#66baa9"/><stop offset="1" stop-color="#c2f0e4"/></linearGradient>
+    <linearGradient id="edge" x2=".4" y2="1"><stop stop-color="#66baa9"/><stop offset=".9" stop-color="#316872"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#66baa9" stop-opacity=".36"/><stop offset="1" stop-color="#66baa9" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="14" height="14" x="6" y="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".86" fill="#c2f0e4" opacity=".27"/></pattern>
+  </defs>
+  <path fill="#142f36" d="M0 0h420v220H0z"/>
+  <ellipse cx="210" cy="106" rx="190" ry="152" fill="url(#light)"/>
+  <path fill="url(#dots)" d="M0 0h420v220H0z"/>
+  <g stroke="#c2f0e4" stroke-width="1.4" opacity=".55"><path d="M32 48V30h18m320 0h18v18M32 172v18h18m320 0h18v-18M67 106h10m-5-5v10m272-5h10m-5-5v10"/></g>
+  <ellipse cx="215" cy="196" rx="91" ry="7.5" fill="#071520" opacity=".38"/>
+  <g transform="translate(195 106) rotate(-12)">
+    <rect x="-61" y="-65" width="118" height="145" rx="11" fill="#112b33"/>
+    <rect x="-62" y="-74" width="118" height="146" rx="10" fill="url(#edge)" stroke="#89c9c3" stroke-width="1.5"/>
+    <path d="M-49-59H40m-89 11H8" stroke="#193e49" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(207 110) rotate(6)">
+    <rect x="-53" y="-69" width="115" height="145" rx="9" fill="#152d36" opacity=".63"/>
+    <path d="M-45-75h72l27 27V56q0 9-9 9h-90q-9 0-9-9V-66q0-9 9-9" fill="url(#paper)" stroke="#eafff8" stroke-width="1.7"/>
+    <path d="M27-75v20q0 7 7 7h20" fill="#7fc6bd" stroke="#fff" stroke-width="1.2"/>
+    <g stroke-linecap="round"><path d="M-37-49h32" stroke="#245967" stroke-width="7"/>
+      <path d="M-37-28H19M-37-16h71M-37 27h70M-37 39H3" stroke="#689992" stroke-width="4"/>
+      <path d="M-38 4h70" stroke="#65d0b9" stroke-width="14"/>
+      <path d="M-37 4h36" stroke="#204c50" stroke-width="4"/>
+    </g></g>
+  <g transform="translate(235 115)">
+    <path d="M27 31l33 41" stroke="#122b34" stroke-width="17" stroke-linecap="round"/>
+    <path d="M28 27l35 40" stroke="url(#rim)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M38 39l24 28" stroke="#76c1ba" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cy="5" rx="44" ry="43" fill="#0b2430" opacity=".58"/>
+    <circle r="41" fill="#214d56" stroke="url(#rim)" stroke-width="8"/>
+    <circle r="33" stroke="#69b8b8" stroke-width="1.5"/>
+    <path d="M-27-12a30 30 0 0 1 32-17" stroke="#b7e6e1" opacity=".7" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M-18-5a7 7 0 1 1 13 4l-13 13h14M10-11L1 6h18m-6-17v24" stroke="#e7fff3" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

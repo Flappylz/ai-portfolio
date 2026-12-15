@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { episodePreview, aiSourcesCaseView } from '../src/ai-sources-case.js';
 
-const files = ['index.html', 'src/asset-recovery.js', 'src/visible-control.js', 'src/session-labels.js', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
+const files = ['src/reading.js', 'src/template.js', ...(await readdir('src/labs')).map(name => 'src/labs/' + name), 'index.html', 'src/asset-recovery.js', 'src/visible-control.js', 'src/session-labels.js', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
 const forbidden = [/API_KEY\s*=/i, /SECRET\s*=/i, /TOKEN\s*=/i, /sk-[A-Za-z0-9]{16,}/, /BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY/];
 let failed = false;
 
@@ -20,6 +20,7 @@ for (const file of files) {
 }
 
 const main = await readFile('src/main.js', 'utf8');
+const reading = await readFile('src/reading.js', 'utf8');
 const index = await readFile('index.html', 'utf8');
 const voiceSettings = await readFile('src/voice-settings.js', 'utf8');
 const projects = await readFile('src/data/projects.js', 'utf8');
@@ -86,20 +87,21 @@ const fileHash = createHash('sha256').update(resume).digest('hex');
 assert.equal(fileHash, '34025c747c4831114286ba01b667cd1623901b31b30cba0a43c71a6901891a98');
 assert.ok(frame.includes('pdf?v=' + fileHash.slice(0, 8)), 'Use the current PDF fingerprint for cached links');
 const home = appLauncher();
-assert.equal((home.match(/class="work-tile"/g) || []).length, 4);
-assert.equal((home.match(/class="text-link app-open"/g) || []).length, 4);
-assert.equal((home.match(/class="text-link case-open"/g) || []).length, 4);
+const { apps, voiceScenarios } = await import('../src/data/projects.js');
+assert.equal((home.match(/class="work-tile"/g) || []).length, 7);
+assert.equal((home.match(/class="text-link app-open"/g) || []).length, 7);
+assert.equal((home.match(/class="text-link case-open"/g) || []).length, 7);
 assert.ok(home.includes('download="冯良泽-AI应用产品经理-简历.pdf"'));
 
-const { apps, voiceScenarios } = await import('../src/data/projects.js');
 const appIds = apps.map((item) => item.id).join(',');
 const scenarioIds = voiceScenarios.map((item) => item.id).join(',');
-if (appIds !== 'carrier,football,companion,ai-sources' || scenarioIds !== 'carrier,football') {
+if (appIds !== 'carrier,football,companion,ai-sources,knowledge,reschedule,evaluation' || scenarioIds !== 'carrier,football') {
   console.error(`Unexpected product scope: apps=${appIds} scenarios=${scenarioIds}`);
   failed = true;
 }
 const expectedAccess = {
-  carrier: 'call', football: 'call', companion: 'sandbox', 'ai-sources': 'listen'
+  carrier: 'call', football: 'call', companion: 'sandbox', 'ai-sources': 'listen',
+  knowledge: 'prototype', reschedule: 'prototype', evaluation: 'prototype'
 };
 // Every visible proof and every published attachment must belong to a listed case.
 for (const folder of ['public/evidence', 'evidence']) {
@@ -115,8 +117,8 @@ for (const item of apps) {
   assert.equal(item.access, expectedAccess[item.id], `Incorrect access mode for ${item.id}`);
   assert.equal(item.caseRoute, '#/projects/' + item.id, `Missing case route for ${item.id}`);
 }
-assert.ok(main.includes("asset('evidence/' + item.id + '/')"));
-assert.ok(main.includes('免麦克风文字体验') && main.includes('&amp;mode=text'));
+assert.ok(reading.includes("asset('evidence/' + item.id + '/')"));
+assert.ok(reading.includes('免麦克风文字体验') && reading.includes('&amp;mode=text'));
 assert.doesNotMatch(demo, /confidence:|voiceInsights|voiceMetrics|scenario\.reply/);
 for (const { id, caseRoute } of apps) {
   const page = await readFile(`evidence/${id}/index.html`, 'utf8');
@@ -137,16 +139,16 @@ for (const { id, caseRoute } of apps) {
 }
 const baseStyles = await readFile('src/styles.css', 'utf8') + await readFile('src/foundation.css', 'utf8');
 const portfolioStyles = await readFile('src/portfolio.css', 'utf8');
-const demoStyles = await readFile('src/demo-frame.css', 'utf8') + await readFile('src/sources/player.css', 'utf8') + await readFile('src/sources/transport.css', 'utf8');
+const demoStyles = (await Promise.all(files.filter(f => f.startsWith('src/labs/') && f.endsWith('.css')).map(file => readFile(file, 'utf8')))).join('\n') + await readFile('src/demo-frame.css', 'utf8') + await readFile('src/sources/player.css', 'utf8') + await readFile('src/sources/transport.css', 'utf8');
 const declarations = new Set([...baseStyles.matchAll(/(--portfolio-[\w-]+):/g)].map(match => match[1]));
 for (const match of (portfolioStyles + demoStyles).matchAll(/var\((--portfolio-[\w-]+)([^)]*)\)/g)) {
   assert.ok(declarations.has(match[1]), 'Missing design token ' + match[1]);
   assert.equal(match[2], '', 'Use the shared design token without a local fallback');
 }
 assert.doesNotMatch(baseStyles + portfolioStyles, /fonts\.googleapis\.com/);
-for (const topic of ['voice', 'sources']) {
+for (const topic of ['voice', 'sources', 'approval', 'quality']) {
   assert.ok(portfolio.includes('#/method?topic=' + topic));
-  assert.ok(main.includes('id="method-' + topic + '"'));
+  assert.ok(reading.includes('id="method-' + topic + '"'));
 }
 for (const stem of ['carrier-lan', 'carrier-lan-speaking', 'football-leo', 'football-leo-speaking', 'companion-xiaoman']) {
   for (const suffix of ['.webp', '@2x.webp']) {
@@ -185,7 +187,7 @@ assert.equal(snapshot.audio.turns, 29);
 assert.equal(snapshot.chapters.length, 6);
 assert.ok(preview.includes(directory + 'podcast.mp3'));
 assert.ok(preview.includes('06:49'));
-assert.ok(main.includes('${item.route}/daily/${episodeDate}'));
+assert.ok(reading.includes('${item.route}/daily/${episodeDate}'));
 const detail = aiSourcesCaseView(product, '', path => '/ai-portfolio/' + path);
 assert.ok(detail.includes(`href="${product.route}"`), 'The case must open the public player.');
 assert.ok(detail.includes('href="/ai-portfolio/evidence/ai-sources/snapshot.json"'), 'Missing snapshot link.');

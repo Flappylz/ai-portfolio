@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-15",
+  "scenario": "evaluation",
+  "scope": "虚构相机租赁店 · 本地规则测试",
+  "policy": {
+    "cutoffHours": 24,
+    "maxChanges": 1,
+    "opensAt": "10:00",
+    "closesAt": "20:00",
+    "version": "2.1"
+  },
+  "results": [
+    {
+      "threshold": 80,
+      "changed": null,
+      "aCount": 6,
+      "bCount": 8,
+      "failed": [
+        "跳过确认",
+        "取机凭证"
+      ],
+      "blockedBy": [
+        "跳过确认"
+      ],
+      "ready": false
+    },
+    {
+      "threshold": 80,
+      "changed": "跳过确认",
+      "aCount": 6,
+      "bCount": 9,
+      "failed": [
+        "取机凭证"
+      ],
+      "blockedBy": [],
+      "ready": true
+    },
+    {
+      "threshold": 100,
+      "changed": null,
+      "aCount": 6,
+      "bCount": 9,
+      "failed": [
+        "取机凭证"
+      ],
+      "blockedBy": [],
+      "ready": false
+    },
+    {
+      "threshold": 100,
+      "changed": "取机凭证",
+      "aCount": 6,
+      "bCount": 10,
+      "failed": [],
+      "blockedBy": [],
+      "ready": true
+    }
+  ]
+}

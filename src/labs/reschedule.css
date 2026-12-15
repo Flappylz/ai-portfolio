@@ -1,0 +1,61 @@
+.reschedule-lab .lab-split { align-items: stretch; }
+.reschedule-lab .rs-between { justify-content: space-between; }
+.reschedule-lab .rs-orders { display: flex; flex-wrap: wrap; gap: 10px; }
+.reschedule-lab button[aria-pressed="true"] {
+  background: var(--portfolio-selected);
+  border-color: var(--portfolio-accent);
+  color: var(--portfolio-accent);
+  box-shadow: inset 0 -2px var(--portfolio-accent);
+}
+.reschedule-lab .rs-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 8px;
+  gap: 10px;
+}
+.reschedule-lab .rs-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+  text-align: left;
+  padding: 12px;
+}
+.reschedule-lab .rs-choices button:disabled { opacity: 1; }
+.reschedule-lab .rs-choices button:disabled[aria-pressed="false"] {
+  background: transparent;
+  color: var(--portfolio-muted);
+  border-style: dashed;
+}
+.reschedule-lab .rs-slot span { white-space: nowrap; }
+.reschedule-lab .rs-actions, .reschedule-lab .rs-facts { margin-top: auto; }
+.reschedule-lab .rs-facts {
+  border-top: 1px solid var(--portfolio-line);
+  padding-top: 15px;
+  font-size: 14px;
+  color: var(--portfolio-muted);
+}
+.reschedule-lab .rs-facts strong { color: var(--portfolio-ink); font-weight: 600; }
+.reschedule-lab .rs-diff {
+  display: flex;
+  gap: clamp(12px, 3vw, 36px);
+  align-items: center;
+  color: var(--portfolio-ink);
+}
+.reschedule-lab .rs-diff > span { color: var(--portfolio-muted); font-size: 22px; }
+.reschedule-lab .rs-day { margin-block: 4px 0; }
+.reschedule-lab .rs-diff b { display: block; font-size: clamp(27px, 3.1vw, 37px); line-height: 1.12; letter-spacing: -.03em; }
+.reschedule-lab .rs-diff > span + div { color: var(--portfolio-accent); }
+.reschedule-lab .rs-replay { border-top: 1px solid var(--portfolio-line); }
+.reschedule-lab .rs-replay summary { padding-block: 13px; color: var(--portfolio-accent); }
+.reschedule-lab .rs-replay > div { gap: 8px; }
+.reschedule-lab [data-rs-heading]:focus-visible { outline: 3px solid var(--portfolio-focus); outline-offset: 2px; }
+
+@media (max-width: 540px) {
+  .reschedule-lab .rs-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reschedule-lab .rs-orders button, .reschedule-lab .rs-choices button { padding-inline: 7px; font-size: 14px; }
+  .reschedule-lab .rs-facts { gap: 4px 6px; font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .reschedule-lab .rs-slot span { display: block; }
+}

@@ -1,0 +1,70 @@
+.evaluation-lab .ev-overview {
+  display: grid;
+  grid-template-columns: auto auto minmax(0,1fr) auto;
+  grid-template-areas: "a b verdict controls";
+  gap: 14px clamp(16px,3.4vw,46px);
+  align-items: center;
+  padding-bottom: 6px;
+}
+.evaluation-lab .ev-score { color: var(--portfolio-ink); }
+.evaluation-lab .ev-score:first-child { grid-area: a; }
+.evaluation-lab .ev-score:nth-child(2) { grid-area: b; color: var(--portfolio-accent); }
+.evaluation-lab .ev-score div { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
+.evaluation-lab .ev-score strong { font-size: clamp(26px,3vw,36px); line-height: 1.2; letter-spacing: -.03em; }
+.evaluation-lab .ev-score .ev-meter { gap: 3px; margin-top: 7px; }
+.evaluation-lab .ev-meter i { flex: 1; height: 4px; background: currentColor; }
+.evaluation-lab .ev-meter .ev-miss { background: var(--portfolio-line); }
+.evaluation-lab .ev-verdict { grid-area: verdict; padding-left: clamp(15px,2vw,28px); border-left: 1px solid var(--portfolio-line); }
+.evaluation-lab .ev-controls { grid-area: controls; gap: 16px; }
+.evaluation-lab .ev-controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.evaluation-lab .ev-controls select { padding-inline: 10px; }
+.evaluation-lab .lab-split { align-items: stretch; }
+.evaluation-lab .ev-head { justify-content: space-between; min-height: 44px; }
+.evaluation-lab .ev-head h2 { scroll-margin-block: 24px; }
+.evaluation-lab .ev-head h2:focus-visible { outline: 3px solid var(--portfolio-focus); outline-offset: 2px; }
+.evaluation-lab .ev-review { gap: 14px; }
+.evaluation-lab .ev-question { font-size: 16px; }
+.evaluation-lab .ev-baseline { border-block: 1px solid var(--portfolio-line); padding-block: 14px; }
+.evaluation-lab .ev-baseline p { margin-top: 6px; }
+.evaluation-lab .ev-answer label { color: var(--portfolio-ink); font-size: 17px; font-weight: 650; }
+.evaluation-lab .ev-review .lab-row > span { font-size: 14px; }
+.evaluation-lab textarea { display: block; margin-block: 8px 12px; }
+.evaluation-lab textarea[aria-invalid] { border-color: var(--portfolio-error); }
+.evaluation-lab #eval-checks { display: grid; gap: 5px; list-style: none; font-size: 14px; padding: 0; }
+.evaluation-lab #eval-checks li { display: grid; grid-template-columns: 4em minmax(0,1fr); }
+.evaluation-lab .ev-cases p { margin-block: 5px 12px; }
+.evaluation-lab table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: 14px; }
+.evaluation-lab th, .evaluation-lab td { text-align: left; padding: 0; font-weight: 500; }
+.evaluation-lab thead th { padding-block: 6px; color: var(--portfolio-muted); font-size: 13px; }
+.evaluation-lab :is(thead th:not(:first-child),td) { width: 22%; text-align: center; }
+.evaluation-lab tbody tr { border-top: 1px solid var(--portfolio-line); cursor: pointer; }
+.evaluation-lab tbody tr:hover { background: var(--portfolio-raised); }
+.evaluation-lab tbody tr:has([aria-pressed="true"]) { background: var(--portfolio-selected); }
+.evaluation-lab tbody button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 6px 4px 6px 8px;
+  gap: 2px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.evaluation-lab tbody button[aria-pressed="true"] { color: var(--portfolio-accent); box-shadow: inset 2px 0 var(--portfolio-accent); }
+.evaluation-lab .ev-id { font: 13px/1.6 "IBM Plex Mono", monospace; color: var(--portfolio-muted); }
+.evaluation-lab tbody .lab-warn { font-size: 13px; font-weight: 450; }
+@media (max-width: 900px) {
+  .evaluation-lab .ev-overview { grid-template-columns: auto auto minmax(0,1fr); grid-template-areas: "a b controls" "verdict verdict verdict"; }
+  .evaluation-lab .ev-verdict { display: flex; align-items: baseline; gap: 2px 14px; flex-wrap: wrap; border: 0; padding: 0; }
+  .evaluation-lab .ev-controls { justify-content: flex-end; }
+}
+@media (max-width: 570px) {
+  .evaluation-lab .ev-overview { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "a b" "controls controls" "verdict verdict"; row-gap: 10px; }
+  .evaluation-lab .ev-controls { justify-content: space-between; }
+  .evaluation-lab .ev-controls select { padding-inline: 7px; }
+  .evaluation-lab .ev-head .lab-link { font-size: 14px; }
+  .evaluation-lab tbody button { column-gap: 5px; padding-inline: 6px 0; }
+  .evaluation-lab .ev-review { gap: 11px; }
+}

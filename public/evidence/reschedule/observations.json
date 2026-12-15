@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-15",
+  "scenario": "reschedule",
+  "scope": "虚构相机租赁店 · 本地规则测试",
+  "policy": {
+    "cutoffHours": 24,
+    "maxChanges": 1,
+    "opensAt": "10:00",
+    "closesAt": "20:00",
+    "version": "2.1"
+  },
+  "results": [
+    {
+      "order": "6102",
+      "condition": "提前 24 小时",
+      "initialCheck": "ready",
+      "steps": [
+        "confirm"
+      ],
+      "before": "6 月 13 日 18:00",
+      "after": "6 月 15 日 14:00",
+      "changes": 1,
+      "updated": true
+    },
+    {
+      "order": "6102",
+      "condition": "提前 24 小时",
+      "initialCheck": "ready",
+      "steps": [
+        "decline"
+      ],
+      "before": "6 月 13 日 18:00",
+      "after": "6 月 13 日 18:00",
+      "changes": 0,
+      "updated": false
+    },
+    {
+      "order": "6102",
+      "condition": "提前 24 小时",
+      "initialCheck": "ready",
+      "steps": [
+        "race",
+        "handoff"
+      ],
+      "before": "6 月 13 日 18:00",
+      "after": "6 月 13 日 18:00",
+      "changes": 0,
+      "updated": false
+    },
+    {
+      "order": "6103",
+      "condition": "同款约满",
+      "initialCheck": "out",
+      "steps": [
+        "choose",
+        "confirm"
+      ],
+      "before": "6 月 14 日 10:00",
+      "after": "6 月 17 日 10:00",
+      "changes": 1,
+      "updated": true
+    },
+    {
+      "order": "6104",
+      "condition": "只剩 18 小时",
+      "initialCheck": "tooLate",
+      "steps": [
+        "handoff"
+      ],
+      "before": "6 月 13 日 12:00",
+      "after": "6 月 13 日 12:00",
+      "changes": 0,
+      "updated": false
+    },
+    {
+      "order": "6105",
+      "condition": "已改过一次",
+      "initialCheck": "used",
+      "steps": [
+        "handoff"
+      ],
+      "before": "6 月 15 日 15:00",
+      "after": "6 月 15 日 15:00",
+      "changes": 1,
+      "updated": false
+    }
+  ]
+}

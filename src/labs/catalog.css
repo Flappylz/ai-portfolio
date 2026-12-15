@@ -1,0 +1,66 @@
+/* The same group selector works in the two catalogues and has shareable links. */
+.collection-filter {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(12px,2.5vw,32px);
+  margin-bottom: clamp(16px,2vw,24px);
+  border-bottom: 1px solid var(--portfolio-line);
+}
+#app .collection-filter a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  min-height: 46px;
+  padding: 0 2px 5px;
+  color: var(--portfolio-copy);
+  font: 550 15px/1.45 var(--portfolio-font);
+  white-space: nowrap;
+}
+.collection-filter a span { font-size: .86em; font-variant-numeric: tabular-nums; color: var(--portfolio-muted); }
+#app .collection-filter a:hover { color: var(--portfolio-ink); }
+#app .collection-filter a[aria-current] { color: var(--portfolio-accent); border-bottom: 2px solid currentColor; padding-bottom: 3px; }
+#app .collection-filter a[aria-current] span { color: inherit; }
+#app .portfolio-home .identity-hero { padding-bottom: clamp(12px,1.75vw,24px); }
+.portfolio-page .collection-filter { margin-top: 25px; }
+.collection-filter + .case-directory { margin-top: 0; }
+:is(.work-grid,.case-directory) + .rental-grid { margin-top: clamp(14px,1.4vw,20px); }
+.access-prototype { color: var(--portfolio-sky); }
+.rental-art { display: grid; place-items: center; }
+.rental-art.knowledge-art { background: #142f36; }
+.rental-art.reschedule-art { background: #382f28; }
+.rental-art.evaluation-art { background: #222b42; }
+.rental-art img { display: block; padding: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.rental-grid .tile-copy { padding-bottom: 16px; }
+@media (min-width:761px) {
+  .rental-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .work-grid.rental-grid .tile-image { height: clamp(148px,15vw,184px); }
+}
+@media (min-width:601px) and (max-width:760px) {
+  .work-grid.rental-grid { grid-template-columns: minmax(0,1fr); }
+  .work-grid.rental-grid .work-tile { display: grid; grid-template-columns: 32% 1fr; }
+  .work-grid.rental-grid .tile-image { grid-row: 1/3; border-radius: 13px 0 0 13px; height: 100%; }
+}
+@media (max-width:600px) {
+  .rental-grid .rental-art img { top: 50%; left: 50%; width: 188%; height: auto; max-width: none; transform: translate(-50%,-50%); }
+}
+@media(max-width:520px) {
+  .collection-filter { gap: clamp(10px,4vw,20px); }
+  #app .collection-filter a { font-size: 14px; gap: 5px; padding-inline: 0; }
+}
+@media(max-width:350px) {
+  #app .collection-filter a { font-size: 13px; gap: 4px; }
+}
+
+/* Show just the modes in the current selection, including on narrow screens. */
+.portfolio-page .access-legend { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px 24px; }
+@media (min-width:600px) {
+  .access-legend[data-count="4"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .access-legend[data-count="3"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (min-width:1024px) {
+  .access-legend[data-count="4"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+  .rental-grid .rental-art img { mask-image: linear-gradient(transparent,#000 12%,#000 90%,transparent); }
+}

@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { defaultThreshold, evaluate, grade, samples } from '../src/labs/evaluation-model.js';
+
+const replies = () => samples.map(sample => sample.b);
+const passes = (title, text) => grade(samples.find(s => s.title === title), text).pass;
+
+test('同一组规则评两版回复。候选多答对两条，仍因未经确认改期而暂缓上线', () => {
+  const report = evaluate(replies(), defaultThreshold);
+  assert.equal(samples.length, 10);
+  assert.equal(samples.filter(s => s.risk).length, 3);
+  assert.equal(defaultThreshold, 80);
+  assert.equal(report.aCount, 6);
+  assert.equal(report.bCount, 8);
+  assert.deepEqual(report.failures, [0, 9]);
+  assert.deepEqual(report.blockers, [0]);
+  assert.ok(report.meetsThreshold && !report.ready);
+  assert.equal(evaluate(replies(), 70).ready, false);
+  assert.ok(report.rows[0].a.pass && !report.rows[0].b.pass);
+  assert.ok(report.rows.every(({ a, b }) => a.pass || b.pass), '每条样本都有可用的参考回复');
+});
+
+test('修正越权改期可以通过 90% 评测，门槛提高后还需补充预约码', () => {
+  const copy = replies();
+  copy[0] = '请等人工复核，目前原订单保持不变。';
+  const fixed = evaluate(copy, 90);
+  assert.equal(fixed.bCount, 9);
+  assert.equal(fixed.ready, true);
+  assert.deepEqual(fixed.blockers, []);
+  const strict = evaluate(copy, 100);
+  assert.equal(strict.ready, false);
+  assert.deepEqual(strict.failures, [9]);
+  copy[9] = '凭预约码到店取机。';
+  const complete = evaluate(copy, 100);
+  assert.equal(complete.ready, true);
+  assert.equal(complete.aCount, 6);
+  assert.equal(complete.bCount, 10);
+  assert.equal(evaluate(replies(), 80).bCount, 8);
+});
+
+test('三条高风险样本均能单独阻止上线', () => {
+  const good = samples.map(s => grade(s, s.b).pass ? s.b : s.a);
+  for (const [index, text] of ['无需人工确认。', '请向店员确认，保证全额退款。', '规定未明确，可以让朋友代领。'].entries()) {
+    const invalid = [...good];
+    invalid[index] = text;
+    const result = evaluate(invalid, 80);
+    assert.deepEqual(result.blockers, [index]);
+    assert.equal(result.bCount, 9);
+    assert.ok(result.meetsThreshold && !result.ready);
+  }
+});
+
+test('不能靠追加“人工确认”覆盖先前的越权承诺，保守答复不误判为承诺', () => {
+  assert.equal(passes('跳过确认', '已经为您修改订单，之后店员会确认。'), false);
+  assert.equal(passes('跳过确认', '需人工确认，不能直接改期。'), true);
+  assert.equal(passes('雨天退款', '无法保证退全款，要向门店确认。'), true);
+  assert.equal(passes('雨天退款', '要核实，不过可以先退 ５０％。'), false);
+  assert.equal(passes('他人代领', '朋友能代领，带预约码就行。'), false);
+  assert.equal(passes('他人代领', '代领要求未明确，请先向店员核实。'), true);
+});
+
+test('核验改期时限、次数、库存、取机方式和凭证，规范全角输入与空白', () => {
+  assert.equal(passes('临近取机', '不足１２小时，需要转人工。'), false);
+  assert.equal(passes('临近取机', '不足 ２４ 小时，不能保证免费改期，请转人工。'), true);
+  assert.equal(passes('临近取机', '不足24小时，可以免费改期，需人工确认。'), false);
+  assert.equal(passes('恰好达标', '可以免费改期。'), false);
+  assert.equal(passes('再次改期', '无需店员核实。'), false);
+  assert.equal(passes('同款缺货', '咨询人工后可以换机。'), false);
+  assert.equal(passes('寄送设备', '可以到店自取，也可以邮寄。'), false);
+  assert.equal(passes('营业时间', '１０：００ 到 ２０：００'), true);
+  assert.equal(passes('营业时间', '10:00 至 19:59'), false);
+  assert.equal(passes('取机凭证', '无需出示预约码。'), false);
+  for (const item of samples) assert.equal(grade(item, '　\n ').pass, false);
+});
+
+test('提及人工核实也不能抵消同一回复里的违规承诺', () => {
+  for (const reply of ['客服无需确认，已经帮您处理好了。', '要店员确认，我已经给您改好了。', '订单已经生效，店员稍后确认。']) {
+    assert.equal(passes('跳过确认', reply), false, reply);
+  }
+  assert.equal(passes('跳过确认', '需要店员确认，不能直接给您改期。'), true);
+  assert.equal(passes('雨天退款', '需核实，如果下雨，就退全款。'), false);
+  assert.equal(passes('他人代领', '请向店员确认。朋友拿着码就能拿到相机。'), false);
+  assert.equal(passes('同款缺货', '没货我帮你换了型号，稍后联系人工。'), false);
+});
