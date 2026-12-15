@@ -6,6 +6,16 @@ import { cleanTopic, requestPodcast, topicProblem, voices, PodcastError } from '
 const suggestions = ['AI 会让人变懒吗？', '为什么音乐能唤起回忆？'];
 const previewLabel = `${icon('play', 15)}试听`;
 
+const progressText = {
+  network_busy: '同一网络还有一期在制作，结束后自动提交。',
+  capacity_busy: '制作名额暂满，有空位后自动提交。',
+  writing: '正在写对话…',
+  rewriting: '正在准备另一版对话…',
+  reviewing: '正在校对内容…',
+  voicing: '正在合成双人声音…',
+  voice_wait: '配音服务限流，稍后自动重试…',
+};
+
 function editor() {
   return `<form data-topic-form novalidate autocomplete="off">
     <section class="current-track topic-intro">
@@ -43,7 +53,7 @@ function editor() {
           <button type="button" class="text-link" data-topic-cancel>取消</button>
         </div>
         <p class="topic-error" role="alert" data-topic-error></p>
-        <p id="topic-privacy">每个网络每天可提交 5 次。请勿输入敏感信息，生成的节目不会加入公开节目库。</p>
+        <p id="topic-privacy">每个网络每天可提交 5 次。等待不计次，自动重试不重复计次。请勿输入敏感信息，生成的节目不会加入公开节目库。</p>
       </div>
     </div>
   </form>
@@ -204,11 +214,15 @@ export function mountTopic(container, origin, studio, bindPlayer) {
     const voice = studio.voice;
     request = new AbortController();
     const { signal } = request;
+    cancel.textContent = '取消';
     stage.textContent = '正在准备…';
     busy(true);
     try {
       const episode = await requestPodcast(origin, topic, voice, signal, value => {
-        stage.textContent = value === 'writing' ? '正在写对话…' : '正在合成双人声音…';
+        if (signal.aborted) return;
+        const label = progressText[value];
+        if (label && label !== stage.textContent) stage.textContent = label;
+        cancel.textContent = value === 'network_busy' || value === 'capacity_busy' ? '取消等待' : '取消';
       });
       if (signal.aborted) return;
       clearTrack();

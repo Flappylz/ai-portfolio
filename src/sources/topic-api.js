@@ -5,9 +5,13 @@ const errors = {
   unsafe_topic: '这个话题暂时无法生成，请换个主题。',
   rate_limit: '当前网络今天的 5 次生成额度已用完，北京时间每天 0 点重置。',
   daily_limit: '全站今天的 20 次生成额度已用完，北京时间每天 0 点重置。',
-  busy: '现在生成的人较多，请稍后重试。',
+  busy: '这次没能开始制作，请稍后重试。',
+  network_busy: '同一网络仍有播客在制作，本次还没提交。请稍后重试。',
+  capacity_busy: '制作队列仍然满员，本次还没提交。请稍后重试。',
+  voice_busy: '配音服务暂时限流，本次未能录制。请稍后再试。',
+  voice_unavailable: '配音服务暂时不可用。请保留主题，稍后重试。',
   unavailable: '暂时无法连接生成服务，请稍后重试。',
-  script_failed: '这次没能写好对话，请换个说法或重试。',
+  script_failed: '这次没能生成可用的对话。可以补充一个具体问题再试。',
   audio_failed: '这次没能合成完整音频，请重试。',
   timeout: '生成超时，请稍后重试。',
 };
@@ -83,7 +87,7 @@ async function readEpisode(body, signal, onStage) {
         const event = JSON.parse(text);
         if (event.type === 'error') throw new PodcastError(event.code);
         if (event.type === 'ready') return decodeEpisode(event);
-        if (event.type === 'stage' && ['writing', 'voicing'].includes(event.stage)) {
+        if (event.type === 'stage' && ['writing', 'rewriting', 'reviewing', 'voicing', 'voice_wait'].includes(event.stage)) {
           onStage(event.stage);
           signal.throwIfAborted();
         }
@@ -98,23 +102,56 @@ async function readEpisode(body, signal, onStage) {
   }
 }
 
+// Only explicit rejections *before* admission can be sent again. A dropped
+// connection, a timeout or any event in the accepted stream is final.
+const queueCodes = new Set(['network_busy', 'capacity_busy']);
+const maxQueueMs = 185_000;
+
+function waitForSlot(ms, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
 export async function requestPodcast(origin, topic, voice, signal, onStage = () => {}) {
   if (topicProblem(topic) || typeof voice !== 'string' || !Object.hasOwn(voices, voice)) throw new PodcastError('invalid_topic');
-  const pending = AbortSignal.any([signal, AbortSignal.timeout(180_000)]);
-  try {
-    pending.throwIfAborted();
-    const response = await fetch(origin + '/api/podcast', {
-      method: 'POST', signal: pending, credentials: 'omit',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: cleanTopic(topic), voice }),
-    });
-    pending.throwIfAborted();
-    if (!response.ok) throw new PodcastError((await response.json())?.code);
-    if (!response.headers.get('content-type')?.includes('application/x-ndjson')) throw new PodcastError();
-    return await readEpisode(response.body, pending, onStage);
-  } catch (error) {
-    signal.throwIfAborted();
-    if (pending.aborted) throw new PodcastError('timeout');
-    throw error instanceof PodcastError ? error : new PodcastError();
+  const body = JSON.stringify({ topic: cleanTopic(topic), voice });
+  const queueEnd = Date.now() + maxQueueMs;
+  for (let checks = 0; ; checks++) {
+    const pending = AbortSignal.any([signal, AbortSignal.timeout(180_000)]);
+    try {
+      pending.throwIfAborted();
+      const response = await fetch(origin + '/api/podcast', {
+        method: 'POST', signal: pending, credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' }, body,
+      });
+      pending.throwIfAborted();
+      if (!response.ok) {
+        const reason = await response.json();
+        const { code, retry_after: seconds } = reason || {};
+        const remaining = queueEnd - Date.now();
+        if (response.status !== 429 || !queueCodes.has(code) || checks >= 22 ||
+            !Number.isInteger(seconds) || seconds < 1 || seconds > 15 || seconds * 1000 > remaining) {
+          throw new PodcastError(code);
+        }
+        onStage(code);
+        const delay = Math.min(remaining, Math.max(seconds, Math.min(10, 4 + checks * 2)) * 1000);
+        await waitForSlot(delay, signal);
+        signal.throwIfAborted();
+        continue;
+      }
+      if (!response.headers.get('content-type')?.includes('application/x-ndjson')) throw new PodcastError();
+      return await readEpisode(response.body, pending, onStage);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (pending.aborted) throw new PodcastError('timeout');
+      throw error instanceof PodcastError ? error : new PodcastError();
+    }
   }
 }

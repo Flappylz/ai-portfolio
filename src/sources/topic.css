@@ -37,7 +37,10 @@
 .topic-voice:has(:disabled) :is(label,input,button) { color:var(--portfolio-muted); cursor:default; }
 [data-topic-submit],.topic-progress { margin-top:16px; width:100%; min-height:48px; font-size:16px; }
 .topic-progress,.topic-progress span { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:550; }
+.topic-progress span { line-height:1.55; text-wrap:balance; }
+.topic-progress [data-topic-cancel] { flex:none; min-width:44px; justify-content:center; white-space:nowrap; }
 .topic-progress span::before {
+  flex:none;
   content:""; display:inline-block; width:17px; height:17px; border-radius:50%;
   border:2px solid var(--portfolio-line); border-top-color:var(--portfolio-accent);
   animation:audio-wait .9s linear infinite;

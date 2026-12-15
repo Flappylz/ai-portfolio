@@ -295,3 +295,88 @@ test('有实测时码的课程直接显示逐句稿，无时码的旧课仍能�
   assert.match(legacy, /data-script-retry/);
   assert.match(legacy, /字幕时间为估算值/);
 });
+
+const drain = () => new Promise(resolve => setImmediate(resolve));
+const waiting = (code = 'network_busy', retry_after = 4, status = 429) =>
+  Response.json({ code, retry_after, message: 'private api message' }, { status });
+
+test('只有明确尚未受理的同网络占用或全站排队会自动再提交，原主题和声线不变', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 });
+  const responses = [waiting(), waiting('capacity_busy', 6), stream(
+    ['writing', 'reviewing', 'rewriting', 'voicing', 'voice_wait', 'voicing']
+      .map(stage => JSON.stringify({ type: 'stage', stage })).concat(JSON.stringify(ready)).join('\n'))];
+  const requests = [];
+  t.mock.method(globalThis,'fetch', async (url, options) => {
+    requests.push(options.body);
+    return responses.shift();
+  });
+  const steps = [];
+  const result = requestPodcast(origin, '人为什么做梦？', 'calm', new AbortController().signal, v => steps.push(v));
+  await drain();
+  assert.deepEqual(steps, ['network_busy']);
+  t.mock.timers.tick(3999);
+  await drain();
+  assert.equal(requests.length,1);
+  t.mock.timers.tick(1);
+  await drain();
+  assert.deepEqual(steps,['network_busy','capacity_busy']);
+  t.mock.timers.tick(6000);
+  assert.equal((await result).title, ready.title);
+  assert.deepEqual(steps,['network_busy','capacity_busy','writing','reviewing','rewriting','voicing','voice_wait','voicing']);
+  assert.equal(requests.length, 3);
+  assert.equal(new Set(requests).size, 1);
+  assert.deepEqual(JSON.parse(requests[0]),{ topic:'人为什么做梦?', voice:'calm' });
+});
+
+test('等待时可取消并保留输入，连点和切走不会留下后台重试', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = await page(t, async () => waiting());
+  p.input.value = '雨后为什么会有泥土味？';
+  const pending = p.submit();
+  await drain();
+  await p.submit();
+  assert.equal(p.calls.mock.callCount(),1);
+  assert.match(p.get('[data-topic-status]').textContent,/同一网络.*自动提交/);
+  assert.equal(p.get('[data-topic-cancel]').textContent,'取消等待');
+  p.get('[data-topic-cancel]').onclick();
+  await pending;
+  t.mock.timers.tick(60000);
+  assert.equal(p.input.value, '雨后为什么会有泥土味？');
+  assert.equal(p.input.disabled,false);
+  assert.equal(p.calls.mock.callCount(),1);
+  const retry=p.submit();
+  await drain();
+  p.player.destroy();
+  t.mock.timers.tick(60000);
+  await retry;
+  assert.equal(p.calls.mock.callCount(),2);
+});
+
+test('等候有限时，拒绝无效间隔，断流、配音失败及用完额度均不重发', async t => {
+  t.mock.timers.enable({ apis: ['Date','setTimeout'], now: 1_000_000 });
+  let next = () => waiting();
+  const call = t.mock.method(globalThis,'fetch',async () => next());
+  const submit = () => requestPodcast(origin, '夏天', 'calm', new AbortController().signal);
+  const expired=assert.rejects(submit(),{code:'network_busy'});
+  await drain();
+  t.mock.timers.tick(186000);
+  await drain();
+  await expired;
+  assert.equal(call.mock.callCount(),2);
+  for (const [make,code] of [
+    [() => waiting('daily_limit'),'daily_limit'],
+    [() => waiting('rate_limit'),'rate_limit'],
+    [() => waiting('network_busy',0),'network_busy'],
+    [() => waiting('capacity_busy',900),'capacity_busy'],
+    [() => waiting('network_busy',4,503),'network_busy'],
+    [() => { throw Error('private api message'); },'unavailable'],
+    [() => stream('{"type":"stage","stage":"writing"}\n{"type":"error","code":"network_busy","retry_after":4}'),'network_busy'],
+    [() => stream('{"type":"error","code":"voice_busy"}'),'voice_busy'],
+    [() => stream('{"type":"error","code":"voice_unavailable"}'),'voice_unavailable'],
+  ]) {
+    const before = call.mock.callCount();
+    next=make;
+    await assert.rejects(submit(), err => err.code === code && !err.message.includes('private'));
+    assert.equal(call.mock.callCount(),before+1);
+  }
+});
