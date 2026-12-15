@@ -1,7 +1,6 @@
 // Keep list context per tab, without changing shared links or storing visitor data.
 const remembered = new Map();
 let returning;
-const groups = { rental: '相机租赁', media: '对话与内容' };
 
 export function watchNavigation(app) {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -14,7 +13,7 @@ export function watchNavigation(app) {
       remembered.set(collection, { group, hash: location.hash || '#/', target: link.getAttribute('href'), top: scrollY });
     }
     if (link.dataset.collectionBack) returning = link.dataset.collectionBack;
-    if (link.closest('.site-nav,.brand,.footer-brand,.footer-links,.collection-filter')) {
+    if (link.closest('.site-nav,.brand,.footer-brand,.footer-links,.collection-all')) {
       remembered.clear();
       returning = null;
     }
@@ -36,8 +35,8 @@ export function watchNavigation(app) {
 export function backTo(view) {
   const item = remembered.get(view);
   const fallback = view === 'apps' ? ['#/', '全部应用'] : ['#/projects', '全部案例'];
-  if (!item || !groups[item.group]) return fallback;
-  return ['#/' + view + '?group=' + item.group, groups[item.group] + (view === 'apps' ? '应用' : '案例')];
+  if (!item?.group) return fallback;
+  return ['#/' + view + '?group=' + item.group, view === 'apps' ? '应用列表' : '案例列表'];
 }
 
 export function restoreCollection(root) {

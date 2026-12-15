@@ -6,7 +6,6 @@
   border-top: 1px solid var(--line);
 }
 .case-thumb { border-radius: 13px; overflow: hidden; aspect-ratio: 1.5; background: var(--portfolio-surface); }
-.case-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .32s ease; }
 .case-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
 .case-capability { font-size: 15px; color: var(--accent); font-weight: 600; }
 .access-badge { font-size: 14px; color: var(--muted); }
@@ -27,7 +26,6 @@
 .case-header h1 { font-size: clamp(32px,4.4vw,54px); }
 .case-question { font-size: clamp(18px,1.7vw,22px); line-height: 1.55; max-width: 24em; }
 .case-art { overflow: hidden; aspect-ratio: 1.94; border-radius: 20px; }
-.case-art img { width: 100%; height: 100%; object-fit: cover; }
 .case-facts {
   display: grid; grid-template-columns: 1fr 1fr; margin-block: 36px;
   padding-block: 24px; border-block: 1px solid var(--line);
@@ -89,9 +87,9 @@
 }
 .method-nav a:hover { background: var(--portfolio-surface); }
 .method-nav a[aria-current] { color: var(--accent); background: var(--portfolio-selected); }
-.method-nav img { height: 48px; width: 52px; object-fit: cover; border-radius: 9px; }
-.method-nav .icon { margin-left: auto; visibility: hidden; }
-.method-nav [aria-current] .icon { visibility: visible; }
+.method-nav .project-scene { height: 48px; width: 52px; flex: none; border-radius: 9px; }
+.method-nav a > .icon { margin-left: auto; visibility: hidden; }
+.method-nav [aria-current] > .icon { visibility: visible; }
 .decision-card { outline: none; max-width: 772px; padding-top: 8px; }
 .decision-topic { color: var(--accent); font-size: 15px; font-weight: 580; }
 .decision-card h2 { margin: 10px 0 16px; font-size: clamp(24px, 2.3vw, 31px); }
@@ -163,8 +161,8 @@
   .method-layout { gap: 18px; }
   .method-nav { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; }
   .method-nav a { flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; font-size: 14px; }
-  .method-nav img { width: 50px; height: 39px; }
-  .method-nav .icon { display: none; }
+  .method-nav .project-scene { width: 50px; height: 39px; }
+  .method-nav a > .icon { display: none; }
   .decision-facts { padding: 18px; }
   .contact-layout { gap: 28px; }
   .portfolio-qr { display: none; }

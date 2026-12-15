@@ -3,7 +3,7 @@ import { rentals } from '../labs/projects.js';
 export const apps = [
   {
     id: 'ai-sources',
-    invitation: '把每天的 AI 动态做成能查原文的中文播客。',
+    invitation: '听一段 AI 晨报，回看原视频核对。',
     capability: 'AI 内容产品与质量控制',
     context: '每天将公开视频整理成一份可回查原文的中文晨报',
     responsibility: '定义选题标准和引用规则，设计按章节试听、回看原文和验收录音的流程。',
@@ -29,7 +29,7 @@ export const apps = [
   },
   {
     id: 'carrier',
-    invitation: '报一次宽带故障，试试追问和转人工。',
+    invitation: '宽带掉线，看客服怎样排查故障。',
     capability: '语音客服策略',
     context: '模拟用户致电运营商咨询宽带和账单',
     responsibility: '设计来电分流、业务核验和转人工规则，定义有效答复的时延口径。',
@@ -52,7 +52,7 @@ export const apps = [
   },
   {
     id: 'football',
-    invitation: '做五次临场选择，看看你的比赛风格。',
+    invitation: '传球还是射门？测测你的球风。',
     capability: '多轮对话设计',
     context: '个人语音交互演示',
     responsibility: '设计五轮题目、回答归类与结果解释，规定拒接和退出的状态。',
@@ -75,7 +75,7 @@ export const apps = [
   },
   {
     id: 'companion',
-    invitation: '发一句“比个心”，看小满的动作和回复。',
+    invitation: '发一句“比个心”，看小满怎么回应。',
     capability: '数字人交付验收',
     context: '用固定人像和可触发的动作验证交互顺序',
     responsibility: '拆分字幕、动作、通话状态的验收顺序，定义开放真实唇形体验的条件。',

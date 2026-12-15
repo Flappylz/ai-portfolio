@@ -1,6 +1,7 @@
 import { episodePreview } from './ai-sources-case.js';
 import { apps } from './data/projects.js';
 import { icon } from './icons.js';
+import { cover } from './cover.js';
 import { asset } from './template.js';
 
 export function portraitSources(path, sizes) {
@@ -20,7 +21,7 @@ export function accessBadge(mode) {
 }
 
 export function accessLegend(group) {
-  const selection = series.find(([key]) => key === group)?.[2] ?? apps;
+  const selection = selectionFor(group).items;
   const modes = [...new Set(selection.map(item => item.access))];
   return `<details class="case-technical access-help"><summary>各个应用能体验到哪一步？</summary>
     <dl class="access-legend" data-count="${modes.length}" aria-label="体验方式">${modes.map(mode =>
@@ -37,14 +38,10 @@ export function applicationLinks(item, prioritiseCase = false) {
   return prioritiseCase ? study + open : open + study;
 }
 
-export function cover(id, eager = false) {
-  return `<img src="${asset('assets/gallery/' + id + '.webp')}" alt="" width="623" height="414" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
-}
-
 function experienceCard(item) {
   const featured = item.id === 'ai-sources';
   return `<article class="work-tile" data-app="${item.id}">
-    <div class="tile-image">${cover(item.id, featured)}</div>
+    <div class="tile-image">${cover(item.id, 'tile')}</div>
     <div class="tile-copy">
       <h2>${featured ? item.productTitle : `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${item.productTitle}">${item.productTitle}${icon('open',22)}</a>`}</h2>
       <p>${item.invitation}</p>
@@ -55,25 +52,26 @@ function experienceCard(item) {
   </article>`;
 }
 
-const series = [
-  ['media', '对话与内容', apps.filter(item => !item.rental)],
-  ['rental', '相机租赁', apps.filter(item => item.rental)]
-];
+// Keep previously shared subsets addressable without putting a fictional
+// customer's industry in the site's navigation.
+function selectionFor(group) {
+  if (group === 'support' || group === 'rental') {
+    return { key: group, items: apps.filter(item => item.rental) };
+  }
+  if (group === 'media') return { key: group, items: apps.filter(item => !item.rental) };
+  return { key: '', items: apps };
+}
 
 export function collection(group, renderCard, cases = false, intro = '') {
-  const active = series.some(([key]) => key === group) ? group : '';
+  const { key, items } = selectionFor(group);
   const view = cases ? 'projects' : 'apps';
   const title = cases ? '产品案例' : 'AI 应用作品集';
-  const filters = [['', '全部', apps], ...series].map(([key, name, items]) => {
-    const path = key ? view + '?group=' + key : cases ? view : '';
-    return `<a href="#/${path}"${key === active ? ' aria-current="page"' : ''}>${name}<span>${items.length}</span></a>`;
-  }).join('');
-  const selection = series.find(([key]) => key === active)?.[2] || apps;
+  const fullList = cases ? '全部案例' : '全部应用';
   return `<header class="identity-hero folio-page-head">
       <div><h1 class="display-title">${title}</h1><p class="folio-lede">${intro}</p></div>
-      <nav aria-label="按场景筛选${cases ? '案例' : '应用'}" class="collection-filter tab-links">${filters}</nav>
+      ${key ? `<a class="text-link collection-all" href="#/${cases ? 'projects' : ''}">${fullList} ${icon('arrow')}</a>` : ''}
     </header>
-    <div class="${cases ? 'case-directory' : 'work-grid'}" data-collection="${view}" data-group="${active}">${selection.map(renderCard).join('')}</div>`;
+    <div class="${cases ? 'case-directory' : 'work-grid'}" data-collection="${view}" data-group="${key}">${items.map(renderCard).join('')}</div>`;
 }
 
 export const methods = [
@@ -84,9 +82,9 @@ export const methods = [
 ];
 
 export function appLauncher(group) {
-  const intro = group === 'rental' ? '在一家模拟门店里查规定、改订单、评测客服回复。'
-    : group === 'media' ? '听一期晨报，接一通电话，或和小满打个招呼。'
-    : '语音、内容与智能体，七个可以直接体验的作品。';
+  const intro = group === 'rental' || group === 'support' ? '用同一笔改期申请，体验客服查证、订单复核和回复评测。'
+    : group === 'media' ? '听一期晨报，试试语音问答，或和小满打个招呼。'
+    : '从语音对话到回复评测，七个作品都能试。';
   return `<section class="portfolio-home section-pad">
     ${collection(group, experienceCard, false, intro)}
     <section class="method-preview" aria-labelledby="home-method-title">

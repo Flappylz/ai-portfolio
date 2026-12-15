@@ -2,7 +2,7 @@
   display: flex; align-items: center; gap: 18px;
 }
 .demo-heading > div { min-width: 0; }
-.demo-cover { width: 80px; height: 80px; object-fit: cover; flex: none; border-radius: 19px; }
+.demo-cover { width: 80px; height: 80px; overflow: hidden; flex: none; border-radius: 19px; }
 .demo-heading p { color: var(--portfolio-copy); margin: 5px 0 0; font-size: 16px; }
 .demo-heading + .tab-links { border-bottom: 1px solid var(--line); margin: 22px 0 26px; }
 .demo-heading + .tab-links a { gap: 8px; }

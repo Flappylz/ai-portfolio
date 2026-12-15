@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { cover } from '../src/cover.js';
+import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
+import { policy } from '../src/labs/policy.js';
 import { appLauncher } from '../src/portfolio.js';
 import { projectsView, methodView } from '../src/reading.js';
 import { apps } from '../src/data/projects.js';
@@ -12,12 +15,17 @@ import { demoReturn } from '../src/site-frame.js';
 
 const titles = s => [...s.matchAll(/data-(?:app|case)="([^"]+)"/g)].map(match => match[1]);
 
-test('应用和案例使用同一顺序，三个筛选和未知参数都保留正确入口', () => {
+test('应用与案例直接展示全部作品，历史链接保留原集合与返回入口', () => {
   const ids = apps.map(app => app.id);
-  for (const [group, expected] of [[undefined,ids],['media',ids.slice(0,4)],['rental',ids.slice(4)],['bad',ids]]) {
+  for (const [group, expected] of [[undefined,ids],['media',ids.slice(0,4)],['rental',ids.slice(4)],['support',ids.slice(4)],['bad',ids]]) {
     for (const html of [appLauncher(group), projectsView(null,group)]) {
       assert.deepEqual(titles(html), expected);
-      assert.equal((html.match(/aria-current="page"/g)||[]).length, 1);
+      assert.doesNotMatch(html, /collection-filter|按场景筛选|相机租赁|对话与内容/);
+      assert.equal(html.includes('class="text-link collection-all"'), expected.length < ids.length);
+      if (expected.length < ids.length) {
+        const href = html.includes('data-collection="apps"') ? '#/' : '#/projects';
+        assert.ok(html.includes(`class="text-link collection-all" href="${href}"`));
+      }
       for (const app of apps) {
         assert.equal(html.includes('href="' + app.route + '"'), expected.includes(app.id));
         assert.equal(html.includes('href="' + app.caseRoute + '"'), expected.includes(app.id));
@@ -94,18 +102,21 @@ test('用知识库回复复测，只有实际修正高风险样例才能解除�
   assert.equal(evaluate(edited,100).ready,true);
 });
 
-test('首页和案例采用同一组实物封面，六个动作帧均为可解码的 WebP 文件', async () => {
+test('首页、案例和详情使用相同场景，图库主图和六个动作帧没有互相覆盖', async () => {
   const { COMPANION_ACTIONS } = await import('../src/companion/sandbox.js');
   const home = appLauncher();
   const directory = projectsView();
   for (const { id } of apps) {
     for (const html of [home, directory, projectsView(id)]) {
-      assert.ok(html.includes('assets/gallery/' + id + '.webp'), id);
+      assert.equal(html.split('data-scene="' + id + '"').length, 2, id);
+      assert.doesNotMatch(cover(id), /<(?:a |button|input|select)|tabindex/);
+      assert.match(cover(id), /aria-hidden="true"/);
     }
   }
   assert.equal(COMPANION_ACTIONS.length, 6);
   const fingerprints = new Set();
-  for (const { id } of [...apps, ...COMPANION_ACTIONS]) {
+  const galleryIds = apps.map(({ id }) => id);
+  for (const id of [...galleryIds, ...COMPANION_ACTIONS.map(action => action.id)]) {
     const bytes = await readFile('public/assets/gallery/' + id + '.webp');
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
@@ -113,7 +124,37 @@ test('首页和案例采用同一组实物封面，六个动作帧均为可解�
     assert.ok(bytes.byteLength < 160_000, id);
     fingerprints.add(bytes.subarray(12, 280).toString('hex'));
   }
-  assert.equal(fingerprints.size, apps.length + COMPANION_ACTIONS.length);
+  assert.equal(fingerprints.size, galleryIds.length + COMPANION_ACTIONS.length);
+});
+
+test('封面情境能在对应的应用里复现，分享文案不再将样例行业当作分类', async () => {
+  const carrier = cover('carrier');
+  const question = carrier.match(/class="scene-prompt">([^<]+)</)[1];
+  assert.equal(submitTextTurn('carrier', startTextDemo('carrier'), question).id, 'carrier.broadband_offline');
+  assert.match(cover('football'), /class="play-routes"/);
+  assert.match(cover('companion'), /gallery\/heart\.webp.+比个心/);
+  const head = (await readFile('index.html','utf8')).split('</head>')[0];
+  assert.doesNotMatch(head, /对话与内容|相机租赁|gallery1/);
+  assert.match(head, /portfolio-share\.jpg\?v=studio2/);
+});
+
+test('三个客服原型的封面使用实际规则、订单改期失败结果和初始评测分数', () => {
+  assert.ok(cover('knowledge').includes('至少提前 ' + policy.cutoffHours + ' 小时'));
+  assert.equal(queryKnowledge(`提前 ${policy.cutoffHours-1} 小时能免费改期吗？`).outcome,'handoff');
+  assert.equal(queryKnowledge(`提前 ${policy.cutoffHours} 小时能免费改期吗？`).outcome,'answer');
+  const request = requests.find(r => r.id === '6102');
+  const failed = advance(begin(request),'race');
+  assert.equal(check(failed), 'out');
+  assert.equal(failed.booking.pickup, request.pickup);
+  const days = [...cover('reschedule').matchAll(/<b>(\d+)<small>日/g)].map(m => Number(m[1]));
+  assert.deepEqual(days, [request.pickup, request.options[0]].map(t => Math.floor(t / 24)));
+  assert.match(cover('reschedule'), /原预约.*拟改至.*缺货/s);
+  const report = evaluate(samples.map(row => row.b),80);
+  assert.equal(report.blockers.length,1);
+  const preview = cover('evaluation');
+  assert.match(preview,/高风险/);
+  const rates = [...preview.matchAll(/<strong>(\d+)%/g)].map(m => Number(m[1]));
+  assert.deepEqual(rates, [report.aCount, report.bCount].map(count => count * 100 / samples.length));
 });
 
 test('独立播放器跨站访问简历另开窗口，本页下载链接保留用户文件名', async () => {

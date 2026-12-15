@@ -1,11 +1,11 @@
-import { asset } from '../template.js';
+import { demoThumbnail } from '../cover.js';
 
 // The rental shop is a fictional setting. These are independent interaction
 // prototypes, with links to the specific open-source ideas behind each one.
 export const rentals = [
   {
     id: 'knowledge', productTitle: '知识库问答', short: '知识问答',
-    invitation: '问一句能否免费改期，点开引用核对原文。',
+    invitation: '新旧规定冲突时，点开引用查依据。',
     capability: '知识检索与引用',
     context: '虚构相机租赁店同时保留两版手册。原型在本地检索条款，让顾客核对依据。',
     nextCheck: '接入真实检索增强生成（RAG）系统前，我会给新旧手册标生效日期，把同一问题换几种问法，分别记录引用过期、缺少依据仍作答和不必要的拒答。',
@@ -23,7 +23,7 @@ export const rentals = [
   },
   {
     id: 'reschedule', productTitle: '订单改期助手', short: '订单改期',
-    invitation: '改期前，模拟最后一台相机被订走。',
+    invitation: '确认时突然缺货，原预约还能保留吗？',
     capability: '智能体流程与人工复核',
     context: '虚构门店的四笔相机改期申请。用本地订单副本验证智能体的操作权限。',
     nextCheck: '让两位店员同时申请最后一台相机，再模拟提交后断网重试。检查同一库存有没有被占两次、原预约能否保留，以及店员能否看到失败原因。',
@@ -41,7 +41,7 @@ export const rentals = [
   },
   {
     id: 'evaluation', productTitle: '客服评测台', short: '回复评测',
-    invitation: '对比两版客服回复，修正错例后再决定能否试用。',
+    invitation: '对比两版回复，找出越权承诺。',
     capability: '回复评测与版本决策',
     context: '虚构门店准备更换客服回复策略。用十条自拟样本和本地文字规则检查风险。',
     nextCheck: '先让店员独立判读未参与规则设计的问题，找出系统放过的错误承诺和拦错的安全回复。小范围试用时继续复核真实投诉与转人工记录。',
@@ -84,11 +84,11 @@ export function rentalView(item, back) {
   return `<section class="section-pad portfolio-page lab-page" data-lab="${item.id}">
     ${back}
     <header class="demo-heading">
-      <img class="demo-cover" alt="" src="${asset('assets/gallery/' + item.id + '.webp')}" width="76" height="76">
+      ${demoThumbnail(item.id)}
       <div><h1 class="portfolio-page-title">${item.productTitle}</h1><p>${item.prompt}</p></div>
     </header>
     <div class="lab-bar">
-      <nav class="lab-nav tab-links" aria-label="相机租赁应用">${rentals.map(peer => `<a href="${peer.route}" aria-label="${peer.short}，${peer.productTitle}"${peer === item ? ' aria-current="page"' : ''}>${peer.short}</a>`).join('')}</nav>
+      <nav class="lab-nav tab-links" aria-label="智能客服原型">${rentals.map(peer => `<a href="${peer.route}" aria-label="${peer.short}，${peer.productTitle}"${peer === item ? ' aria-current="page"' : ''}>${peer.short}</a>`).join('')}</nav>
       <p class="lab-disclosure">虚构门店 · 本地模拟，离开后重置</p>
     </div>
     <div class="lab-board" data-lab-host aria-busy="true"><p role="status">正在载入应用…</p></div>

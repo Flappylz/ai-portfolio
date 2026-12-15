@@ -1,5 +1,6 @@
 import './sources/transport.css';
 import './styles.css';
+import './cover.css';
 import './demo-frame.css';
 import './portfolio.css';
 import './labs/catalog.css';
@@ -1772,7 +1773,7 @@ function bindVoiceEvents() {
 
 // Cases and method notes are a separate route chunk. Do not replace the page
 // after a visitor has left it while the module was still loading.
-async function openReading(host, page, id, query, focusFilter) {
+async function openReading(host, page, id, query, focusMethod) {
   try {
     const { projectsView, methodView } = await import('./reading.js');
     if (!host.isConnected) return;
@@ -1793,8 +1794,8 @@ async function openReading(host, page, id, query, focusFilter) {
     const topic = page === 'method' && document.getElementById('method-' + query.get('topic'));
     if (topic) {
       const tab = host.querySelector('.method-nav [aria-current]');
-      (focusFilter ? tab : topic)?.focus({ preventScroll: true });
-    } else if (focusFilter) host.querySelector('.collection-filter [aria-current]')?.focus({ preventScroll: true });
+      (focusMethod ? tab : topic)?.focus({ preventScroll: true });
+    }
   } catch {
     if (!host.isConnected) return;
     host.innerHTML = '<section class="portfolio-page section-pad"><p role="alert">内容暂时无法载入，请检查网络后重试。</p><button type="button" class="button">重新载入</button></section>';
@@ -1930,19 +1931,16 @@ function render(preserveScroll = false) {
   else if (segments[0] === 'apps' && segments.length === 1) app.innerHTML = shell(appLauncher(group));
   else if ((activePage === 'projects' && segments.length <= 2 && (!segments[1] || apps.some(item => item.id === segments[1]))) ||
            (activePage === 'method' && segments.length === 1)) {
-    const focusFilter = !!document.activeElement?.closest('.collection-filter,.method-nav');
+    const focusMethod = !!document.activeElement?.closest('.method-nav');
     app.innerHTML = shell('<section class="section-pad portfolio-page"><p role="status">正在载入内容…</p></section>');
-    openReading(app.querySelector('main'), activePage, segments[1], query, focusFilter);
+    openReading(app.querySelector('main'), activePage, segments[1], query, focusMethod);
   }
   else if (segments[0] === 'contact' && segments.length === 1) app.innerHTML = contactView();
   else app.innerHTML = notFoundView();
   bindEpisode(app);
   app.querySelector('[data-copy-email]')?.addEventListener('click', copyEmail);
   app.querySelector('[data-copy-portfolio]')?.addEventListener('click', copyPortfolio);
-  const grouping = app.querySelector('.collection-filter [aria-current]');
-  const pageTitle = grouping
-    ? (group === 'rental' || group === 'media' ? grouping.firstChild.textContent : '')
-    : app.querySelector('main h1')?.textContent.trim();
+  const pageTitle = app.querySelector('[data-collection]') ? '' : app.querySelector('main h1')?.textContent.trim();
   document.title = pageTitle ? pageTitle + ' · ' + brandName : brandName;
   if (isDemo() && preserveScroll) {
     app.querySelectorAll(detailSelector).forEach((detail) => {
@@ -1968,7 +1966,7 @@ function render(preserveScroll = false) {
 }
 watchNavigation(app);
 window.addEventListener('hashchange', () => {
-  const refocus = document.activeElement?.closest('.collection-filter, .lab-nav, .conversation-tabs');
+  const refocus = document.activeElement?.closest('.lab-nav, .conversation-tabs');
   stopAiSourcesAudio();
   render();
   if (document.activeElement?.matches('.decision-card')) return;

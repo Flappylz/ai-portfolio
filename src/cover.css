@@ -1,0 +1,155 @@
+/* The same scene appears in the gallery, case, demo and method links.
+   Scale the contents to the frame, independent of the page viewport. */
+.project-scene {
+  display: grid; place-items: center; position: relative; overflow: hidden;
+  width: 100%; height: 100%; container: scene / inline-size;
+  color: #111729; line-height: 1.25; font-variant-numeric: tabular-nums;
+  text-align: left; letter-spacing: normal; pointer-events: none; user-select: none;
+}
+.project-scene > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+[data-scene="carrier"] img { object-position: 75% 33%; }
+[data-scene="companion"] img { object-position: 58% 12%; }
+[data-scene="companion"] .scene-prompt { left: 5.5%; top: 19%; }
+[data-scene="ai-sources"] img { object-position: 57% 32%; }
+[data-scene="football"] img { object-position: 56% 23%; }
+.case-art:has([data-scene="football"]) { aspect-ratio: 1.55; }
+.scene-prompt {
+  position: absolute; left: 8%; top: 25%; padding: .59em 1em; border-radius: 10em;
+  background: #fff; font-weight: 560; font-size: clamp(11px,5.6cqw,24px);
+  filter: drop-shadow(.15em .3em .52em #6a382233);
+}
+.scene-prompt::after {
+  content: ''; position: absolute; right: .55em; bottom: -.39em;
+  width: 1.22em; height: .8em; background: inherit;
+  clip-path: polygon(0 0,80% 0,84% 43%,100% 100%,58% 78%,19% 40%);
+}
+.play-routes {
+  position: absolute; inset: 0; height: 100%; width: 100%; color: #fff;
+  filter: drop-shadow(0 1px 2px #15260070);
+}
+@container scene (max-width: 220px) {
+  .scene-prompt { left: 5%; top: 23%; font-size: clamp(10.5px,6.7cqw,13px); padding: .5em .65em; }
+  [data-scene="companion"] .scene-prompt { left: 4%; top: 17%; padding-inline: .54em; }
+}
+@container scene (max-width: 135px) {
+  .scene-prompt, .play-routes { display: none; }
+}
+
+/* Handbook passage. Keep the fold, highlight and line breaks attached to the paper. */
+[data-scene="knowledge"] { background: linear-gradient(135deg,#dfd6fb,#baaaee); }
+.scene-page {
+  position: absolute; width: 79%; height: 112%; top: 10%; left: 11%;
+  padding: 6% 0 0 10%; rotate: -3.5deg; font-size: 6.12cqw;
+  filter: drop-shadow(.4em .8em .75em #42387650);
+}
+.scene-page::before, .scene-page::after {
+  content: ''; position: absolute; z-index: -1; border-radius: 2.6cqw;
+}
+.scene-page::before {
+  inset: 0; background: linear-gradient(155deg,#fff,#eeecf9);
+  clip-path: polygon(0 0,calc(100% - 14cqw) 0,100% 14cqw,100% 100%,0 100%);
+}
+.scene-page::after {
+  right: 0; top: 0; width: 14cqw; height: 14cqw;
+  border-radius: 0 0 0 2cqw; background: linear-gradient(45deg,#fff 2%,#e3e0f2 49%,transparent 50%);
+  filter: drop-shadow(-.18em .28em .2em #34325536);
+}
+.scene-quote {
+  display: block; color: #556cda; font: 700 15cqw/.85 Georgia,serif;
+  height: 9cqw; margin-left: -.05em;
+}
+.scene-excerpt { display: block; font-weight: 630; line-height: 1.48; white-space: nowrap; }
+.scene-excerpt mark {
+  color: inherit; background: #ffeb7d; padding: .04em .14em;
+  margin-left: -.14em; box-decoration-break: clone;
+}
+.scene-lines {
+  margin-top: 4%; display: block; width: 55cqw; height: 2.4cqw;
+  background: #d1cee3; box-shadow: 0 5cqw #d1cee3;
+}
+
+/* A proposed change, including the unavailable slot. */
+[data-scene="reschedule"] { background: linear-gradient(135deg,#ffe2ba,#ffcf90); }
+.scene-dates {
+  display: grid; grid-template-columns: 1fr 13cqw 1fr; width: 85%;
+  align-items: center; justify-items: center; margin-top: 4cqw;
+}
+.scene-dates > .icon { width: 9cqw; height: 9cqw; stroke-width: 2; }
+.scene-day, .scene-report {
+  position: relative; background: linear-gradient(150deg,#fff,#f4f2f7);
+  border-radius: 4cqw; box-shadow: inset 1px 1px .4cqw #fff, 0 1.4cqw 1.5cqw #6d381d26, 0 3cqw 6cqw #9c50192e;
+}
+.scene-day {
+  width: 100%; text-align: center; height: 39cqw;
+  font-size: 5.25cqw; font-weight: 620;
+}
+.scene-day > span:first-child {
+  display: block; padding: 4.5cqw 0 2.25cqw; background: #e2dce44a; border-radius: 4cqw 4cqw 0 0;
+}
+.scene-day::before, .scene-day::after {
+  content: ''; position: absolute; height: 7.9cqw; width: 2.5cqw; top: -4cqw; left: 22%;
+  border-radius: 1.5cqw; background: linear-gradient(107deg,#fff 10%,#bcb7bc 60%,#79757c);
+  box-shadow: .5cqw .5cqw 1cqw #57332142;
+}
+.scene-day::after { left: auto; right: 22%; }
+.scene-day b { display: block; margin-top: 1.9cqw; font: 680 12cqw/1.1 var(--portfolio-font); }
+.scene-day small { font-size: 5cqw; }
+.scene-risk {
+  display: flex; position: absolute; align-items: center; justify-content: center;
+  gap: 1cqw; border-radius: 3cqw; padding: 2cqw 3cqw;
+  background: #ffe6e3; color: #b62216; box-shadow: 0 .7cqw 1.6cqw #94383126;
+  font-size: 5cqw; font-weight: 650; white-space: nowrap;
+}
+.scene-risk .icon { width: 1.14em; height: 1.14em; }
+.scene-day .scene-risk { bottom: -2.4cqw; left: 6%; right: 6%; }
+
+/* A and B use the same scale, with the high-risk exception kept visible. */
+[data-scene="evaluation"] { background: linear-gradient(135deg,#bfddff,#9dc4ec); }
+.scene-report {
+  width: 87%; display: grid; gap: 5cqw; padding: 10cqw 6cqw 8cqw;
+  box-shadow: inset 1px 1px .5cqw #fff, 0 1.2cqw 2cqw #25447229, 0 3cqw 7cqw #31468133;
+}
+.scene-report .scene-risk { top: -6cqw; right: 2.6cqw; }
+.scene-grade { display: grid; grid-template-columns: 6cqw 1fr 13cqw; gap: 3cqw; align-items: center; font-size: 6.3cqw; }
+.scene-grade b, .scene-grade strong { font-weight: 610; }
+.scene-grade strong { font-size: 5.4cqw; text-align: right; }
+.scene-grade > span, .scene-grade i {
+  display: block; height: 5.3cqw; background: #dfdfe9; border-radius: 9cqw;
+}
+.scene-grade i { background: linear-gradient(115deg,#668dff,#3063ef); }
+
+/* Use a legible silhouette for compact thumbnails instead of shrinking paragraphs. */
+@container scene (max-width: 245px) {
+  .scene-page { padding-top: 4%; top: 8%; font-size: 6.85cqw; }
+  .scene-day { font-size: 5.88cqw; }
+  .scene-risk { font-size: 6.15cqw; padding: 1.6cqw 2.1cqw; }
+  .scene-grade { grid-template-columns: 6cqw 1fr 16cqw; font-size: 7.1cqw; }
+  .scene-grade strong { font-size: 6.4cqw; }
+}
+@container scene (max-width: 130px) {
+  .scene-page { padding: 12% 0 0 12%; }
+  .scene-quote { font-size: 24cqw; height: 19cqw; }
+  .scene-excerpt { font-size: 0; }
+  .scene-excerpt br { display: none; }
+  .scene-excerpt mark { display: inline-block; width: 52cqw; height: 10cqw; font-size: 0; }
+  .scene-lines { height: 5cqw; box-shadow: 0 9cqw #d1cee3; }
+  .scene-day > span:first-child, .scene-day small, .scene-risk span, .scene-grade strong { display: none; }
+  .scene-day { display: grid; align-items: center; }
+  .scene-day b { font-size: 19cqw; margin: 0; }
+  .scene-risk { padding: 1cqw; font-size: 14cqw; border-radius: 20%; }
+  .scene-day .scene-risk { left: auto; right: -10%; bottom: -17%; }
+  .scene-report { gap: 9cqw; padding: 14cqw 7cqw 10cqw; }
+  .scene-report .scene-risk { top: -10cqw; right: 4cqw; }
+  .scene-grade { grid-template-columns: 10cqw 1fr; font-size: 14cqw; }
+  .scene-grade > span, .scene-grade i { height: 10cqw; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .project-scene > img, .scene-page, .scene-prompt, .scene-risk { transition: transform .32s ease; }
+  .play-routes path:first-child { transition: stroke-dashoffset .5s ease; }
+  :is(.work-tile:has(.app-open:hover),.case-directory-entry:has(.case-open:hover)) {
+    & .project-scene > img { transform: scale(1.025); }
+    & .scene-page, & .scene-prompt, & .scene-risk { transform: translateY(-1cqw); }
+    & .play-routes path:first-child { stroke-dashoffset: -14; }
+  }
+}

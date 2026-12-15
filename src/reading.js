@@ -1,5 +1,6 @@
 import { backTo } from './navigation.js';
-import { accessBadge, accessLegend, applicationLinks, collection, cover, methods } from './portfolio.js';
+import { cover } from './cover.js';
+import { accessBadge, accessLegend, applicationLinks, collection, methods } from './portfolio.js';
 import { icon } from './icons.js';
 import { rentalCase } from './labs/projects.js';
 import { apps, voiceScenarios } from './data/projects.js';
@@ -49,7 +50,7 @@ function caseStudyView(item) {
           ${sources ? `<a class="text-link" href="${item.route}/daily/${episodeDate}">收听本期 ${icon('arrow')}</a>` : ''}
         </div>
       </div>
-      <div class="case-art">${cover(item.id, true)}</div>
+      <div class="case-art">${cover(item.id, 'detail')}</div>
     </header>
     <dl class="case-facts">
       <div><dt>项目背景</dt><dd>${esc(item.context)}</dd></div>

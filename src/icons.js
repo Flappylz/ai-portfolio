@@ -1,5 +1,6 @@
 // A single stroke weight and view box keeps actions legible across the seven demos.
 const paths = {
+  warning: 'M10.2 4.4a2.1 2.1 0 0 1 3.6 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.8-2.6Z M12 9v5 M12 17h.01',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   back: 'M20 12H4m7 7-7-7 7-7',
   up: 'M12 20V4m-7 7 7-7 7 7',

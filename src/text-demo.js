@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
-import { asset, esc } from './template.js';
+import { esc } from './template.js';
+import { cover, demoThumbnail } from './cover.js';
 import { footballLane, groundedReply, initialReplyText } from '../runtime/agent/grounded-replies.mjs';
 
 const handoff = '帮我转人工';
@@ -192,7 +193,7 @@ export function conversationHeading(scenario, writing) {
   const route = '#/apps/voice?scenario=' + scenario.id;
   const help = scenario.id === 'football' ? '做五次临场选择，看看你的比赛风格。' : '试试询价、排障或转人工，看客服如何回应。';
   return `<header class="demo-heading">
-    <img class="demo-cover" alt="" width="76" height="76" src="${asset('assets/gallery/' + scenario.id + '.webp')}">
+    ${demoThumbnail(scenario.id)}
     <div><h1 class="portfolio-page-title">${esc(scenario.title)}</h1><p>${help}</p></div>
   </header>
   <nav class="tab-links conversation-tabs" aria-label="选择体验方式">
@@ -229,7 +230,7 @@ export function textDemoView({ scenario, session, notice, messages }) {
           ${bars}<h2>${label}</h2>
           <p role="status">${esc(session.note)}</p>
         </div>
-        <img src="${asset('assets/gallery/' + scenario.id + '.webp')}" alt="" width="623" height="414">
+        ${cover(scenario.id, 'poster')}
       </div>
       ${results ? `<details class="demo-breakdown" data-detail-key="breakdown"${session.done ? ' open' : ''}>
         <summary>${session.id === 'football.result' ? '五轮计分依据' : '查看选择记录'}</summary><ol class="demo-answers">${results}</ol></details>` : ''}

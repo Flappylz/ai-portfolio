@@ -13,7 +13,7 @@
 .text-demo-status { font-size: 14px; color: #433e39; font-weight: 560; }
 .demo-poster-copy h2 { font-size: clamp(26px,2.42vw,34px); margin: 22px 0 8px; }
 .demo-poster-copy p { line-height: 1.65; min-height: 3.3em; color: #272622; }
-.demo-poster img { width: 100%; mask-image: linear-gradient(0deg,black 87%,transparent); }
+.demo-poster .project-scene { aspect-ratio: 1.5; height: auto; mask-image: linear-gradient(0deg,black 90%,transparent); }
 .question-progress { margin: 12px 0 0; display: flex; gap: 4px; }
 .question-progress i { height: 4px; flex: 1; background: #94bc9a; border-radius: 4px; }
 .question-progress i.answered { background: #196145; }
@@ -97,7 +97,7 @@
   .demo-poster-copy h2 { font-size: 18px; margin: 0; order: 1; }
   .demo-poster-copy p { min-height: 0; order: 4; font-size: 14px; width: 100%; }
   .question-progress { width: 100%; margin-block: 6px 3px; order: 3; }
-  .demo-poster img { display: none; }
+  .demo-poster .project-scene { display: none; }
   .demo-breakdown { margin-top: 2px; }
   .demo-breakdown summary { min-height: 44px; font-size: 15px; }
   .chat-heading { padding: 0; }
