@@ -127,7 +127,10 @@ export function mount(host) {
     const order = find('[data-try-order]');
     const example = answer.hours === 18 ? '6104' : answer.hours === policy.cutoffHours ? '6102' : '';
     order.hidden = !example || !answer.compareTime;
-    if (!order.hidden) {
+    if (order.hidden) {
+      order.removeAttribute('href');
+      order.textContent = '';
+    } else {
       order.href = '#/apps/reschedule?order=' + example;
       order.textContent = `查看提前 ${answer.hours} 小时的改期申请 →`;
     }

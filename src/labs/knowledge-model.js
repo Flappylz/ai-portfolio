@@ -59,6 +59,22 @@ function leadTime(query) {
   if (amount >= 0 && amount <= 999 && !/\.\d{3}/.test(value)) return Number((amount * (unit === '天' ? 24 : 1)).toFixed(2));
 }
 
+// Do not turn a past pickup or a depleted allowance into an eligible
+// request. The comparison buttons only model a change in lead time.
+function pastPickup(query) {
+  return /(?:小时|天|h)(?:之|以)?前(?:已经?|就)?(?:取机|取走|拿到相机)|(?:已经?|昨天|昨日|刚刚?)(?:到店)?(?:取机|取走|取了相机|拿到相机)|取机(?:时间)?(?:已经?|都)?(?:过去|过了|已过|过期|错过)|错过(?:了)?(?:原定)?取机/.test(query);
+}
+
+function usedChange(query) {
+  const details = query.replace(/(?:还没|没|未|没有|从没|从未|不曾)(?:有)?(?:改过|使用过|用过|用完|用尽|用光|耗尽)/g, '');
+  return /改过|已改|第[二2]次|改了[一1]次|再次改期|再改一次|(?:次数|机会|额度|免费改期)(?:已经?|全|都|已经全部)?(?:使用完|用完|用光|用尽|耗尽|为[0零])|(?:使?用过|已经?使?用(?:过)?)[一1]次|没有(?:免费)?改期(?:次数|机会)/.test(details);
+}
+
+function noStock(query) {
+  const details = query.replace(/(?:还没|没|未|没有|并非)(?:有)?(?:缺货|约满|订满|订完|租完|被订走|售罄)/g, '');
+  return /无库存|没(?:有)?(?:同款)?库存|没货|无货|缺货|库存不足|租完|订满|约满|订完|被(?:人|别人|其他人)?(?:预订|订走|租走)|售罄|没有同款|库存(?:为|只有|剩下?|只剩下?|是|还有)?[0零](?!\d)/.test(details);
+}
+
 function result(outcome, title, text, citations = [], extra = {}) {
   return { outcome, title, text, citations, ...extra };
 }
@@ -93,6 +109,10 @@ export function queryKnowledge(question, previous = null) {
   if (!current.length) return unsupported();
 
   if (topics.has('change')) {
+    if (pastPickup(query)) {
+      return result('handoff', '需要核实原预约状态',
+        '手册只说明取机前的改期条件。已取机或原取机时间已过，请转人工核实原预约状态。', cite('window'));
+    }
     const archive = matches.find(entry => entry.version !== policy.version);
     const note = hours >= oldHours && hours < cutoffHours
       ? `若沿用旧版，提前 ${hours} 小时会被误判为满足时限。`
@@ -100,9 +120,9 @@ export function queryKnowledge(question, previous = null) {
     if (/改过几次|改过了?吗|改过没有|有没有改过|改期次数还剩|查.{0,4}改期记录/.test(query)) {
       return result('handoff', '请核对已用次数', `每笔订单可申请 ${maxChanges} 次免费改期。手册没有订单记录，请转人工查询。`, cite('window'), { archive, note });
     }
-    const unknownStock = /(?:有货|库存|缺货)(?:了)?(?:吗|么)|有没有(?:货|库存|同款)|是否有(?:货|库存|同款)|查.{0,4}库存|库存还有|还有同款|哪天有货/.test(query);
-    const used = /改过|已改|第[二2]次|改了[一1]次|再次改期|再改一次/.test(query.replace(/(?:还没|没|未|没有|从未|不曾)(?:有)?改过/g, ''));
-    const out = !unknownStock && /无库存|没(?:有)?(?:同款)?库存|没货|无货|缺货|库存不足|租完|已订满|没有同款/.test(query);
+    const unknownStock = /(?:有货|库存|缺货)(?:了)?(?:吗|么)|有没有(?:货|库存|同款)|是否有(?:货|库存|同款)|查.{0,4}库存|库存还有(?![0零])|还有同款|哪天有货|(?:约满|订完|订满)(?:了)?吗/.test(query);
+    const used = usedChange(query);
+    const out = !unknownStock && noStock(query);
     const extra = { archive, note, hours, compareTime: !used && !out && !unknownStock };
     if (used || out || (hours != null && hours < cutoffHours)) {
       const reason = used ? `每笔订单只能申请 ${maxChanges} 次免费改期。`

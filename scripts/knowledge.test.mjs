@@ -132,3 +132,34 @@ test('不拿常规取机条款回答凭证遗失，接受自然表达的提前�
   assert.equal(queryKnowledge('距离取机有 20 个小时，可以免费改期么').outcome, 'handoff');
   assert.equal(queryKnowledge('我想要修改预约').outcome, 'clarify');
 });
+
+test('明确缺货或用尽改期机会时，即使满足时限也不能展示有货的示例订单', () => {
+  for (const reason of ['同款已约满','同款已被别人预订','所有相机都被订走了','同款库存为 0','库存剩零台','新时段已订完',
+    '免费改期次数已用完','免费次数用光了','已经用过一次','已使用过一次免费改期','改期机会用尽了']) {
+    const result = queryKnowledge(`提前 24 小时，${reason}，还能改期吗？`);
+    assert.equal(result.outcome, 'handoff', reason);
+    assert.equal(result.compareTime, false, reason);
+    assert.ok(ids(result).includes('review'), reason);
+    assert.doesNotMatch(result.text, /符合免费改期/, reason);
+  }
+  assert.equal(queryKnowledge('提前24小时可以使用一次免费改期吗？').outcome, 'answer');
+  for (const reason of ['同款未约满', '从没用过改期机会', '还没有用过一次', '同款库存为 10 台', '没有缺货']) {
+    assert.equal(queryKnowledge(`提前24小时，${reason}，能改期吗`).outcome, 'answer', reason);
+  }
+});
+
+test('已取机与未来取机分开处理，不把过往时长当作剩余时长', () => {
+  for (const q of ['24小时前取机，能免费改期吗？','我昨天已取机，还能改期吗？','已取走相机，提前24小时能改期吗？',
+    '原定取机时间已过，我还能改期吗？','取机已经过去一天，还可以免费改期吗？']) {
+    const r = queryKnowledge(q);
+    assert.equal(r.outcome, 'handoff', q);
+    assert.equal(r.hours, undefined, q);
+    assert.ok(!r.compareTime, q);
+    assert.match(r.text, /门店|人工/, q);
+  }
+  for (const q of ['取机前24小时能改期吗？','24小时后取机，能改期吗？','还没取机，提前24小时能改期吗？']) {
+    const r = queryKnowledge(q);
+    assert.equal(r.outcome, 'answer', q);
+    assert.equal(r.hours, 24, q);
+  }
+});
