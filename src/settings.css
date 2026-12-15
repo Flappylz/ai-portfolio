@@ -41,15 +41,16 @@ body:has(.voice-settings-dialog[open]) { overflow: hidden; }
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 16px 20px; padding-bottom: 22px;
 }
 .settings-disclosure-body > :is(details,.model-voice-panel,.settings-selection-summary,.voice-preview-block),
-.settings-disclosure-body > label:has(textarea), .voice-catalog-controls > [data-voice-list] { grid-column: 1/-1; }
-.settings-disclosure-body label { display: flex; flex-direction: column; gap: 6px; align-self: end; min-width: 0; font-size: 14px; font-weight: 530; color: var(--portfolio-copy); }
+.settings-disclosure-body > label:has(textarea, [data-settings-key="config.pronunciationDictionaries"]),
+.voice-catalog-controls > [data-voice-list] { grid-column: 1/-1; }
+.settings-disclosure-body label { display: flex; flex-direction: column; gap: 6px; align-self: end; min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; font-size: 14px; font-weight: 530; color: var(--portfolio-copy); }
 .voice-settings-dialog :is(input,textarea,select) {
   min-height: 44px; width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid #c2c8d2;
   border-radius: 9px; color: var(--ink); font-weight: 430; background-color: var(--white); font-size: 16px;
 }
 .voice-settings-dialog textarea { resize: vertical; word-break: break-word; line-height: 1.68; }
 .voice-settings-dialog input[type="range"] { padding: 0; border: 0; margin: 0; }
-.voice-settings-dialog input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; }
+.voice-settings-dialog input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; flex: none; padding: 0; margin: 0 8px 0 0; }
 .settings-disclosure-body .toggle-field { min-height: 44px; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
 .settings-disclosure-body output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; }
 .voice-settings-dialog :is(input,textarea,select):disabled { color: var(--muted); background: var(--portfolio-surface); }
@@ -64,7 +65,7 @@ body:has(.voice-settings-dialog[open]) { overflow: hidden; }
 .voice-catalog-controls { margin-top: 14px; }
 .voice-catalog-controls > strong { align-self: center; font-size: 15px; overflow-wrap: anywhere; }
 .voice-catalog-controls > button { justify-self: end; }
-.voice-catalog-list { list-style: none; padding: 0 4px; margin-block: 8px; max-height: 32vh; overflow-y: auto; overscroll-behavior: contain; }
+.voice-catalog-list { list-style: none; padding: 0 14px 0 4px; margin-block: 8px; max-height: 32vh; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .voice-catalog-list li { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-block: 10px; font-size: 14px; }
 .voice-catalog-list li > div { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
 .voice-catalog-list button { flex: none; }

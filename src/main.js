@@ -1986,6 +1986,7 @@ window.addEventListener('hashchange', () => {
   restoreCollection(app);
 });
 window.addEventListener('pagehide', () => {
+  settingsPanel?.close();
   releaseLab?.();
   releaseLab = null;
   sourcesPlayer?.destroy();

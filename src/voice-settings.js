@@ -1,5 +1,5 @@
 import { defaultSystemPrompt } from './voice-defaults.js';
-import { visibleControl } from './visible-control.js';
+import { settingsDialog } from './settings-dialog.js';
 export { newVoiceSettings } from './voice-defaults.js';
 
 const fallbackLanguages = [
@@ -49,7 +49,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   let loaded = false;
   let catalogStatus = '';
   let dialog;
-  let trigger;
+  let panel;
   let voices = [];
   let nextCursor = null;
   let query = '';
@@ -247,6 +247,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   }
 
   async function loadVoices(append = false) {
+    if (!panel?.signal || !dialog.open) return;
     const ticket = ++voiceRequest;
     const cursor = nextCursor;
     if (!append) { voices = []; nextCursor = null; }
@@ -255,7 +256,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     try {
       const params = new URLSearchParams({ scope, search: query, language: voiceLanguage, accent: voiceAccent, modelId: read().ttsModel });
       if (append && cursor != null) params.set('cursor', cursor);
-      const response = await fetch(endpoint('/api/voice/catalog/voices?' + params), { signal: AbortSignal.timeout(12000) });
+      const response = await fetch(endpoint('/api/voice/catalog/voices?' + params), { signal: AbortSignal.any([panel.signal, AbortSignal.timeout(12000)]) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const result = await response.json();
       if (ticket !== voiceRequest) return;
@@ -351,32 +352,26 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   }
 
   function open(button) {
-    trigger = button;
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.className = 'voice-settings-dialog';
       dialog.setAttribute('aria-labelledby', 'voice-settings-title');
-      dialog.addEventListener('close', () => {
+      panel = settingsDialog(dialog, () => {
         clearTimeout(voiceTimer);
         voiceRequest += 1;
         stopPreview();
-        previewStatus = '';
-        if (trigger && !dialog.open) {
-          visibleControl(document, '[data-open-voice-settings]', trigger)?.focus();
-          trigger = null;
-        }
       });
       dialog.addEventListener('click', (event) => {
         if (event.target === dialog) {
           const box = dialog.getBoundingClientRect();
-          if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+          if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) panel.close();
           return;
         }
         const target = event.target.closest('button');
         if (!target) return;
         if (target.hasAttribute('data-expand-all-settings')) { dialog.querySelectorAll('[data-settings-group]').forEach((group) => { group.open = true; }); return; }
         if (target.hasAttribute('data-collapse-all-settings')) { dialog.querySelectorAll('[data-settings-group]').forEach((group) => { group.open = false; }); return; }
-        if (target.hasAttribute('data-close-settings')) dialog.close();
+        if (target.hasAttribute('data-close-settings')) return panel.close();
         if (target.hasAttribute('data-play-preview')) void preview();
         if (target.hasAttribute('data-stop-preview')) stopPreview('已停止试听');
         if (target.hasAttribute('data-more-voices')) void loadVoices(true);
@@ -449,13 +444,14 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       });
       document.body.append(dialog);
     }
-    dialog.showModal();
+    const signal = panel.open(button);
     catalogStatus = loaded ? '' : '正在读取服务端模型目录…';
     draw();
     if (!loaded) {
-      fetch(endpoint('/api/voice/catalog'), { signal: AbortSignal.timeout(12000) }).then(async (response) => {
+      fetch(endpoint('/api/voice/catalog'), { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }).then(async (response) => {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const next = await response.json();
+        if (signal.aborted) return;
         if (!['llmModels','ttsModels','asrModels'].every(key => Array.isArray(next?.[key]) && next[key].length)) {
           throw new Error('使用内置配置');
         }
@@ -463,7 +459,11 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         loaded = true;
         catalogStatus = '';
         draw();
-      }).catch((error) => { catalogStatus = '模型目录暂时无法加载 · ' + error.message; draw(); });
+      }).catch(error => {
+        if (signal.aborted) return;
+        catalogStatus = '模型目录暂时无法加载 · ' + error.message;
+        draw();
+      });
     }
     void loadVoices();
   }
@@ -471,10 +471,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
   return {
     open,
     // Route changes give focus to the new page instead of the old dialog trigger.
-    close: () => {
-      trigger = null;
-      if (dialog?.open) dialog.close();
-    },
+    close: () => panel?.close(false),
     modelName: (id) => englishModelName(catalog.llmModels, id),
     voiceName: (id) => id === defaultVoiceId() ? '场景默认' : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
   };
