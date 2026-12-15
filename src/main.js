@@ -13,6 +13,7 @@ import { appLauncher, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
 import { companionLabel, voiceSessionLabels } from './session-labels.js';
+import { voiceDetails } from './voice-details.js';
 import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
 import { conversationHeading, reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
@@ -912,21 +913,10 @@ function voiceScenarioView(id) {
   }
   const logs = state.voiceLogs.slice(-6).reverse().map((item) => '<li><time>' + item.time + '</time><b class="event-dot ' + item.tone + '"></b><span>' + esc(item.label) + '</span></li>').join('');
   const currentWorkflowIndex = state.voiceStep > 0 ? Math.min(state.voiceStep - 1, scenario.workflow.length - 1) : -1;
-  const steps = scenario.workflow.map((step, index) => '<div class="voice-step ' + (state.voiceStep >= index + 1 ? 'active ' : '') + (currentWorkflowIndex === index ? 'current' : '') + '"' + (currentWorkflowIndex === index ? ' aria-current="step"' : '') + '><b>0' + (index + 1) + '</b><span>' + step + '</span></div>').join('');
+  const steps = scenario.workflow.map((step, index) => '<div role="listitem" class="voice-step ' + (state.voiceStep >= index + 1 ? 'active ' : '') + (currentWorkflowIndex === index ? 'current' : '') + '"' + (currentWorkflowIndex === index ? ' aria-current="step"' : '') + '><b>0' + (index + 1) + '</b><span>' + step + '</span></div>').join('');
   const knowledge = scenario.knowledge.map(([title, description]) =>
     '<li><div><b>' + title + '</b><small>' + description + '</small></div></li>').join('');
   const metric = (value, unit) => value === null ? '<b class="metric-null">—</b>' : '<b>' + value + '<small>' + unit + '</small></b>';
-  const sessionLabel = state.voiceSession?.sessionId ? state.voiceSession.sessionId.slice(0, 14) : '尚未建立';
-  const architecture = ['浏览器麦克风 / 文本', 'LiveKit WebRTC 房间', 'ASR + VAD + Agent 状态机', '快模型即时应答', '慢模型并行核验', '知识库 / 工具调用', 'ElevenLabs 流式 TTS', '字幕、指标与 Trace'];
-  const sequenceRows = [
-    ['01', '建立会话', 'Browser', 'LiveKit', '短期 token、room、traceId'],
-    ['02', '上行音频', 'Browser', 'ASR / VAD', 'partial transcript + speech_started'],
-    ['03', '识别意图', 'ASR / VAD', 'Fast LLM', '低延迟路由与下一问'],
-    ['04', '检索与核验', 'Fast LLM', 'KB / Slow LLM', '知识命中、规则校验、风险标记'],
-    ['05', '流式播报', 'Agent', 'ElevenLabs', 'tts_started → first_byte → audio chunks'],
-    ['06', '下行播放', 'ElevenLabs', 'LiveKit → Browser', '字幕、波形、barge-in 可观测'],
-    ['07', '收尾归档', 'Agent', 'Trace Store', '完整会话、指标与错误原因'],
-  ];
   const pipelineStages = [
     ['01', '建立连接', 'LiveKit / ICE', 'session_created · room_joined'],
     ['02', '采集语音', 'Mic / RTP', 'speech_started'],
@@ -946,13 +936,15 @@ function voiceScenarioView(id) {
     : state.voiceStatus === 'connected' ? Math.min(Math.max(state.voiceStep, 1), 5)
     : Math.min(1 + Math.max(0, state.voiceStep), 5);
   const pipelineCurrent = pipelineStages[pipelineIndex] || pipelineStages[0];
-  const pipelineStrip = '<div class="architecture-live-strip" aria-label="当前技术架构节点"><div class="architecture-live-head"><span>当前处理阶段</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>当前事件</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><i>' + stage[0] + '</i><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
-  const sequenceDiagram = '<div class="sequence-block"><div class="sequence-block-head"><div><span class="section-label">通话时序</span><h3>通话各阶段的事件与证据</h3></div></div><div class="sequence-lanes"><span>步骤</span><span>事件</span><span>来源</span><span>去向</span><span>证据</span></div>' + sequenceRows.map((row) => '<div class="sequence-row"><b>' + row[0] + '</b><strong>' + row[1] + '</strong><span>' + row[2] + '</span><i>→</i><span>' + row[3] + '</span><small>' + row[4] + '</small></div>').join('') + '</div>';
-  const detailPages = '<details class="voice-detail-pages" id="voice-details" data-detail-key="technical"><summary>技术架构与场景规则</summary><article class="voice-detail-page"><div><span class="section-label">技术架构 · ' + scenario.title + '</span><h2>实时语音链路</h2></div><div class="detail-flow">' + architecture.map((item, index) => '<div><b>0' + (index + 1) + '</b><span>' + item + '</span></div>').join('<i>→</i>') + '</div>' + sequenceDiagram + '<div class="detail-evidence-grid"><div><span>AGENT</span><b>' + esc(fastModel) + '</b><small>当前对话模型</small></div><div><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><small>当前转写模型</small></div><div><span>TTS</span><b>' + esc(ttsModel) + '</b><small>ElevenLabs 流式模型</small></div><div><span>传输</span><b>LiveKit WebRTC</b><small>WebSocket TTS fallback</small></div><div><span>STATUS</span><b>' + state.voiceCallStatus.toUpperCase() + '</b><small>' + state.runtimeMode.toUpperCase() + '</small></div><div><span>TRACE</span><b>' + esc(state.voiceSession?.traceId || sessionLabel) + '</b><small>事件可追溯</small></div></div></article><article class="voice-detail-page"><div><span class="section-label">业务流程与知识库</span><h2>场景规则和实施边界</h2></div><div class="detail-two-col"><div><h3>业务流程</h3><ol class="business-flow">' + scenario.workflow.map((item, index) => '<li><b>0' + (index + 1) + '</b><span>' + item + '</span></li>').join('') + '</ol></div><div><h3>知识库</h3><ul class="detail-knowledge">' + knowledge + '</ul></div></div><div class="detail-boundary"><span>数据边界</span><p>这里只验证对话流程。演示不会接通真实坐席，也不会访问个人账户。语音服务不可用时可用文字继续。</p></div></article></details>';
+  const pipelineStrip = '<div class="architecture-live-strip" role="group" aria-label="当前技术架构节点"><div class="architecture-live-head"><span>当前处理阶段</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>相关事件</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><b>' + stage[0] + '</b><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
+  const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
+  const detailPages = voiceDetails({
+    scenario, fastModel, asrModel, ttsModel, transport, micStatus, session: state.voiceSession,
+  });
   const captionRow = (who, text, placeholder, type) =>
     '<div class="live-subtitle ' + type + (text ? ' has-text' : ' placeholder') + '"><span>' + who + '</span><p>' + esc(text || placeholder) + '</p></div>';
   const latestUser = state.voiceConversation.findLast((item) => item.role === 'user')?.text;
-  const demoCaptions = '<div class="voice-captions-area" aria-label="双向实时字幕">' +
+  const demoCaptions = '<div class="voice-captions-area" role="group" aria-label="双向实时字幕">' +
     captionRow('你' + (state.voicePartial ? ' · 正在转写' : ''), state.voicePartial || latestUser, '你的话会实时转写', 'user') +
     captionRow('语音助手', state.voiceTtsPartial || state.voiceTtsText, '助手的播报会在这里显示', 'assistant') + '</div>';
   const liveCaption = state.voiceSubtitleVisible ? demoCaptions : '';
@@ -968,7 +960,6 @@ function voiceScenarioView(id) {
   const tracePanel = '<details class="observe-detail trace-query-panel" data-detail-key="trace"><summary>' + (isDemo() ? '会话日志' : 'SESSION LOG QUERY') + ' <span>' + filteredTrace.length + ' / ' + traceSource.length + '</span></summary><div class="trace-query-tools"><input type="search" placeholder="搜索事件、文本或错误码" value="' + esc(state.voiceLogQuery) + '" data-voice-log-query aria-label="搜索会话日志"><select data-voice-log-scope aria-label="按事件筛选日志"><option value="all" ' + (state.voiceLogScope === 'all' ? 'selected' : '') + '>全部事件</option><option value="partial_transcript" ' + (state.voiceLogScope === 'partial_transcript' ? 'selected' : '') + '>实时转写（ASR）</option><option value="final_transcript" ' + (state.voiceLogScope === 'final_transcript' ? 'selected' : '') + '>最终转写</option><option value="tts_text" ' + (state.voiceLogScope === 'tts_text' ? 'selected' : '') + '>播报文本（TTS）</option><option value="knowledge_hit" ' + (state.voiceLogScope === 'knowledge_hit' ? 'selected' : '') + '>知识库命中</option><option value="error" ' + (state.voiceLogScope === 'error' ? 'selected' : '') + '>错误</option></select><button type="button" class="trace-refresh" data-voice-trace-load ' + (!state.voiceSession?.sessionId ? 'disabled' : '') + '>刷新日志</button></div><div class="trace-query-status">' + esc(state.voiceTraceStatus === 'not loaded' ? '尚未载入' : state.voiceTraceStatus) + ' · 会话 ' + esc(state.voiceSession?.traceId || '尚未建立') + '</div><ul class="voice-log trace-query-results">' + traceRows + '</ul></details>';
   const conversationArchive = '<details class="observe-detail conversation-archive" data-detail-key="archive"><summary>' + (isDemo() ? '完整对话' : 'FULL CONVERSATION') + ' <span>' + state.voiceConversation.length + ' 条</span></summary><div class="archive-meta">按时间保留最终转写和播报</div><div class="archive-thread">' + messages + '</div></details>';
   const callActive = isDemo() ? ['connecting', 'connected'].includes(state.voiceCallStatus) || Boolean(state.voiceRoom) : ['connecting', 'connected', 'error'].includes(state.voiceCallStatus);
-  const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
   const muteButton = callActive && state.runtimeMode !== 'sandbox' ? '<button class="call-action mute ' + (state.voiceMuted ? 'active' : '') + '" type="button" data-voice-mute' + (!micPublished || micPending ? ' disabled' : '') + ' aria-pressed="' + state.voiceMuted + '" aria-label="' + (state.voiceMuted ? '取消静音' : '静音') + '">' + (state.voiceMuted ? '取消静音' : '静音') + '</button>' : '';
   const endButton = callActive ? '<button class="call-action end" type="button" data-voice-end aria-label="结束通话">结束</button>' : '';
   const callButton = probingRuntime && state.runtimeMode !== 'sandbox'
@@ -982,7 +973,7 @@ function voiceScenarioView(id) {
   const callHeadline = awaitingAgent
     ? '语音房间已连接，正在呼叫' + (scenario.direction === 'inbound' ? '客服' : '足球教练') + '，最长等待 ' + agentWaitSeconds + ' 秒。'
     : state.runtimeMode === 'sandbox' && state.voiceCallStatus !== 'ended' ? '文字模拟对话' : scenario.direction === 'outbound' && state.voiceCallStatus === 'ringing' ? '有一通语音来电' : state.voiceStatus === 'listening' ? '正在听你说' : state.voiceStatus === 'thinking' ? '正在整理回答' : state.voiceStatus === 'speaking' ? '助手正在播报' : state.voiceCallStatus === 'connected' ? '通话已连接，开始说话' : state.voiceCallStatus === 'connecting' ? '正在建立安全连接' : state.voiceCallStatus === 'error' ? (state.voiceApiState === '客服未上线，可先用 Sandbox 体验' ? '客服未上线，可先用 Sandbox 体验' : isDemo() ? '通话暂未接通' : '连接异常，已切换降级体验') : state.voiceCallStatus === 'ended' ? '通话已结束' : '准备建立通话';
-  const sessionReadout = `<time class="voice-call-timer" aria-label="通话时长">${demoCallDuration()}</time>`;
+  const sessionReadout = `<span class="voice-call-timer" role="timer" aria-label="通话时长">${demoCallDuration()}</span>`;
   const modelLabel = state.runtimeMode === 'sandbox' ? '模拟配置' : agentConfirmed ? '本次通话模型' : '即将使用的模型';
   const withEffort = (model, lane) => {
     const effort = activeModels?.[lane + 'ReasoningEffort'] || demoPreferences.voiceConfig[lane + 'ReasoningEffort'];
@@ -1002,7 +993,7 @@ function voiceScenarioView(id) {
   const observation = `<section class="voice-observe-panel" aria-label="对话进度与详情">
     <div class="call-guide"><h2>${callActive ? '通话中' : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
       <p>${state.voiceCallStatus === 'ended' ? (state.voiceConversation.length ? '展开完整对话核对转写，也可以在会话日志中检索事件。' : '本轮没有生成对话。可以再次发起通话，或切换到文字体验。') : hint}</p>
-      <div class="voice-workflow" aria-label="${incoming ? '五轮测试' : '来电处理流程'}">${steps}</div>
+      <div class="voice-workflow" role="list" aria-label="${incoming ? '五轮测试' : '来电处理流程'}">${steps}</div>
     </div>
     ${conversationArchive}
     ${modelDetail}${metricDetail}

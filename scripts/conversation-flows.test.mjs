@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { groundedReply } from '../runtime/agent/grounded-replies.mjs';
+import { voiceDetails } from '../src/voice-details.js';
+import { voiceScenarios } from '../src/data/projects.js';
 import { nextVoiceStep } from '../src/voice-progress.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn } from '../src/text-demo.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from '../src/companion/sandbox.js';
@@ -330,4 +332,32 @@ test('语音客服区分欢迎语、咨询、追问和转接，后续追问重�
   assert.equal(emit('handoff', { simulated: true }), 5);
   assert.equal(emit('tts_text', { text: '已记录转接请求。' }), 5);
   assert.equal(emit('ended'), 5);
+});
+
+test('两种通话均有七个传递步骤和对应核对内容，场景说明分别覆盖呼入与接听', () => {
+  for (const scenario of voiceScenarios) {
+    const html = voiceDetails({ scenario, transport: '待接通', micStatus: '麦克风未开启' });
+    const steps = [...html.matchAll(/<li class="sequence-row">([\s\S]*?)<\/li>/g)];
+    assert.equal(steps.length, 7);
+    steps.forEach(([, row], i) => {
+      assert.ok(row.includes('<b>0' + (i + 1) + '</b>'));
+      assert.match(row, /class="sequence-path"/);
+      assert.match(row, /class="sequence-evidence">[^<]+</);
+    });
+    assert.match(html, scenario.direction === 'inbound' ? /不接通真实坐席/ : /不会拨打电话/);
+    assert.match(html, /尚未建立/);
+    assert.doesNotMatch(html, /undefined|null/);
+  }
+});
+
+test('会话记录、模型标识和知识内容以文本显示', () => {
+  const html = voiceDetails({
+    scenario: { ...voiceScenarios[0], knowledge: [['<img>', '费用 & 时效']] },
+    fastModel: '<a>', session: { traceId: '<id>' }
+  });
+  assert.match(html, /&lt;id&gt;/);
+  assert.match(html, /&lt;a&gt;/);
+  assert.match(html, /&lt;img&gt;/);
+  assert.match(html, /费用 &amp; 时效/);
+  assert.doesNotMatch(html, /<a>|<img>|<id>/);
 });
