@@ -80,8 +80,10 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     '<label' + (disabled ? ' class="settings-unsupported"' : '') + '><span>' + labelText(label, disabled) + ' <output data-settings-output="' + key + '">' + escape(value) + '</output></span><input type="range" data-settings-key="' + key + '" value="' + escape(value) + '" min="' + min + '" max="' + max + '" step="' + step + '"' + (disabled ? ' disabled' : '') + '></label>';
   const toggle = (label, key, value, disabled = false) =>
     '<label class="toggle-field' + (disabled ? ' settings-unsupported' : '') + '"><span>' + labelText(label, disabled) + '</span><input type="checkbox" data-settings-key="' + key + '"' + (value ? ' checked' : '') + (disabled ? ' disabled' : '') + '></label>';
-  const input = (label, key, value, limit, disabled = false) =>
-    '<label' + (disabled ? ' class="settings-unsupported"' : '') + '>' + labelText(label, disabled) + '<input data-settings-key="' + key + '" value="' + escape(value) + '" maxlength="' + limit + '"' + (disabled ? ' disabled' : '') + '></label>';
+  const input = (label, key, value, limit, disabled = false, hint = '') =>
+    '<label' + (disabled ? ' class="settings-unsupported"' : '') + '>' + labelText(label, disabled) +
+      (hint ? '<small class="settings-support-note">' + escape(hint) + '</small>' : '') +
+      '<input data-settings-key="' + key + '" value="' + escape(value) + '" maxlength="' + limit + '"' + (disabled ? ' disabled' : '') + '></label>';
   const textarea = (label, key, value, limit, disabled = false) =>
     '<label' + (disabled ? ' class="settings-unsupported"' : '') + '>' + labelText(label, disabled) + '<textarea data-settings-key="' + key + '" rows="6" maxlength="' + limit + '"' + (disabled ? ' disabled' : '') + '>' + escape(value) + '</textarea></label>';
   const group = (id, title, hint, body) =>
@@ -155,10 +157,12 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       slider('风格强度', 'config.style', config.style, 0, 1, .05, !supports('style')),
       toggle('音色增强', 'config.useSpeakerBoost', config.useSpeakerBoost, !supports('speakerBoost')),
       toggle('自动分段', 'config.autoMode', config.autoMode, !supports('autoMode')),
-      input('分段长度（每段 50 至 500 个字符，用逗号分隔）', 'config.chunkSchedule', config.chunkSchedule, 64, !supports('chunkSchedule') || config.autoMode),
+      input('分段长度', 'config.chunkSchedule', config.chunkSchedule, 64, !supports('chunkSchedule') || config.autoMode,
+        '每段 50 到 500 个字符。填写多个长度时，用逗号分隔。'),
       toggle('解析 SSML', 'config.enableSsmlParsing', config.enableSsmlParsing, !supports('ssml')),
-      input('发音词典（ID/版本，最多三组，用逗号分隔）', 'config.pronunciationDictionaries',
-        (config.pronunciationDictionaries || []).map((item) => item.pronunciation_dictionary_id + '/' + item.version_id).join(', '), 800, !supports('pronunciationDictionaries')),
+      input('发音词典', 'config.pronunciationDictionaries',
+        (config.pronunciationDictionaries || []).map((item) => item.pronunciation_dictionary_id + '/' + item.version_id).join(', '), 800, !supports('pronunciationDictionaries'),
+        '按「词典 ID/版本 ID」填写。最多三组，用逗号分隔。'),
       select('文本规范化', 'config.applyTextNormalization', config.applyTextNormalization, [['auto', '自动'], ['on', '开启'], ['off', '关闭']], !model),
       toggle('按语种调整数字等文本的读法', 'config.applyLanguageTextNormalization', config.applyLanguageTextNormalization, !supports('ssml')),
       select('字幕来源', 'config.preferredAlignment', config.preferredAlignment, [['original', '回复原文'], ['normalized', '合成时实际朗读的文本']], !model),
@@ -463,7 +467,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         if (key === 'config.pronunciationDictionaries') {
           const ids = value.split(/[,，]/).map((pair) => pair.trim()).filter(Boolean);
           if (ids.length > 3 || ids.some((pair) => !/^[a-zA-Z0-9_-]{1,128}\/[a-zA-Z0-9_-]{1,128}$/.test(pair))) {
-            target.setCustomValidity('请输入最多三组词典 ID/版本，使用逗号分隔');
+            target.setCustomValidity('请按「词典 ID/版本 ID」填写。最多三组，用逗号分隔。');
             target.reportValidity();
             target.setCustomValidity('');
             return;
