@@ -1,0 +1,31 @@
+.player-track { color:var(--portfolio-ink); }
+.player-track audio { display:none; }
+.track-controls { display:flex; align-items:center; gap:clamp(10px,1.4vw,18px); }
+.episode-toggle { display:grid; place-items:center; flex:none; padding:0; width:52px; height:52px; background:var(--portfolio-accent); color:var(--portfolio-accent-ink); border-radius:50%; border:0; cursor:pointer; }
+.play-symbol { box-sizing:content-box; display:block; width:0; height:0; border-left:14px solid currentColor; border-block:9px solid transparent; margin-left:4px; }
+.playing .play-symbol { width:6px; height:18px; margin:0; border-block:0; border-inline:5px solid currentColor; }
+.episode-toggle:hover { background:var(--portfolio-ink); }
+.episode-feedback:empty { display:none; }
+.episode-feedback:not(:empty) { display:block; margin-top:8px; color:var(--portfolio-error); font-size:14px; }
+.seek-controls { flex:1; min-width:0; }
+.seek-controls input { display:block; width:100%; margin:0; cursor:pointer; accent-color:var(--portfolio-accent); }
+.player-track [data-audio-time] { display:block; color:var(--portfolio-copy); font:13px/1.5 "IBM Plex Mono",monospace; font-variant-numeric:tabular-nums; }
+.track-controls select { cursor:pointer; background:var(--portfolio-raised); padding:0 7px; border:1px solid var(--portfolio-line); border-radius:6px; color:var(--portfolio-ink); font-size:14px; }
+.radio-art { background:radial-gradient(ellipse at 50% 60%,var(--portfolio-ocean),var(--portfolio-teal-shade)); }
+.player-cover { height:100%; display:grid; position:relative; place-items:center; padding-inline:12px; }
+.player-cover .episode-toggle { position:relative; z-index:1; width:62px; height:62px; box-shadow:0 6px 20px #06192055; }
+.episode-wave { position:absolute; inset:15% 0; display:flex; align-items:center; justify-content:center; gap:clamp(1px,.14vw,2px); }
+.episode-wave i { flex:1; border-radius:3px; background:var(--portfolio-wave); }
+.episode-wave .elapsed { background:var(--portfolio-accent); }
+.player-cover [data-audio-time] { position:absolute; bottom:9px; font-size:12px; }
+.player-cover .episode-feedback:not(:empty) { position:absolute; inset:auto 0 0; background:var(--portfolio-surface); margin:0; padding:4px; text-align:center; font-size:12px; }
+@media(max-width:600px) {
+  .player-cover { padding:0; }
+  .player-cover .episode-toggle { width:46px; height:46px; }
+  .episode-wave { gap:1px; inset:6% 0; }
+  .episode-wave i:nth-child(even) { display:none; }
+  .player-cover [data-audio-time] { display:none; }
+  .track-controls select { max-width:62px; padding:0 2px; font-size:13px; }
+  .episode-toggle { width:46px; height:46px; }
+  .player-track [data-audio-time] { font-size:11px; }
+}

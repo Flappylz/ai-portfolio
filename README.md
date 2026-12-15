@@ -1,12 +1,12 @@
 # 冯良泽 · AI 产品经理
 
-[打开作品集](https://flappylz.github.io/ai-portfolio/) · [工作经历](https://flappylz.github.io/ai-portfolio/#/about) · [下载简历](https://flappylz.github.io/ai-portfolio/resume/fengliangze-ai-product-manager.pdf)
+[打开作品集](https://flappylz.github.io/ai-portfolio/) · [产品案例](https://flappylz.github.io/ai-portfolio/#/projects) · [下载简历](https://flappylz.github.io/ai-portfolio/resume/fengliangze-ai-product-manager.pdf?v=34025c74)
 
 四个个人作品分别展示语音客服的业务边界、足球人格测试的多轮计分、数字人的音视频验收和 AI 晨报的来源核验。每个案例附验证记录和脱敏数据。
 
 - [呼入客服](https://flappylz.github.io/ai-portfolio/#/projects/carrier)和[足球人格测试](https://flappylz.github.io/ai-portfolio/#/projects/football)都提供免麦克风文字体验，采用公开规则，实时通话需要浏览器授权和语音服务。
 - [小满](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
-- [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)固定展示 2026 年 12 月 15 日公开晨报，按章节收听并回查 12 条原始更新。[独立播放器](https://ai-big-bang.760871196.workers.dev/)按日更新。
+- [AI 信息源](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。
 
 ## 本地开发
 
@@ -28,6 +28,10 @@ npm run companion:check
 推送到 `main` 后，GitHub Actions 运行站点检查和小满模拟测试，构建并部署 `dist` 到 GitHub Pages。生产站的试听、讲稿和来源均指向同一期公开资料。更新选题时需同步首页、产品方法、案例、验证页、数据快照与回归测试。
 
 站点使用 Vanilla JavaScript、Vite 和原生 CSS。首页使用本地字体和响应式 WebP 图像。语音路由在确认运行时可用之后才加载独立 LiveKit 客户端。主运行时超时或配置不可用时尝试备用地址，两端都不可用时进入明确标记的本地文字 Sandbox。
+
+## 同步播放器
+
+`src/sources/` 同时服务于作品集与独立播放器。`npm run build:player` 在 `output/standalone` 输出独立入口及样式。在 AI 信息源项目运行 `node scripts/sync-ui.mjs /path/to/output/standalone` 同步界面，单独检查归档后再发布。音频、文稿、目录和课程仍来自原站点。案例引用固定日期，应用默认打开最新一期。公开网站只保留简历文件的下载链接，替换时同步文件摘要和缓存版本。
 
 ## 生产运行时
 

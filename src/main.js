@@ -1,7 +1,9 @@
+import './sources/transport.css';
 import './styles.css';
 import './demo-frame.css';
-import { accessBadge, accessLegend, appLauncher, portraitSources, projectImage } from './portfolio.js';
-import { header, footer, resumeLink } from './site-frame.js';
+import './portfolio.css';
+import { accessBadge, accessLegend, appLauncher, applicationLinks, portraitSources } from './portfolio.js';
+import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
 import { apps, companionProject, voiceScenarios } from './data/projects.js';
@@ -216,7 +218,7 @@ function startCompanionSandbox(notice = '') {
 }
 
 function shell(content) {
-  return '<a class="skip-link" href="#main-content">跳至正文</a>' + header(activePage) + '<main id="main-content" tabindex="-1">' + content + '</main>' + footer();
+  return pageShell(content, activePage);
 }
 
 function companionStatusLabel() {
@@ -229,10 +231,6 @@ function companionEvent(type, label, tone = 'rose') {
 function companionRenderMessage(role, text) {
   return '<div class="companion-message ' + role + '"><span>' + (role === 'user' ? '你' : '小满') + '</span><p>' + esc(text) + '</p></div>';
 }
-function demoReturn(projectId, title) {
-  return `<a class="demo-back" href="#/projects/${esc(projectId)}" aria-label="返回${esc(title)}案例"><span aria-hidden="true">←</span> 返回案例</a>`;
-}
-
 function companionView() {
   const { mode, connected, status, micAvailable, mic, action, actionOpen, subtitles, hasVideo, suppressMedia } = companionState;
   const live = mode === 'live';
@@ -265,7 +263,7 @@ function companionView() {
     <button type="button" data-companion-send${disabled}>发送</button></div>`;
   return shell(`<section class="companion-stage section-pad" data-companion-status="${status}" data-companion-mode="${mode}">
     ${demoReturn(companionProject.id, companionProject.productTitle)}
-    <header class="companion-topbar demo-heading"><div><h1 class="portfolio-page-title">电子女友 · 小满</h1><p>发一句消息，再切换一个动作，观察字幕和舞台的变化。</p></div>${modeStatus}</header>
+    <header class="companion-topbar demo-heading"><div><h1 class="portfolio-page-title">小满数字人</h1><p>发一句消息，再切换一个动作，观察字幕和舞台的变化。</p></div>${modeStatus}</header>
     <div class="companion-workspace">
       <section class="companion-center" aria-label="数字人互动舞台">
         <div class="companion-window-head" data-companion-ui="stage-status"><span>小满</span><span>${statusLabel}</span></div>
@@ -299,31 +297,6 @@ function companionView() {
     ${live && !hasVideo ? '<button type="button" class="companion-action-chip" data-companion-play>播放音视频</button>' : ''}</footer></section>`);
 }
 
-function aboutView() {
-  return shell(`<section class="page-intro section-pad portfolio-page career-page">
-    <header class="page-header folio-page-head"><a class="secondary-link" href="#/">← 首页</a><h1>工作经历</h1>
-      <p class="portfolio-lede folio-lede">我是冯良泽，AI 产品经理。6 年里，我从创作者工具和数字人做到实时语音，负责过产品方案、跨团队上线和验收指标。</p>
-      <div class="page-actions">${resumeLink(true)}<a class="text-link" href="#/contact">联系我 →</a></div>
-    </header>
-    <section class="career-section" aria-labelledby="work-history"><h2 id="work-history">任职经历</h2>
-      <ol class="career-timeline">
-        <li class="career-entry"><p class="career-period">2025.04 起</p><div><h3>百融云创</h3><p class="career-role">产品经理 · 语音 Agent 与智能呼叫中心</p>
-          <p>我参与端到端语音 Agent 和坐席辅助产品设计，定义聆听、播报、插话、重连等通话状态，并统一音色试听、参数范围和异常处理。上线验收同时看任务成功率和端到端时延。</p>
-          <a class="text-link" href="#/projects/carrier">看我如何在个人客服演示中验证这类交互 →</a></div></li>
-        <li class="career-entry" id="career-bank" tabindex="-1"><p class="career-period">2023.01 – 2024.12</p><div><h3>中信百信银行</h3><p class="career-role">产品经理 · 数字人直播间</p>
-          <p>我独立主导 3D 数字人直播间从设计到上线，把讲解、用户提问和交易接在同一场直播里。上线后，人均在线时长为 300 秒。</p></div></li>
-        <li class="career-entry"><p class="career-period">2021.09 – 2023.01</p><div><h3>小冰</h3><p class="career-role">AI 产品经理 · 数字人内容与社交</p>
-          <p>我搭建 AI 视频生产流程，也主导过 3D 社交平台的角色系统，协调研发、设计、美术和运营等 20 人团队交付正式版。</p></div></li>
-        <li class="career-entry"><p class="career-period">2019.12 – 2021.09</p><div><h3>快手</h3><p class="career-role">AI 产品经理 · 创作者工具</p>
-          <p>我负责智能动画编辑器的初版方案，从零搭建服装、动作和表情资源库，让创作者可以复用素材制作视频。</p></div></li>
-      </ol>
-    </section>
-    <section class="career-section" aria-labelledby="education"><h2 id="education">教育经历</h2>
-      <dl class="career-education"><div><dt>北京大学</dt><dd>艺术硕士 · 2021–2024</dd></div><div><dt>中国传媒大学</dt><dd>广播电视编导本科 · 2015–2020</dd></div></dl>
-    </section>
-  </section>`);
-}
-
 const caseSections = [
   ['problem', '用户遇到的问题'],
   ['decision', '我的产品判断'],
@@ -343,19 +316,19 @@ function caseStudyView(item) {
   else if (item.companion) body = companionCaseView(sections);
   else body = voiceCaseEvidence(item, sections);
 
-  const external = item.access === 'public';
-  const action = external ? '打开当期播放器' : item.companion ? '进入模拟舞台' : item.id === 'carrier' ? '体验客服通话' : '体验语音测试';
-  const route = external ? item.route + '#daily/' + episodeDate : item.route;
-  const methodRoute = external ? '#/method?topic=sources' : '#/method?topic=voice';
-  const methodLabel = external ? '了解口播如何核验来源' : '了解怎样验证语音打断和回复';
+  const sources = item.id === 'ai-sources';
+  const route = item.route;
+  const methodRoute = sources ? '#/method?topic=sources' : '#/method?topic=voice';
+  const methodLabel = sources ? '了解口播如何核验来源' : '了解怎样验证语音打断和回复';
 
   return `<article class="portfolio-case${item.id === 'ai-sources' ? ' ai-sources-case' : ''}">
     <header class="case-header folio-page-head">
-      <div class="case-nav"><a class="case-back secondary-link" href="#/projects">← 全部作品</a>${accessBadge(item.access)}</div>
+      <div class="case-nav"><a class="case-back secondary-link" href="#/projects">← 全部案例</a>${accessBadge(item.access)}</div>
       <h1>${esc(item.productTitle)}</h1>
       <p class="case-question folio-lede">${esc(item.question)}</p>
-      <div class="page-actions"><a class="button primary" href="${route}"${external ? ' target="_blank" rel="noopener noreferrer" aria-label="打开当期播放器（新标签页）"' : ''}>${action} <span aria-hidden="true">${external ? '↗' : '→'}</span></a>
+      <div class="page-actions"><a class="button primary" href="${route}">打开应用 <span aria-hidden="true">→</span></a>
         ${item.access === 'call' ? `<a class="text-link" href="${item.route}&amp;mode=text">免麦克风文字体验 →</a>` : ''}
+        ${sources ? `<a class="text-link" href="${item.route}/daily/${episodeDate}">收听本期 →</a>` : ''}
       </div>
     </header>
     <dl class="case-facts">
@@ -388,26 +361,15 @@ function voiceCaseEvidence(item, sections) {
 
 function projectsView(id) {
   if (!id) {
-    const cards = apps.map(item => {
-      const external = item.access === 'public';
-      const action = external ? '打开播放器' : item.companion ? '进入模拟舞台' : '体验通话';
-      const route = item.route;
-      return `<article class="case-directory-entry${external ? ' external-entry' : ''}">
-        ${external ? '<div class="podcast-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' :
-          `<img ${projectImage(item, '92px')} alt="" loading="lazy">`}
-        <div class="directory-copy">
-          <div class="case-card-meta"><span class="case-capability">${esc(item.capability)}</span>${accessBadge(item.access)}</div>
-          <h2>${esc(item.productTitle)}</h2>
-          <p>${esc(item.question)}</p><div class="directory-actions">
-          <a class="text-link case-open" href="${item.caseRoute}" aria-label="查看${esc(item.productTitle)}案例">查看案例 <span aria-hidden="true">→</span></a>
-          <a class="text-link" href="${route}"${external ? ' target="_blank" rel="noopener noreferrer" aria-label="打开播放器（新标签页）"' : ''}>${action} <span aria-hidden="true">${external ? '↗' : '→'}</span></a>
-          </div>
-        </div></article>`;
-    }).join('');
+    const cards = apps.map(item => `<article class="case-directory-entry">
+        <div class="case-card-meta"><span class="case-capability">${esc(item.productTitle)}</span>${accessBadge(item.access)}</div>
+        <h2>${esc(item.question)}</h2>
+        <p>${esc(item.responsibility)}</p>
+        <div class="directory-actions">${applicationLinks(item, true)}</div>
+      </article>`).join('');
     return shell(`<section class="page-intro section-pad portfolio-page">
-      <header class="folio-page-head"><a class="secondary-link" href="#/">← 首页</a>
-        <h1>作品</h1><p class="folio-lede">四个案例记录了我怎样给 AI 划定答复范围、组织多轮对话、验收数字人，以及校准内容质量。</p>
-        <div class="page-actions"><a class="text-link" href="#/method">查看产品方法 <span aria-hidden="true">→</span></a></div>
+      <header class="folio-page-head"><a class="secondary-link" href="#/">← 全部应用</a>
+        <h1>产品案例</h1><p class="folio-lede">从一个具体问题出发，看我如何选择方案、处理例外，再用实测记录验证结果。</p>
       </header>
       <div class="case-directory">${cards}</div>${accessLegend()}</section>`);
   }
@@ -748,12 +710,12 @@ function bindCompanionEvents() {
 }
 
 function methodView() {
-  return shell(`<section class="page-intro section-pad portfolio-page career-page">
+  return shell(`<section class="page-intro section-pad portfolio-page info-page">
     <header class="page-header folio-page-head"><a class="secondary-link" href="#/">← 首页</a><h1>产品方法</h1>
       <p class="portfolio-lede folio-lede">我用两件个人作品说明怎样选择模型该做什么、怎样发现它做错了。一个发生在通话里的几秒钟，一个发生在晨报发布之前。</p>
     </header>
     <div class="decision-list">
-      <article class="decision-card" id="method-voice" tabindex="-1"><p class="career-role">实时语音 · 呼入客服</p>
+      <article class="decision-card" id="method-voice" tabindex="-1"><p class="decision-topic">实时语音 · 呼入客服</p>
         <h2>用户改口后，上一句还要继续播吗？</h2>
         <p>来电者问完套餐，可能在答复中途改问故障。我让打断优先停止旧播报，然后按用户最新一句话重新分流。公开规则能回答的直接答，涉及账户和实时资费的请求进入核验或转人工流程。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>从用户说完到浏览器播出第一段有用答复计时，欢迎语和等待提示单独记录。回看同一会话的转写、命中规则、回复与转接事件，就能定位哪一步偏离了问题。</dd></div>
@@ -761,7 +723,7 @@ function methodView() {
         <details class="case-technical"><summary>查看通话链路</summary><p>麦克风经 LiveKit WebRTC 进入会话。语音识别与断句生成输入，规则匹配或模型确认后由 ElevenLabs 播报。连接、字幕、播报与挂断按会话记录，服务不可用时可切换到文字模拟。</p></details>
         <a class="text-link" href="#/projects/carrier">查看呼入客服案例 →</a>
       </article>
-      <article class="decision-card" id="method-sources" tabindex="-1"><p class="career-role">内容生成 · AI 信息源</p>
+      <article class="decision-card" id="method-sources" tabindex="-1"><p class="decision-topic">内容生成 · AI 信息源</p>
         <h2>只拿到标题，该不该替嘉宾总结观点？</h2>
         <p>我把每个入选条目的原链接保留到编辑稿里。只有标题时，晨报给听众留一个回看的问题。简介支持的判断才进入口播，听众可以循着链接自行核对。</p>
         <dl class="decision-facts"><div><dt>怎么验</dt><dd>从一期晨报反查原视频和采集状态，分开记录登记的频道、成功读取的频道和实际收录的条目。</dd></div>
@@ -774,9 +736,9 @@ function methodView() {
 }
 
 function contactView() {
-  return shell(`<section class="page-intro section-pad portfolio-page career-page">
+  return shell(`<section class="page-intro section-pad portfolio-page info-page">
     <header class="page-header folio-page-head"><a class="secondary-link" href="#/">← 首页</a><h1>联系我</h1>
-      <p class="portfolio-lede folio-lede">如果你在寻找 AI 产品经理，欢迎来信。可以附上岗位方向，或告诉我你希望在面试中深入讨论哪件作品。</p>
+      <p class="portfolio-lede folio-lede">欢迎聊聊 AI 产品岗位，或告诉我你对哪件作品感兴趣。</p>
       <div class="page-actions"><a class="button primary" href="mailto:${email}">写邮件</a>${resumeLink()}</div>
     </header>
     <section class="contact-panel" aria-labelledby="email-title"><h2 id="email-title">电子邮件</h2>
@@ -784,11 +746,11 @@ function contactView() {
         <button class="button" type="button" data-copy-email>复制邮箱</button></div>
       <div class="copy-feedback" role="status"></div>
     </section>
-    <section class="career-section" aria-labelledby="public-work"><h2 id="public-work">公开资料</h2>
+    <section class="resource-section" aria-labelledby="public-work"><h2 id="public-work">公开资料</h2>
       <p>${extLink(githubUrl, 'GitHub · Flappylz ↗', 'text-link')}</p>
       <details class="case-technical"><summary>扫码在手机上查看作品集</summary><figure class="portfolio-qr">
         <img src="${asset('assets/portfolio-qr.svg')}" width="116" height="116" alt="公网作品集二维码">
-        <figcaption>${extLink('https://flappylz.github.io/ai-portfolio/', '打开 GitHub Pages 公网版 ↗', 'text-link')}</figcaption></figure></details>
+        <figcaption>用手机扫码继续查看作品集</figcaption></figure></details>
     </section>
   </section>`);
 }
@@ -1023,7 +985,7 @@ function voiceScenarioView(id) {
   const pipelineCurrent = pipelineStages[pipelineIndex] || pipelineStages[0];
   const pipelineStrip = '<div class="architecture-live-strip" aria-label="当前技术架构节点"><div class="architecture-live-head"><span>ARCHITECTURE NOW</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>当前事件</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><i>' + stage[0] + '</i><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
   const sequenceDiagram = '<div class="sequence-block"><div class="sequence-block-head"><div><span class="section-label">通话时序</span><h3>通话各阶段的事件与证据</h3></div></div><div class="sequence-lanes"><span>步骤</span><span>事件</span><span>来源</span><span>去向</span><span>证据</span></div>' + sequenceRows.map((row) => '<div class="sequence-row"><b>' + row[0] + '</b><strong>' + row[1] + '</strong><span>' + row[2] + '</span><i>→</i><span>' + row[3] + '</span><small>' + row[4] + '</small></div>').join('') + '</div>';
-  const detailPages = '<details class="voice-detail-pages" id="voice-details" data-detail-key="technical"><summary>技术架构与场景规则</summary><article class="voice-detail-page"><div><span class="section-label">技术架构 · ' + scenario.title + '</span><h2>实时语音链路</h2></div><div class="detail-flow">' + architecture.map((item, index) => '<div><b>0' + (index + 1) + '</b><span>' + item + '</span></div>').join('<i>→</i>') + '</div>' + sequenceDiagram + '<div class="detail-evidence-grid"><div><span>AGENT</span><b>' + esc(fastModel) + '</b><small>当前对话模型</small></div><div><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><small>当前转写模型</small></div><div><span>TTS</span><b>' + esc(ttsModel) + '</b><small>ElevenLabs 流式模型</small></div><div><span>传输</span><b>LiveKit WebRTC</b><small>WebSocket TTS fallback</small></div><div><span>STATUS</span><b>' + state.voiceCallStatus.toUpperCase() + '</b><small>' + state.runtimeMode.toUpperCase() + '</small></div><div><span>TRACE</span><b>' + esc(state.voiceSession?.traceId || sessionLabel) + '</b><small>事件可追溯</small></div></div></article><article class="voice-detail-page"><div><span class="section-label">业务流程与知识库</span><h2>场景规则和实施边界</h2></div><div class="detail-two-col"><div><h3>业务流程</h3><ol class="business-flow">' + scenario.workflow.map((item, index) => '<li><b>0' + (index + 1) + '</b><span>' + item + '</span></li>').join('') + '</ol></div><div><h3>知识库</h3><ul class="detail-knowledge">' + knowledge + '</ul></div></div><div class="detail-boundary"><span>数据边界</span><p>公开数据为模拟场景；真实票价、套餐、库存、客户资料和生产权限不会进入前端。失败时保留已确认信息，并进入文本降级或人工转接。</p></div></article></details>';
+  const detailPages = '<details class="voice-detail-pages" id="voice-details" data-detail-key="technical"><summary>技术架构与场景规则</summary><article class="voice-detail-page"><div><span class="section-label">技术架构 · ' + scenario.title + '</span><h2>实时语音链路</h2></div><div class="detail-flow">' + architecture.map((item, index) => '<div><b>0' + (index + 1) + '</b><span>' + item + '</span></div>').join('<i>→</i>') + '</div>' + sequenceDiagram + '<div class="detail-evidence-grid"><div><span>AGENT</span><b>' + esc(fastModel) + '</b><small>当前对话模型</small></div><div><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><small>当前转写模型</small></div><div><span>TTS</span><b>' + esc(ttsModel) + '</b><small>ElevenLabs 流式模型</small></div><div><span>传输</span><b>LiveKit WebRTC</b><small>WebSocket TTS fallback</small></div><div><span>STATUS</span><b>' + state.voiceCallStatus.toUpperCase() + '</b><small>' + state.runtimeMode.toUpperCase() + '</small></div><div><span>TRACE</span><b>' + esc(state.voiceSession?.traceId || sessionLabel) + '</b><small>事件可追溯</small></div></div></article><article class="voice-detail-page"><div><span class="section-label">业务流程与知识库</span><h2>场景规则和实施边界</h2></div><div class="detail-two-col"><div><h3>业务流程</h3><ol class="business-flow">' + scenario.workflow.map((item, index) => '<li><b>0' + (index + 1) + '</b><span>' + item + '</span></li>').join('') + '</ol></div><div><h3>知识库</h3><ul class="detail-knowledge">' + knowledge + '</ul></div></div><div class="detail-boundary"><span>数据边界</span><p>公开数据为模拟场景，真实票价、套餐、库存、客户资料和生产权限不会进入前端。失败时保留已确认信息，并进入文本降级或人工转接。</p></div></article></details>';
   const latestMessage = state.voiceMessages.at(-1);
   const liveCaptionText = state.voicePartial || state.voiceTtsPartial || state.voiceTtsText || latestMessage?.text || '';
   const liveCaptionRole = state.voicePartial ? 'YOU · ASR PARTIAL' : (state.voiceTtsPartial || state.voiceTtsText || latestMessage?.role === 'assistant' ? 'AGENT · LIVE CAPTION' : 'LIVE CAPTION');
@@ -1102,7 +1064,7 @@ function voiceScenarioView(id) {
   const callHeadline = awaitingAgent
     ? '语音房间已连接，正在呼叫' + (scenario.direction === 'inbound' ? '客服' : '足球教练') + '，最长等待 ' + agentWaitSeconds + ' 秒。'
     : state.runtimeMode === 'sandbox' && state.voiceCallStatus !== 'ended' ? '文字模拟对话' : scenario.direction === 'outbound' && state.voiceCallStatus === 'ringing' ? '有一通语音来电' : state.voiceStatus === 'listening' ? '正在听你说' : state.voiceStatus === 'thinking' ? '正在整理回答' : state.voiceStatus === 'speaking' ? 'Agent 正在播报' : state.voiceCallStatus === 'connected' ? '通话已连接，开始说话' : state.voiceCallStatus === 'connecting' ? '正在建立安全连接' : state.voiceCallStatus === 'error' ? (state.voiceApiState === '客服未上线，可先用 Sandbox 体验' ? '客服未上线，可先用 Sandbox 体验' : isDemo() ? '通话暂未接通' : '连接异常，已切换降级体验') : state.voiceCallStatus === 'ended' ? '通话已结束' : '准备建立通话';
-  const settingsButton = '<button type="button" class="voice-settings-trigger" data-open-voice-settings aria-haspopup="dialog">语音设置 <span aria-hidden="true">↗</span></button>';
+  const settingsButton = '<button type="button" class="voice-settings-trigger" data-open-voice-settings aria-haspopup="dialog">语音设置</button>';
   const mobileNav = '<nav class="voice-mobile-nav" aria-label="工作台面板">' +
     [['call','通话'], ['scenario','场景'], ['metrics','指标'], ['logs','日志']].map(([key, title]) =>
       '<button type="button" data-voice-panel="' + key + '"' + (key === selectedMobilePanel ? ' aria-current="true"' : '') + '>' + title + '</button>').join('') +
@@ -1152,7 +1114,7 @@ function voiceScenarioView(id) {
     demoReturn(scenario.id, scenario.title) + voiceHeading + (isDemo() ? mobileNav : '') + '<div class="voice-console"><aside class="voice-context-panel"><div class="panel-title"><span>' + (isDemo() ? '场景' : 'SCENARIO') + '</span><b>' + scenario.direction.toUpperCase() + '</b></div><div class="context-intro"><span class="scenario-icon ' + esc(avatar.accent) + '"><img ' + portraitSources(avatar.image, '220px') + ' alt=""></span><div><h2>' + scenario.title + '</h2><p>' + esc(avatar.roleCode + ' · ' + avatar.signal) + '</p></div></div>' + (isDemo() ? settingsButton : '') + '<details class="observe-detail context-detail" data-detail-key="context"><summary>连接与配置</summary><div class="context-meta"><span>会话编号</span><b>' + esc(sessionLabel) + '</b><span>传输</span><b>' + (state.runtimeMode === 'sandbox' ? '本地模拟' : 'LiveKit WebRTC') + '</b><span>合成模型（TTS）</span><b>' + esc(ttsModel) + '</b><span>快模型</span><b>' + esc(fastModel) + '</b><span>核验模型</span><b>' + esc(slowModel) + '</b><span>语音识别（ASR）</span><b>' + esc(asrModel) + '</b><span>音色</span><b>' + esc(displayVoice === 'default' ? isDemo() ? '场景默认' : 'server default' : displayVoice) + '</b></div></details><div class="panel-title workflow-title"><span>' + (isDemo() ? '业务流程' : 'WORKFLOW') + '</span><b>' + state.voiceStep + '/' + scenario.workflow.length + '</b></div><div class="voice-workflow compact">' + steps + '</div>' + (isDemo() ? '' : oldSettings) + detailsLink + '</aside><section class="voice-stage"><div class="stage-top"><div>' + agentAvatar + '<span class="mini-label">通话</span><b>' + (scenario.direction === 'outbound' ? '外呼流程演示（访客侧接听）' : '用户主动拨号') + '</b></div><span class="voice-state ' + state.voiceStatus + '"><i></i>' + chipText + '</span></div><div class="call-session-strip"><span>' + (state.runtimeMode === 'sandbox' ? '文字模拟' : state.voiceCallStatus === 'idle' ? '待接通' : '实时传输（WebRTC）') + '</span><b>' + (state.runtimeMode === 'sandbox' ? '本地演示' : state.voiceCallStatus === 'connected' ? '已接通' : (stages[state.voiceCallStatus] || state.voiceCallStatus)) + '</b>' + sessionReadout + '</div><div class="call-actions" role="group" aria-label="通话控制">' + callButton + '<button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="' + state.voiceSubtitleVisible + '" aria-label="' + (state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕') + '">' + (state.voiceSubtitleVisible ? '字幕开' : '字幕关') + '</button>' + muteButton + endButton + sandboxControl + '</div><small>' + micStatus + '</small>' + '<div class="caller-orb ' + state.voiceCallStatus + ' ' + state.voiceStatus + ' ' + esc(avatar.accent) + '"><canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><div class="avatar-rings" aria-hidden="true"><i></i><i></i><i></i></div><span class="avatar-aura" aria-hidden="true"></span><div class="avatar-figure"><img class="avatar-figure-image idle" ' + portraitSources(avatar.image, '220px') + ' alt="' + esc(avatar.alt) + '"><img class="avatar-figure-image speaking" ' + portraitSources(avatar.speakingImage || avatar.image, '220px') + ' alt="" aria-hidden="true"></div><span class="avatar-state-dot" aria-hidden="true"></span><span class="avatar-code">' + esc(avatar.roleCode) + '</span></div><div class="call-wave ' + state.voiceStatus + '" data-audio-state="' + state.voiceStatus + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="voice-state-caption"><span>' + esc(avatar.shortRole) + '</span><b>' + esc(avatar.signal) + '</b></div>' + liveCaption + '<strong role="status" aria-live="polite">' + callHeadline + '</strong>' + transcriptPanel + '</section>' + observation + '</div></section>' + detailPages);
 }
 
-function notFoundView() { return shell('<section class="page-intro section-pad portfolio-page"><h1>找不到这个页面</h1><div class="page-actions"><a class="button primary" href="#/projects">查看作品</a><a class="text-link" href="#/">回到首页 →</a></div></section>'); }
+function notFoundView() { return shell('<section class="page-intro section-pad portfolio-page"><h1>找不到这个页面</h1><div class="page-actions"><a class="button primary" href="#/projects">查看案例</a><a class="text-link" href="#/">回到首页 →</a></div></section>'); }
 
 function voiceLog(label, tone) {
   state.voiceLogs.push({ time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), label, tone: tone || 'cyan' });
@@ -2151,6 +2113,24 @@ function bindVoiceEvents() {
   ensureOutboundSession();
 }
 
+let sourcesPlayer;
+async function openSources(host, route) {
+  try {
+    const { mountPlayer } = await import('./sources/player.js');
+    if (!host.isConnected) return;
+    sourcesPlayer = mountPlayer(host);
+    sourcesPlayer.select(route);
+  } catch {
+    if (!host.isConnected) return;
+    host.querySelector('[role="status"]').textContent = '播放器加载失败，请检查网络后重试。';
+    const retry = document.createElement('button');
+    retry.className = 'button';
+    retry.textContent = '重试';
+    retry.onclick = () => location.reload();
+    host.append(retry);
+  }
+}
+
 function render(preserveScroll = false) {
   const previousScrollY = window.scrollY;
   const rawHash = window.location.hash.replace(/^#\/?/, '');
@@ -2158,6 +2138,10 @@ function render(preserveScroll = false) {
   const hash = hashParts[0];
   const query = new URLSearchParams(hashParts[1] || '');
   const segments = hash.split('/').filter(Boolean);
+  if (segments[0] === 'about') {
+    history.replaceState(null, '', '#/');
+    return render();
+  }
   if (segments[0] === 'projects' && segments[1] === 'airline') {
     window.location.hash = '#/projects';
     return;
@@ -2166,7 +2150,16 @@ function render(preserveScroll = false) {
     window.location.hash = '#/apps/voice?scenario=carrier';
     return;
   }
-  activePage = segments[0] === 'apps' ? 'projects' : segments[0] || '';
+  activePage = segments[0] || '';
+  const nextSources = segments[0] === 'apps' && segments[1] === 'ai-sources';
+  if (sourcesPlayer) {
+    if (nextSources) {
+      sourcesPlayer.select(segments.slice(2).join('/'));
+      return;
+    }
+    sourcesPlayer.destroy();
+    sourcesPlayer = null;
+  }
   const nextCompanion = segments[0] === 'apps' && segments[1] === 'companion';
   if (onCompanionRoute && nextCompanion) {
     companionRender();
@@ -2223,8 +2216,14 @@ function render(preserveScroll = false) {
   if (!segments.length) app.innerHTML = shell(appLauncher());
   else if (nextCompanion) app.innerHTML = companionView();
   else if (segments[0] === 'apps' && segments[1] === 'voice') app.innerHTML = voiceScenarioView(scenario);
-  else if (segments[0] === 'apps') app.innerHTML = shell(appLauncher());
-  else if (segments[0] === 'about' && segments.length === 1) app.innerHTML = aboutView();
+  else if (nextSources) {
+    app.innerHTML = shell('<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="AI 信息源"></section>');
+    const host = app.querySelector('[data-sources-app]');
+    const route = segments.slice(2).join('/');
+    host.innerHTML = `${demoReturn('ai-sources', 'AI 信息源')}<h1>AI 信息源</h1><p role="status">正在读取节目…</p>`;
+    openSources(host, route);
+  }
+  else if (segments[0] === 'apps' && segments.length === 1) app.innerHTML = shell(appLauncher());
   else if (segments[0] === 'projects' && segments.length <= 2) app.innerHTML = projectsView(segments[1]);
   else if (segments[0] === 'method' && segments.length === 1) app.innerHTML = methodView();
   else if (segments[0] === 'contact' && segments.length === 1) app.innerHTML = contactView();
@@ -2255,7 +2254,6 @@ function render(preserveScroll = false) {
   }
   let destination;
   if (segments[0] === 'method') destination = document.getElementById('method-' + query.get('topic'));
-  if (segments[0] === 'about' && query.get('role') === 'bank') destination = document.getElementById('career-bank');
   if (destination && !preserveScroll) {
     destination.scrollIntoView({ block: 'start', behavior: 'instant' });
     destination.focus({ preventScroll: true });
@@ -2264,9 +2262,11 @@ function render(preserveScroll = false) {
 window.addEventListener('hashchange', () => {
   stopAiSourcesAudio();
   render();
-  if (!document.activeElement?.matches('.decision-card, .career-entry')) document.querySelector('#main-content')?.focus({ preventScroll: true });
+  if (!document.activeElement?.matches('.decision-card')) document.querySelector('#main-content')?.focus({ preventScroll: true });
 });
 window.addEventListener('pagehide', () => {
+  sourcesPlayer?.destroy();
+  sourcesPlayer = null;
   stopAiSourcesAudio();
   if (onCompanionRoute) endCompanion();
   if (demoRoute) {

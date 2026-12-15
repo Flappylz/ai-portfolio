@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto';
+import { appLauncher } from '../src/portfolio.js';
+import { sourceOrigin } from '../src/sources/transport.js';
 import assert from 'node:assert/strict';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { episodePreview, aiSourcesCaseView } from '../src/ai-sources-case.js';
 
-const files = ['index.html', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js'];
+const files = ['index.html', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
 const forbidden = [/API_KEY\s*=/i, /SECRET\s*=/i, /TOKEN\s*=/i, /sk-[A-Za-z0-9]{16,}/, /BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY/];
 let failed = false;
 
@@ -30,8 +33,10 @@ const aiSources = await readFile('src/ai-sources-case.js', 'utf8');
 const voiceRuntime = await readFile('src/voice-runtime.js', 'utf8');
 const frame = await readFile('src/site-frame.js', 'utf8');
 const demo = await readFile('src/text-demo.js', 'utf8');
-const siteText = demo + frame + main + index + voiceSettings + projects + companion + companionClient + portfolio + aiSources + voiceRuntime;
-for (const required of ['apps', 'appLauncher', 'identity-hero', '查看作品', '联系我', 'featured-case', '更多作品', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'accessLegend', 'accessBadge', '/api/health', 'og:image', 'twitter:card', 'aboutView', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'companion-dock-button', 'companion-action-chip', 'COMPANION_STATUS', 'createCompanionSandbox', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'SANDBOX / SIMULATED', 'hashchange', "segments[1] === 'airline'", "query.get('scenario') === 'airline'", 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'model-voice-panel', 'config.systemPrompt', 'Basic 设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
+const siteText = (await Promise.all(files.map(file => readFile(file, 'utf8')))).join('\n');
+const forbiddenCopy = /百融云创|百信银行|快手|小冰|北京大学|中国传媒大学|工作经历|教育经历|工作履历|任职经历|人均在线|#\/about|外部公开应用|\bruba\b|2594[–-]3382/i;
+assert.doesNotMatch(siteText + await readFile('README.md','utf8'), forbiddenCopy);
+for (const required of ['apps', 'appLauncher', 'identity-hero', '打开应用', '联系我', 'work-tile', '应用作品集', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'accessLegend', 'accessBadge', '/api/health', 'og:image', 'twitter:card', 'mountPlayer', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'companion-dock-button', 'companion-action-chip', 'COMPANION_STATUS', 'createCompanionSandbox', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', 'SANDBOX / SIMULATED', 'hashchange', "segments[1] === 'airline'", "query.get('scenario') === 'airline'", 'github.com/Flappylz', 'speechSynthesis', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-voice-model', 'data-voice-agent-model', 'data-voice-asr-model', 'data-voice-tone', 'data-voice-pitch', 'data-voice-volume', 'data-voice-preview', 'data-voice-style', 'data-voice-output-format', 'data-voice-chunk-schedule', 'data-voice-barge-in', 'voiceInsights', 'eleven_turbo_v2_5', 'model-voice-panel', 'config.systemPrompt', 'Basic 设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
   if (!siteText.includes(required)) {
     console.error(`Missing required site behavior: ${required}`);
     failed = true;
@@ -77,15 +82,14 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
   failed = true;
 }
 
-for (const avatar of ['carrier-lan.png', 'carrier-lan-speaking.png', 'football-leo.png', 'football-leo-speaking.png', 'companion-xiaoman.jpg']) {
-  try {
-    const info = await stat(`public/assets/avatars/${avatar}`);
-    if (!info.isFile() || info.size < 1000) throw new Error('invalid avatar asset');
-  } catch {
-    console.error(`Missing or invalid avatar asset: ${avatar}`);
-    failed = true;
-  }
-}
+const fileHash = createHash('sha256').update(resume).digest('hex');
+assert.equal(fileHash, '34025c747c4831114286ba01b667cd1623901b31b30cba0a43c71a6901891a98');
+assert.ok(frame.includes('pdf?v=' + fileHash.slice(0, 8)), 'Use the current PDF fingerprint for cached links');
+const home = appLauncher();
+assert.equal((home.match(/class="work-tile"/g) || []).length, 4);
+assert.equal((home.match(/class="text-link app-open"/g) || []).length, 4);
+assert.equal((home.match(/class="text-link case-open"/g) || []).length, 4);
+assert.ok(home.includes('download="冯良泽-AI应用产品经理-简历.pdf"'));
 
 const { apps, voiceScenarios } = await import('../src/data/projects.js');
 const appIds = apps.map((item) => item.id).join(',');
@@ -95,7 +99,7 @@ if (appIds !== 'carrier,football,companion,ai-sources' || scenarioIds !== 'carri
   failed = true;
 }
 const expectedAccess = {
-  carrier: 'call', football: 'call', companion: 'sandbox', 'ai-sources': 'public'
+  carrier: 'call', football: 'call', companion: 'sandbox', 'ai-sources': 'listen'
 };
 // Every visible proof and every published attachment must belong to a listed case.
 for (const folder of ['public/evidence', 'evidence']) {
@@ -103,7 +107,9 @@ for (const folder of ['public/evidence', 'evidence']) {
     apps.map(item => item.id).sort());
 }
 for (const item of apps) {
-  for (const field of ['capability', 'context', 'responsibility', 'question']) assert.ok(item[field]?.trim(), item.id + ' needs ' + field);
+  assert.ok(item.route.startsWith('#/apps/'));
+  assert.ok(home.includes(`href="${item.route}"`) && home.includes(`href="${item.caseRoute}"`));
+  for (const field of ['invitation','capability', 'context', 'responsibility', 'question']) assert.ok(item[field]?.trim(), item.id + ' needs ' + field);
   const study = item.caseStudy ?? voiceScenarios.find(scenario => scenario.id === item.id)?.caseStudy;
   for (const field of ['problem', 'decision', 'tradeoff', 'result']) assert.ok(study?.[field]?.trim(), item.id + ' needs ' + field);
   assert.equal(item.access, expectedAccess[item.id], `Incorrect access mode for ${item.id}`);
@@ -120,6 +126,7 @@ for (const { id, caseRoute } of apps) {
   const file = id === 'ai-sources' ? 'snapshot.json' : 'observations.json';
   assert.ok(page.includes(`href="./${file}" download`));
   const raw = await readFile(`public/evidence/${id}/${file}`, 'utf8');
+  assert.doesNotMatch(page + raw, forbiddenCopy);
   const data = JSON.parse(raw);
   assert.ok(page.includes((data.date || data.week).replaceAll('-', '.')));
   assert.doesNotMatch(page + raw, /sessionId|accessToken|audio-reviews|127\.0\.0\.1/i);
@@ -128,9 +135,9 @@ for (const { id, caseRoute } of apps) {
     assert.equal(Number((run.t_agent_joined_ms - run.t_rtc_connected_ms).toFixed(1)), run.rtc_to_agent_ms);
   }
 }
-const baseStyles = await readFile('src/styles.css', 'utf8');
+const baseStyles = await readFile('src/styles.css', 'utf8') + await readFile('src/foundation.css', 'utf8');
 const portfolioStyles = await readFile('src/portfolio.css', 'utf8');
-const demoStyles = await readFile('src/demo-frame.css', 'utf8');
+const demoStyles = await readFile('src/demo-frame.css', 'utf8') + await readFile('src/sources/player.css', 'utf8') + await readFile('src/sources/transport.css', 'utf8');
 const declarations = new Set([...baseStyles.matchAll(/(--portfolio-[\w-]+):/g)].map(match => match[1]));
 for (const match of (portfolioStyles + demoStyles).matchAll(/var\((--portfolio-[\w-]+)([^)]*)\)/g)) {
   assert.ok(declarations.has(match[1]), 'Missing design token ' + match[1]);
@@ -152,13 +159,14 @@ for (const stem of ['carrier-lan', 'carrier-lan-speaking', 'football-leo', 'foot
 }
 // The case demonstrates a fixed, cited episode even as the public app publishes new ones.
 const product = apps.find(item => item.id === 'ai-sources');
-assert.equal(product.route, 'https://ai-big-bang.760871196.workers.dev/');
+assert.equal(product.route, '#/apps/ai-sources');
+assert.equal(sourceOrigin, 'https://ai-big-bang.760871196.workers.dev');
 const preview = episodePreview(product);
 assert.match(preview, /data-episode-toggle/);
 assert.match(preview, /<audio preload="none"/);
 assert.doesNotMatch(preview, /autoplay|<img|audio-reviews/);
-assert.ok(portfolio.includes('episodePreview(item)'));
-const directory = new URL('digest/2026-12-15/', product.route).href;
+assert.ok(home.includes(preview));
+const directory = new URL('digest/2026-12-15/', sourceOrigin).href;
 const snapshot = JSON.parse(await readFile('public/evidence/ai-sources/snapshot.json', 'utf8'));
 assert.equal(snapshot.week, '2026-12-15');
 assert.deepEqual(snapshot.window, { from: '2026-12-13', to: '2026-12-15', timezone: 'Asia/Riyadh' });
@@ -177,8 +185,7 @@ assert.equal(snapshot.audio.turns, 29);
 assert.equal(snapshot.chapters.length, 6);
 assert.ok(preview.includes(directory + 'podcast.mp3'));
 assert.ok(preview.includes('06:49'));
-assert.ok(portfolio.includes('2026.12.15') && portfolio.includes('12 条更新'));
-assert.match(main, /'\#daily\/' \+ episodeDate/);
+assert.ok(main.includes('${item.route}/daily/${episodeDate}'));
 const detail = aiSourcesCaseView(product, '', path => '/ai-portfolio/' + path);
 assert.ok(detail.includes(`href="${product.route}"`), 'The case must open the public player.');
 assert.ok(detail.includes('href="/ai-portfolio/evidence/ai-sources/snapshot.json"'), 'Missing snapshot link.');
@@ -186,13 +193,17 @@ assert.deepEqual([...detail.matchAll(/data-episode-offset="([\d.]+)"/g)].map(mat
   snapshot.chapters.slice(1).map(chapter => chapter.start_seconds));
 assert.doesNotMatch(detail + preview, /audio-reviews|127\.0\.0\.1|localhost|2026-12-12/);
 const audioTag = detail.match(/<audio\b[^>]*>/)?.[0] || '';
-assert.match(audioTag, /\bcontrols\b/);
+assert.ok(detail.includes('data-seek') && detail.includes('data-rate') && detail.includes('data-episode-toggle'));
 assert.match(audioTag, /\bpreload="none"/);
 assert.ok(!audioTag.includes('autoplay'));
 for (const file of ['podcast.mp3', 'deck.pdf', 'deck.pptx', 'script.md', 'sources.csv']) {
   const url = directory + file;
   assert.ok(snapshot.artifacts.includes(file), `Missing episode artifact: ${file}`);
   assert.equal(snapshot.artifact_urls[file], url);
+  if (file === 'script.md') {
+    assert.ok(detail.includes('#/apps/ai-sources/daily/' + snapshot.week + '?view=transcript'));
+    continue;
+  }
   const rendered = file === 'podcast.mp3' ? audioTag : detail;
   const attribute = file === 'podcast.mp3' ? 'src' : 'href';
   assert.ok(rendered.includes(`${attribute}="${url}"`), `The case must expose the actual ${file} URL.`);

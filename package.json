@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:player": "node scripts/build-player.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "generate:qr": "node scripts/generate-qr.mjs",
-    "check": "node scripts/check-site.mjs && node --test scripts/text-demo.test.mjs runtime/agent/grounded-replies.test.mjs",
+    "check": "node scripts/check-site.mjs && node --test scripts/text-demo.test.mjs scripts/sources.test.mjs runtime/agent/grounded-replies.test.mjs",
     "runtime": "node runtime/server.mjs",
     "runtime:check": "node runtime/check.mjs",
     "companion:check": "node runtime/companion/check.mjs",

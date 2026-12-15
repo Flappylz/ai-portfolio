@@ -1,113 +1,4 @@
-/* Chinese and Arabic text use the system families declared in the site stylesheet. */
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-weight: 100 700;
-  font-style: normal;
-  font-display: swap;
-  src: url("/assets/fonts/ibm-plex/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  src: url("/assets/fonts/ibm-plex/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-}
-
-:root {
-  --portfolio-bg: #0d1923;
-  --portfolio-surface: #142531;
-  --portfolio-raised: #1a303d;
-  --portfolio-line: #354b57;
-  --portfolio-ink: #f4f6f4;
-  --portfolio-copy: #c3d0d3;
-  --portfolio-muted: #a7bbc0;
-  --portfolio-accent: #a4e2e0;
-  --portfolio-accent-ink: #102d30;
-  --portfolio-radius: 10px;
-  --portfolio-width: 1160px;
-  --portfolio-gutter: clamp(16px, 4vw, 40px);
-  --portfolio-font: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --portfolio-wave: #589ca6;
-  --portfolio-focus: #f4cf87;
-  --portfolio-stage-paper: #f3f0ea;
-  --portfolio-sandbox: #e7bed7;
-  --portfolio-public: #efd093;
-  --portfolio-ocean: #274855;
-  --portfolio-shade: #172730;
-  --portfolio-earth: #51463e;
-  --portfolio-slate: #222730;
-  --portfolio-rose-shade: #382f34;
-  --portfolio-selected: #1d3747;
-  --portfolio-amber-line: #776245;
-  --portfolio-amber-shade: #30281d;
-  --portfolio-teal-shade: #152e37;
-  --portfolio-hover: #284753;
-  --portfolio-error: #f4b6b7;
-  --portfolio-success: #7fd7bb;
-  --portfolio-success-strong: #198570;
-  --portfolio-amber-strong: #ad7137;
-  --portfolio-info: #526ba9;
-  --portfolio-violet: #8791d9;
-  --portfolio-sky: #8bbfdc;
-  --portfolio-rose: #d395ad;
-  --portfolio-surface-light: #dce4eb;
-  --portfolio-paper: #f5f6f7;
-  --portfolio-white: #ffffff;
-  --portfolio-slate-muted: #8492a2;
-  --portfolio-slate-mid: #647886;
-  --portfolio-ink-dark: #070e17;
-  --portfolio-rose-line: #805a70;
-  --portfolio-amber-mid: #b0a28c;
-  --portfolio-teal-mid: #4e908e;
-
-  --canvas: #f7f7f4;
-  --canvas-2: #f0f1ed;
-  --ink: #101827;
-  --muted: #5f6b7e;
-  --quiet: #8893a5;
-  --line: #dce2eb;
-  --line-strong: #c9d1de;
-  --navy: #0d1728;
-  --navy-2: #142238;
-  --navy-3: #1a2b44;
-  --navy-line: rgba(218, 231, 248, .15);
-  --accent: #2754ba;
-  --accent-2: #2754ba;
-  --mint: #23c9a2;
-  --lime: #b9e33e;
-  --orange: #e19954;
-  --white: #ffffff;
-  --max: 1440px;
-  --radius-card: 16px;
-  --radius-control: 10px;
-  --shadow-card: 0 16px 50px rgba(29, 45, 72, .10);
-  --shadow-soft: 0 8px 22px rgba(29, 45, 72, .08);
-  font-family: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
-  color: var(--ink);
-  background: var(--canvas);
-  font-synthesis: none;
-}
-
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; background: var(--canvas); }
-body { margin: 0; min-width: 320px; color: var(--ink); background: var(--canvas); }
-body::before { content: none; position: fixed; inset: 0; pointer-events: none; opacity: .32; background-image: linear-gradient(rgba(66, 81, 105, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(66, 81, 105, .04) 1px, transparent 1px); background-size: 48px 48px; mask-image: linear-gradient(to bottom, black, transparent 78%); }
-main { overflow: hidden; }
-a { color: inherit; text-decoration: none; }
-button, select, input, textarea { font: inherit; }
-button, a { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid rgba(39, 84, 186, .42); outline-offset: 3px; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.section-pad { max-width: var(--max); margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-
-.site-header { max-width: var(--max); height: 78px; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; position: relative; z-index: 5; }
-.brand, .footer-brand { display: inline-flex; align-items: center; gap: 11px; }
-.brand-mark { width: 30px; height: 24px; display: inline-flex; gap: 4px; transform: skewX(-17deg); }
-.brand-mark i { width: 10px; height: 24px; display: block; background: var(--accent); border-radius: 2px; }
-.brand strong, .footer-brand strong { display: block; font-size: 14px; font-weight: 700; letter-spacing: -.02em; }
-.brand small { display: block; margin-top: 3px; color: var(--quiet); font: 12px "IBM Plex Mono", monospace; letter-spacing: .12em; }
+@import './foundation.css';
 .site-nav { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 12px; }
 .site-nav a:hover { color: var(--accent); }
 .nav-external::after { content: "↗"; margin-left: 4px; color: var(--quiet); }
@@ -315,14 +206,6 @@ p { color: var(--muted); line-height: 1.65; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
-@font-face {
-  font-family: "Geist";
-  src: url("/assets/fonts/geist/Geist-Variable.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 /* The voice demo routes have their own theme. The homepage shares some components. */
 body.voice-demo-route {
   --canvas: var(--portfolio-ink-dark);
@@ -347,7 +230,7 @@ body.voice-demo-route {
   --radius-card: 16px;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: dark;
-  font: 14px/1.55 "Geist", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 14px/1.55 var(--portfolio-font);
 }
 
 .voice-demo-route::before { content: none; }
@@ -745,7 +628,7 @@ body.voice-demo-route {
   border-color: var(--line-strong);
   color: var(--ink);
   background: var(--portfolio-bg);
-  font: 12px "Geist", "PingFang SC", sans-serif;
+  font: 12px var(--portfolio-font);
 }
 .voice-demo-route .trace-query-tools button { color: var(--accent); }
 .voice-demo-route .trace-query-results { max-height: 288px; overflow: auto; }
@@ -824,7 +707,13 @@ body.voice-demo-route {
 .voice-demo-route .voice-settings-toolbar-actions button { min-height: 40px; padding-inline: 10px; }
 .voice-demo-route .voice-settings-dialog .settings-support-note { display: block; margin-top: 3px; color: var(--quiet); font-size: 11px; font-weight: 400; }
 .voice-demo-route .voice-settings-dialog .settings-unsupported { opacity: .74; }
-.voice-demo-route .voice-settings-dialog :is(button, select, input:not([type="checkbox"], [type="range"])) { min-height: 44px; }
+.voice-demo-route .voice-settings-dialog :is(button, select, input:not([type="checkbox"]), textarea, summary) { min-height: 44px; min-width: 44px; }
+.voice-demo-route .voice-settings-dialog .toggle-field { min-height: 44px; }
+.voice-demo-route .voice-settings-dialog :is(a,button,summary,input,select,textarea):is(:focus,:focus-visible) {
+  outline: 3px solid var(--portfolio-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--portfolio-ink-dark);
+}
 .voice-demo-route .voice-settings-dialog button {
   padding-inline: 12px;
   border: 1px solid var(--line-strong);
@@ -842,7 +731,7 @@ body.voice-demo-route {
   border-radius: 9px;
   color: var(--ink);
   background: var(--portfolio-bg);
-  font: 14px "Geist", "PingFang SC", sans-serif;
+  font: 14px var(--portfolio-font);
 }
 .voice-demo-route .voice-settings-dialog :is(select, input, textarea):disabled { opacity: .65; }
 .voice-demo-route .voice-settings-dialog :is(input[type="range"], input[type="checkbox"]) { accent-color: var(--accent); }
