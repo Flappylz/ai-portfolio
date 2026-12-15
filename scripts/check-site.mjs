@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { episodePreview, aiSourcesCaseView } from '../src/ai-sources-case.js';
 
-const files = ['index.html', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
+const files = ['index.html', 'src/asset-recovery.js', 'src/visible-control.js', 'src/main.js', 'src/styles.css', 'src/data/projects.js', 'src/voice-settings.js', 'src/companion/sandbox.js', 'src/companion/client.js', 'src/portfolio.js', 'src/portfolio.css', 'src/site-frame.js', 'src/voice-defaults.js', 'src/text-demo.js', 'src/record-page.js', 'src/demo-frame.css', 'src/companion/config.js', 'src/voice-runtime.js', 'src/ai-sources-case.js', 'src/foundation.css', ...(await readdir('src/sources')).map(name => 'src/sources/' + name)];
 const forbidden = [/API_KEY\s*=/i, /SECRET\s*=/i, /TOKEN\s*=/i, /sk-[A-Za-z0-9]{16,}/, /BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY/];
 let failed = false;
 
