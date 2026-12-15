@@ -1,5 +1,6 @@
 import { escape as e, clock, transport } from './transport.js';
 import { externalUrl, lessonNumber } from './catalog.js';
+import { excerptStart, issueGuide } from './issue-copy.js';
 import { lessonGuide } from './lesson-copy.js';
 
 export function externalLink(url, label, className = 'text-link') {
@@ -61,7 +62,7 @@ export function notesView(text, data) {
     chapter.timing_mode === 'measured_turns' && Number.isFinite(chapter.start_seconds))
     .map(chapter => [chapter.title, clock(chapter.start_seconds)]));
   let retimed = false;
-  const archived = Object.hasOwn(issueTitles, data?.week);
+  const archived = !!issueGuide(data?.week);
   const body = rows.map(line => {
     const plain = line.trim().replaceAll('**', '').replace(/^\*(.+)\*$/, '$1');
     const value = archived ? briefLabels(plain) : plain;
@@ -137,28 +138,26 @@ function lessonTitle(lesson) {
   return lessonGuide(lesson)?.title || lesson.title;
 }
 
-// These issues have no episode title. Their first chapter names a source
-// channel or an opening segment, rather than the topic of the whole program.
-const issueTitles = {
-  '2026-11-30': '怎样判断 AI 写的初稿能不能用？',
-  '2026-12-01': '把检查代码的时间也算进工期',
-  '2026-12-02': '写代码快了，工程师把时间花在哪儿了？',
-  '2026-12-03': 'AI 工具更强了，工程师怎么反而更忙？',
-  '2026-12-05': '代码写完了，客户还要等多久才能用？',
-  '2026-12-07': '新功能上线前，谁来确认客户需要它？',
-  '2026-12-08': 'AI 论文阅读量高，结论就可靠吗？',
-  '2026-12-09': 'AI 写的代码由谁验收？',
-  '2026-12-10': '客户说想加个 AI 功能，该先问什么？',
-  '2026-12-11': '让用户早点试，看看哪一步最难',
-  '2026-12-12': 'AI 写完了代码，为什么还不能上线？',
-  '2026-12-14': '产品做得更快，怎么判断它有没有用？',
-  '2026-12-15': '客服回得快，问题解决了吗？',
-};
-
 function episodeTitle(data, topic) {
   const chapter = data.chapters?.[0];
-  const headline = chapter?.timing_mode && Object.hasOwn(issueTitles, data.week) && issueTitles[data.week];
+  const headline = chapter?.timing_mode && issueGuide(data.week)?.title;
   return data.title || headline || (chapter?.timing_mode !== 'estimated_source_segment' && topic) || 'AI 中文晨报';
+}
+
+function readingView(data, course, lines, duration) {
+  const notes = '<div class="source-reading" data-notes></div>';
+  const guide = !course && issueGuide(data.week);
+  const start = data.transcript_timing === 'measured_turns' ? excerptStart(guide, lines, duration) : null;
+  if (start == null) return `<h2>${course ? '本课摘要' : '完整简报'}</h2>${notes}`;
+  return `<div class="source-reading">
+      <h2>本期导读</h2>
+      <p>${e(guide.intro)}</p>
+      <button class="button" type="button" data-issue-excerpt="${start}">从 ${clock(start)} 听这段对话</button>
+    </div>
+    <details class="source-archive">
+      <summary>阅读当期简报全文和引用</summary>
+      ${notes}
+    </details>`;
 }
 
 function chapterMenu(data, course, lessons, index, prefix) {
@@ -249,8 +248,7 @@ export function playerView({ data, lines, course, index, library, prefix, urls, 
           ${externalLink(urls.audio, '音频文件') + externalLink(urls.original, '原版音频') + externalLink(urls.script, '原始讲稿') + externalLink(urls.pdf, '幻灯片（PDF）') + externalLink(urls.deck, '幻灯片（PPTX）') + externalLink(urls.notes, course ? '原始摘要' : '原始简报')}
         </div>
         <p class="production-note">两位主播的声音由 AI 合成。${course && lessonGuide(data) ? '原始讲稿和摘要保留了录制时的课名。' : ''}</p>
-        <h2>${course ? '本课摘要' : '完整简报'}</h2>
-        <div class="source-reading" data-notes></div>
+        ${readingView(data, course, lines, duration)}
       </details>
     </div>`;
 }

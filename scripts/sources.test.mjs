@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { catalogue, currentIndex, estimateLines, externalUrl, fileUrl, selection } from '../src/sources/catalog.js';
 import { editionView, notesView, playerView } from '../src/sources/view.js';
 import { lessonGuide } from '../src/sources/lesson-copy.js';
+import { excerptStart, issueGuide } from '../src/sources/issue-copy.js';
 import { aiSourcesCaseView } from '../src/ai-sources-case.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
 import { followCaptions } from '../src/sources/follow.js';
@@ -94,7 +95,7 @@ test('旧晨报用本期主题和各条原视频标题，隐藏编辑提醒，�
     lines:[], library:lib, prefix:'#', urls:{audio:'https://example.org/a.mp3'}, duration:30 });
   const html = render('2026-12-12');
   assert.doesNotMatch(html,/待编辑|<h2 class="track-title">同一个频道/);
-  assert.match(html,/AI 写完了代码/);
+  assert.match(html,/几个报名页都能打开，怎么选？/);
   for (const [i,item] of items.entries()) {
     assert.ok(html.includes('data-chapter-index="' + i + '"><span>' + clock(i * 10) + '</span>' + item.title));
     assert.ok(html.includes('href="' + item.url + '"'));
@@ -130,6 +131,32 @@ test('旧简报不显示编辑标记，表格按话题拆开，原链接和新�
   assert.match(html,/<h3>本期话题与来源<\/h3>.*这是主持人的推断。.*还缺少数据。.*看原视频。/);
   assert.match(html,/<h3>先试用<\/h3>.*href="https:\/\/example.org\/topic".*编辑观点.*只有一份报告.*询问同事/);
   assert.match(notesView(text, {week:'2027-01-01'}),/background_only/);
+});
+
+test('往期导读根据原声字幕定位，换录音、换日期或无法核对台词时不提供错误的时间', () => {
+  const weeks = ['11-30','12-01','12-02','12-03','12-05','12-07','12-08','12-09','12-10','12-11','12-12','12-14','12-15'];
+  const titles = new Set();
+  for (const date of weeks) {
+    const week = '2026-' + date;
+    const guide = issueGuide(week);
+    assert.ok(guide.title && guide.intro && guide.phrase);
+    titles.add(guide.title);
+    const lines = [{ text: '欢迎收听', start_seconds: 0 }, { text: guide.phrase, start_seconds: 61.75 }];
+    const data = { week, chapters: [{ title:'开场', timing_mode:'measured_turns', start_seconds:0 }],
+      items: [], transcript_timing:'measured_turns' };
+    const model = { data, lines, duration: 80, library:lib, prefix:'#', urls: { audio:'/episode.mp3', notes:'/brief.md' } };
+    const html = playerView(model);
+    assert.ok(html.includes(guide.intro) && html.includes(guide.title));
+    assert.match(html, /data-issue-excerpt="61.75">从 01:02 听这段对话/);
+    assert.ok(html.includes('阅读当期简报全文和引用') && html.includes('href="/brief.md"'));
+    assert.doesNotMatch(playerView({ ...model, lines: lines.slice(0,1) }), /data-issue-excerpt|本期导读/);
+    assert.doesNotMatch(playerView({ ...model, data:{...data, transcript_timing:'estimated'} }), /data-issue-excerpt/);
+    assert.equal(excerptStart(guide, lines, 60), null);
+    assert.equal(excerptStart(guide, [{ text: guide.phrase, start_seconds: -1 }],80), null);
+  }
+  assert.equal(titles.size, weeks.length);
+  assert.equal(issueGuide('2027-01-01'), undefined);
+  assert.equal(issueGuide('__proto__'), undefined);
 });
 
 test('12 节课的目录、标题、选择器、练习和摘要共用导读，保留原始讲稿、制作记录和新课内容', () => {

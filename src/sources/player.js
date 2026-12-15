@@ -137,6 +137,13 @@ function bindPlayer(container, model, next, signal) {
     player.play(+seconds);
     tracking.resume();
   }
+  const excerpt = query('[data-issue-excerpt]');
+  if (excerpt) excerpt.onclick = () => {
+    playAt(Number(excerpt.dataset.issueExcerpt));
+    const toggle = query('[data-episode-toggle]');
+    toggle.focus({ preventScroll: true });
+    toggle.scrollIntoView({ block: 'center' });
+  };
   query('[data-seek]').addEventListener('input', tracking.resume);
   container.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', tracking.resume));
   function step(by) {
