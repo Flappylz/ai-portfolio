@@ -12,8 +12,14 @@ const created = await read(await worker.fetch(request('/api/voice/session', {
   body: JSON.stringify({ scenario: 'carrier', runtimeMode: 'sandbox', asrModel: 'Web Speech API / Chrome sandbox' })
 }), env));
 if (created.status !== 201 || created.body.session?.status !== 'dialing') throw new Error('worker sandbox session failed');
-if (created.body.session.agentModel !== 'openai/gpt-6.1-sol' || created.body.session.fastModel !== 'openai/gpt-6.1-sol' || created.body.session.slowModel !== 'openai/gpt-6.1-sol' || created.body.session.voiceConfig?.fastReasoningEffort !== 'low' || created.body.session.routing !== 'fast_voice+slow_validation' || created.body.session.asrModel !== 'openai/gpt-live-transcribe') throw new Error('worker model routing resolution failed');
+if (created.body.session.agentModel !== 'openai/gpt-6.3-astra' || created.body.session.fastModel !== 'openai/gpt-6.3-astra' || created.body.session.slowModel !== 'openai/gpt-6.3-astra' || created.body.session.voiceConfig?.fastReasoningEffort !== 'low' || created.body.session.routing !== 'fast_voice+slow_validation' || created.body.session.asrModel !== 'openai/gpt-live-transcribe') throw new Error('worker model routing resolution failed');
 
+const custom = await read(await worker.fetch(request('/api/voice/session', {
+  method: 'POST',
+  body: JSON.stringify({ scenario: 'football', runtimeMode: 'sandbox', fastModel: 'deepseek-ai/deepseek-v4.1-flash', slowModel: 'unknown/other' })
+}), env));
+if (custom.body.session.fastModel !== 'deepseek-ai/deepseek-v4.1-flash' || custom.body.session.slowModel !== 'openai/gpt-6.3-astra'
+  || custom.body.session.voiceConfig.fastReasoningEffort !== null) throw new Error('manual model routing failed');
 const session = created.body.session;
 const event = await read(await worker.fetch(request(`/api/voice/session/${session.sessionId}/event`, {
   method: 'POST',

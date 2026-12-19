@@ -54,6 +54,10 @@ body:has(.voice-settings-dialog[open]) { overflow: hidden; }
 .settings-disclosure-body .toggle-field { min-height: 44px; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
 .settings-disclosure-body output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; }
 .voice-settings-dialog :is(input,textarea,select):disabled { color: var(--muted); background: var(--portfolio-surface); }
+.voice-model-hint {
+  grid-column: 1/-1; margin: -4px 0 0; color: var(--portfolio-copy);
+  font-size: .875rem; line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere;
+}
 .settings-support-note { display: block; font-size: 13px; color: var(--muted); }
 .settings-selection-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; background: var(--portfolio-selected); border-radius: 9px; padding: 14px; overflow-wrap: anywhere; }
 .settings-selection-summary b { color: var(--ink); }

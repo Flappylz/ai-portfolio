@@ -1,4 +1,4 @@
-import { dialogueModels, speechModel } from '../runtime/agent/voice-profile.mjs';
+import { astra, dialogueModels, dialogueName, speechModel } from '../runtime/agent/voice-profile.mjs';
 import { defaultSystemPrompt } from './voice-defaults.js';
 import { settingsDialog } from './settings-dialog.js';
 export { newVoiceSettings } from './voice-defaults.js';
@@ -14,10 +14,7 @@ const fallbackLanguages = [
 ].map(([code, name]) => ({ code, name }));
 
 const fallbackModels = {
-  llmModels: dialogueModels.map(id => ({
-    id, name: id.slice(7).replace('gpt-', 'GPT-').replace('-mini', ' mini'),
-    reasoningEfforts: [], supportsTemperature: true, hosted: true,
-  })),
+  llmModels: dialogueModels.map(id => ({ id, name: dialogueName(id) })),
   asrModels: [{ id: speechModel, name: 'Deepgram Nova-3', capabilities: { keyterms: true } }],
   ttsModels: [{
     id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5', live: true, transport: 'websocket',
@@ -136,18 +133,16 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     const asr = catalog.asrModels.find((item) => item.id === current.asrModel)?.capabilities || {};
     const llmOptions = catalog.llmModels.map((item) => [item.id, item.name]);
     const lane = (name, key, modelId, includeModel = true) => {
-      const llm = catalog.llmModels.find((item) => item.id === modelId);
-      const efforts = (llm?.reasoningEfforts || ['low', 'medium', 'high', 'xhigh', 'max']).map((effort) => [effort, effort]);
-      const supportsTemperature = llm?.supportsTemperature === true;
-      return group(key, name, modelId, (includeModel ? select('模型', key + 'Model', modelId, llmOptions) : '') +
-        (llm?.hosted ? '' : select('推理强度', 'config.' + key + 'ReasoningEffort', config[key + 'ReasoningEffort'] || 'low', efforts, !efforts.length)) +
+      return group(key, name, dialogueName(modelId),
+        (includeModel ? select('核验模型', key + 'Model', modelId, llmOptions) : '') +
         number('最长回复（Token）', 'config.' + key + 'MaxOutputTokens', config[key + 'MaxOutputTokens'], 16, 4096) +
-        (llm?.hosted ? '' : toggle('复用 Responses 的 WebSocket 连接', 'config.' + key + 'UseWebSocket', config[key + 'UseWebSocket'])) +
-        toggle('允许同时调用多个工具', 'config.' + key + 'ParallelToolCalls', config[key + 'ParallelToolCalls']) +
-        (llm?.hosted ? '' : select('服务层级', 'config.' + key + 'ServiceTier', config[key + 'ServiceTier'],
-          [['default', '标准'], ['auto', '账户默认'], ['priority', 'Priority'], ['flex', 'Flex']])) +
-        slider('采样温度', 'config.' + key + 'Temperature', config[key + 'Temperature'] ?? 1, 0, 2, .05, !supportsTemperature));
+        (key === 'fast' ? toggle('允许同时调用多个工具', 'config.fastParallelToolCalls', config.fastParallelToolCalls) : ''));
     };
+    const modelHint = current.fastModel === astra
+      ? 'GPT 额度不足或请求受限时，自动切换到 DeepSeek V4.1 Flash。'
+      : current.slowModel === astra
+        ? 'DeepSeek 负责回答，GPT 负责核验。GPT 受限时，核验也交给 DeepSeek。'
+        : '对话和核验都使用 DeepSeek V4.1 Flash。';
     const ttsOptions = catalog.ttsModels.map((item) => [item.id, item.name + (item.live ? '' : ' · 仅试听'), !item.live]);
     const defaultFormats = ['pcm_22050'];
     const supports = (name) => model ? capabilities[name] === true : false;
@@ -193,10 +188,11 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       group('basic', '基础设置', '语言与提示词',
         select('通话语言', 'language', current.language, allLanguages) +
         select('对话模型', 'fastModel', current.fastModel, llmOptions) +
+        '<p class="voice-model-hint" role="status">' + escape(modelHint) + '</p>' +
         textarea('对话模型的系统提示词', 'config.systemPrompt', config.systemPrompt || defaultSystemPrompt, 8000) +
         slider('播放音量', 'config.volume', config.volume, 0, 1, .05) +
         '<div class="settings-selection-summary"><span>语音合成</span><b>' + escape(model?.name || current.ttsModel) + ' → <span data-selected-voice>' + escape(current.voiceId === defaultVoiceId() ? '默认音色' : selectedVoiceName || current.voiceId) + '</span></b><small>打开「声音合成」可以更换音色并试听。</small></div>') +
-      group('llm', '对话与核验', '模型选择与推理设置',
+      group('llm', '对话与核验', '核验模型与回复长度',
         lane('对话模型', 'fast', current.fastModel, false) + lane('核验模型', 'slow', current.slowModel) +
         number('核验超时（毫秒）', 'config.deepTimeoutMs', config.deepTimeoutMs, 500, 12000, 100)) +
       group('asr', '语音识别', '识别语言与热词',
@@ -474,6 +470,8 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
             return { pronunciation_dictionary_id, version_id };
           });
         }
+        // Keep verification in sync unless the user explicitly chose a different model.
+        if (key === 'fastModel' && read().slowModel === read().fastModel) change('slowModel', value);
         change(key, value);
         if (key === 'ttsModel') {
           if (previewKey) stopPreview('模型已切换');

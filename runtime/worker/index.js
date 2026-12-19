@@ -1,3 +1,4 @@
+import { astra, dialogueModel, dialogueModels, dialogueName } from '../agent/voice-profile.mjs';
 
 const SCENARIOS = {
   carrier: { direction: 'inbound', voiceKey: 'ELEVENLABS_VOICE_ID_CARRIER', fallbackVoice: 'EXAVITQu4vr4xnSDxMaL' },
@@ -17,13 +18,9 @@ const REQUEST_WINDOW_MS = 60 * 1000;
 const REQUEST_LIMIT = 12;
 const requestWindows = new Map();
 const TRACE_EVENT_TYPES = new Set(['agent_joined', 'listening', 'speech_started', 'speech_stopped', 'partial_transcript', 'final_transcript', 'knowledge_hit', 'tool_call', 'handoff', 'tts_started', 'tts_first_byte', 'tts_text_delta', 'tts_text', 'speaking', 'thinking', 'barge_in', 'interrupted', 'deep_started', 'deep_result', 'deep_result_used', 'deep_error', 'metrics', 'error', 'ended']);
-const DEFAULT_FAST_MODEL = 'openai/gpt-6.1-sol';
+const DEFAULT_FAST_MODEL = astra;
 const DEFAULT_ASR_MODEL = 'openai/gpt-live-transcribe';
 const DEFAULT_TTS_MODEL = 'eleven_flash_v2_5';
-const LLM_MODELS = [
-  'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna',
-  'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'
-];
 const OPENAI_ASR_MODELS = [
   'gpt-live-transcribe', 'gpt-transcribe', 'gpt-realtime-whisper', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe'
 ];
@@ -32,8 +29,6 @@ const TTS_MODELS = [
   'eleven_v3', 'eleven_v3_conversational', 'eleven_v4', 'eleven_v4_turbo'
 ];
 const TTS_FORMATS = ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_32', 'mp3_44100_64', 'mp3_44100_96', 'mp3_44100_128', 'mp3_44100_192'];
-const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const NO_REASONING_MODELS = ['gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-luna', 'gpt-5.6-terra'];
 const CATALOG_MAX_AGE_MS = 5 * 60 * 1000;
 const TRACE_BATCH_LIMIT = 64;
 const TRACE_BATCH_BYTES = 96 * 1024;
@@ -51,7 +46,6 @@ const boundedInteger = (value, min, max, fallback) => Math.round(boundedNumber(v
 const choice = (value, options, fallback) => options.includes(value) ? value : fallback;
 const languageCode = (value, fallback = '') => /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})?$/i.test(String(value || '')) ? String(value).toLowerCase() : fallback;
 const providerId = (value) => String(value || '').replace(/^openai\//, '');
-const responseModelId = (requested) => LLM_MODELS.includes(providerId(requested)) ? 'openai/' + providerId(requested) : DEFAULT_FAST_MODEL;
 const asrModelId = (requested) => OPENAI_ASR_MODELS.includes(providerId(requested))
   ? 'openai/' + providerId(requested)
   : requested === 'elevenlabs/scribe_v2_realtime' ? requested : DEFAULT_ASR_MODEL;
@@ -66,12 +60,10 @@ const normalizedDictionaries = (value) => (Array.isArray(value) ? value : [])
   .slice(0, 3).map(({ pronunciation_dictionary_id, version_id }) => ({ pronunciation_dictionary_id, version_id }));
 
 function llmCapability(id) {
-  const supportsTemperature = id.startsWith('gpt-4');
   return {
-    id: 'openai/' + id,
-    name: id,
-    reasoningEfforts: supportsTemperature ? [] : NO_REASONING_MODELS.includes(id) ? ['none', ...REASONING_EFFORTS] : REASONING_EFFORTS,
-    supportsTemperature
+    id, name: dialogueName(id),
+    reasoningEfforts: id === astra ? ['low', 'medium', 'high', 'xhigh'] : [],
+    supportsTemperature: false, hosted: true,
   };
 }
 
@@ -79,7 +71,7 @@ function normalizeVoiceConfig(input, models) {
   const draft = input && typeof input === 'object' ? input : {};
   const settings = {};
   for (const lane of ['fast', 'slow']) {
-    const capability = llmCapability(providerId(models[lane + 'Model']));
+    const capability = llmCapability(models[lane + 'Model']);
     settings[lane + 'ReasoningEffort'] = choice(draft[lane + 'ReasoningEffort'], capability.reasoningEfforts, capability.reasoningEfforts.length ? 'low' : null);
     settings[lane + 'MaxOutputTokens'] = boundedInteger(draft[lane + 'MaxOutputTokens'], 16, 4096, lane === 'fast' ? 512 : 1024);
     settings[lane + 'UseWebSocket'] = draft[lane + 'UseWebSocket'] !== false;
@@ -428,8 +420,7 @@ async function voiceCatalog(request, env) {
   if (!enforceRateLimit(request, 'catalog', 60)) return json({ error: 'RATE_LIMITED' }, 429, env, origin);
   const [ttsResult, openAIResult] = await Promise.allSettled([readTtsModels(env), readOpenAIModels(env)]);
   const models = openAIResult.status === 'fulfilled' ? openAIResult.value : null;
-  const defaultModel = providerId(DEFAULT_FAST_MODEL);
-  const llmModels = LLM_MODELS.filter(id => models?.has(id) || id === defaultModel).map(llmCapability);
+  const llmModels = dialogueModels.map(llmCapability);
   const asrModels = OPENAI_ASR_MODELS.filter(id => models?.has(id) || id === providerId(DEFAULT_ASR_MODEL))
     .map(id => ({
       id: 'openai/' + id, name: id,
@@ -564,8 +555,8 @@ async function createSession(request, env) {
     if (missing.length) return json({ error: 'LIVE_CREDENTIALS_MISSING', missing, runtimeMode: 'sandbox' }, 503, env);
   }
   const language = languageCode(body.language, 'zh');
-  const fastModel = responseModelId(body.fastModel || body.agentModel);
-  const slowModel = responseModelId(body.slowModel);
+  const fastModel = dialogueModel(body.fastModel || body.agentModel);
+  const slowModel = dialogueModel(body.slowModel);
   const asrModel = asrModelId(body.asrModel);
   const ttsModel = body.ttsModel || body.model || DEFAULT_TTS_MODEL;
   const voiceConfig = normalizeVoiceConfig(body.voiceConfig, { language, fastModel, slowModel });

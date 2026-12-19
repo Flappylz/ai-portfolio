@@ -1,3 +1,4 @@
+import { dialogueModel } from './agent/voice-profile.mjs';
 import './env.mjs';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -109,23 +110,12 @@ function sessionSummary(session) {
   };
 }
 
-function resolveAgentModel(requested) {
-  const value = String(requested || '').trim();
-  return value && !value.includes('sandbox') && !value.includes('Chrome') && value.includes('/') ? value : (process.env.LIVEKIT_LLM_MODEL || 'openai/gpt-4.1-mini');
-}
-
 function resolveFastModel(requested) {
-  const value = String(requested || '').trim();
-  return value && !value.includes('sandbox') && !value.includes('Chrome') && value.includes('/')
-    ? value
-    : (process.env.LIVEKIT_FAST_LLM_MODEL || process.env.LIVEKIT_LLM_MODEL || 'openai/gpt-4.1-mini');
+  return dialogueModel(requested || process.env.LIVEKIT_FAST_LLM_MODEL || process.env.LIVEKIT_LLM_MODEL);
 }
 
 function resolveSlowModel(requested) {
-  const value = String(requested || '').trim();
-  return value && !value.includes('sandbox') && !value.includes('Chrome') && value.includes('/')
-    ? value
-    : (process.env.LIVEKIT_SLOW_LLM_MODEL || 'openai/gpt-4.1-mini');
+  return dialogueModel(requested || process.env.LIVEKIT_SLOW_LLM_MODEL);
 }
 
 function resolveAsrModel(requested) {

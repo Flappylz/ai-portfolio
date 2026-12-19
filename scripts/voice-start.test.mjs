@@ -1,18 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { confirmVoiceModels, effectiveModels } from '../src/voice-models.js';
 import { ReplyAudioCache } from '../runtime/agent/reply-audio-cache.mjs';
-import { agentFailure, dialogueModel, inferenceOptions } from '../runtime/agent/voice-profile.mjs';
+import { agentFailure, astra, flash, dialogueModel, dialogueName, inferenceOptions } from '../runtime/agent/voice-profile.mjs';
 
 import {
   callError, callProgress, findVoiceRuntime, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling, watchFirstSound,
 } from '../src/voice-runtime.js';
 
-test('托管通话只用已验证的模型，兼容旧签发服务，并保留回复长度和工具设置', () => {
-  assert.equal(dialogueModel('openai/gpt-6.1-sol'), 'openai/gpt-4.1-mini');
-  assert.equal(dialogueModel('openai/gpt-4.1'), 'openai/gpt-4.1');
-  assert.equal(dialogueModel('openai/gpt-4o-mini'), 'openai/gpt-4o-mini');
-  assert.deepEqual(inferenceOptions({ maxOutputTokens: 21, temperature: 0, parallelToolCalls: false }), {
-    max_tokens: 21, temperature: 0, parallel_tool_calls: false
+test('托管通话使用新的模型名单，并兼容旧签发服务', () => {
+  for (const old of ['openai/gpt-6.1-sol', 'openai/gpt-4.1-mini', 'openai/gpt-4o-mini', 'unknown/model', undefined]) {
+    assert.equal(dialogueModel(old), 'openai/gpt-6.3-astra');
+  }
+  assert.equal(dialogueModel(flash), 'deepseek-ai/deepseek-v4.1-flash');
+  assert.equal(dialogueName(flash), 'DeepSeek V4.1 Flash');
+  assert.equal(dialogueName(astra), 'GPT-6.3 Astra');
+  assert.deepEqual(inferenceOptions(astra, { maxOutputTokens: 512, temperature: 1 }), {
+    max_completion_tokens: 512, reasoning_effort: 'low'
+  });
+  assert.deepEqual(inferenceOptions(flash, { maxOutputTokens: 1024, reasoning: { effort: 'low' } }), {
+    max_tokens: 1024, thinking: { type: 'disabled' }
   });
 });
 
@@ -244,4 +251,69 @@ test('挂断或切换通话后，已在传输的帧不会计到下一通电话',
   assert.equal(probe.closed, 1);
   assert.equal(probe.cancelled, 1);
   assert.equal(probe.stopped, 1);
+});
+
+test('默认通话无需额外网络请求，即使签发端仍返回旧模型也以助手上报为准', async () => {
+  let sent = 0;
+  const handshake = confirmVoiceModels('sid', { fastModel: astra, slowModel: astra }, {
+    performRpc() { sent++; },
+  });
+  assert.equal(handshake.manual, false);
+  await handshake.joined({ sessionId: 'sid', fastModel: astra }, { isAgent: true });
+  assert.equal(await handshake.wait(), undefined);
+  assert.equal(sent, 0);
+  const switched = effectiveModels({ type: 'model_fallback', fastModel: flash, slowModel: flash, modelSource: 'livekit_inference' },
+    { fastModel: astra, slowModel: astra, asrModel: 'deepgram/nova-3', voiceId: 'demo' });
+  assert.equal(switched.fastModel, flash);
+  assert.equal(switched.slowModel, flash);
+  assert.equal(switched.asrModel, 'deepgram/nova-3');
+  assert.equal(switched.modelSource, 'LiveKit Inference');
+  assert.equal(switched.switched, true);
+});
+
+test('手选模型只对当前房间的助手发一次确认，确认消息只含会话与模型', async () => {
+  const sent = [];
+  const choice = { fastModel: flash, slowModel: astra, voiceConfig: { systemPrompt: 'private' } };
+  const handshake = confirmVoiceModels('sid', choice, {
+    async performRpc(data) {
+      sent.push(data);
+      return JSON.stringify({ fastModel: flash, slowModel: astra, modelSource: 'livekit_inference' });
+    },
+  });
+  assert.equal(handshake.manual, true);
+  const ready = handshake.wait();
+  const participant = { isAgent: true, identity: 'voice' };
+  const event = { sessionId: 'sid', fastModel: astra, slowModel: astra };
+  await handshake.joined({ ...event, sessionId: 'stale' }, participant);
+  await handshake.joined(event, { ...participant, isAgent: false });
+  assert.equal(sent.length, 0);
+  await handshake.joined(event, participant);
+  await handshake.joined(event, participant);
+  const received = await ready;
+  assert.equal(received.fastModel, flash);
+  assert.equal(received.slowModel, astra);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].destinationIdentity, 'voice');
+  assert.deepEqual(JSON.parse(sent[0].payload), { sessionId: 'sid', fastModel: flash, slowModel: astra });
+});
+
+test('签发服务已识别手选模型时不用二次确认。拒绝、取消、超时或错误回复均阻止传输', async () => {
+  const choices = { fastModel: flash, slowModel: flash };
+  const event = { sessionId: 'sid', ...choices };
+  const participant = { isAgent: true };
+  const okay = confirmVoiceModels('sid', choices, {});
+  await okay.joined(event, participant);
+  assert.equal(await okay.wait(), event);
+  for (const mode of ['cancel', 'timeout', 'wrong', 'malformed', 'rejected']) {
+    const handshake = confirmVoiceModels('sid', choices, {
+      async performRpc() {
+        if (mode === 'timeout') throw new Error('timeout');
+        if (mode === 'malformed') return '{';
+        return JSON.stringify(mode === 'wrong' ? { fastModel: astra, slowModel: flash } : null);
+      }
+    });
+    if (mode === 'cancel') handshake.cancel();
+    else await handshake.joined({ ...event, fastModel: astra }, participant);
+    await assert.rejects(handshake.wait(), /MODEL_CONFIRMATION_FAILED/);
+  }
 });

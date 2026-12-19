@@ -51,11 +51,12 @@ test('点题播客分开说明个人主题和固定日期的晨报，不混用�
 
 test('语音、文字和数字人动作的实际能力分别说明，分数由五道题的真实规则计算', () => {
   const [call, text] = pathsFor('carrier');
-  assert.match(copy(call), /LiveKit.*Silero.*Nova-3.*GPT-4.1 mini.*ElevenLabs/);
+  assert.match(copy(call), /LiveKit.*Silero.*Nova-3.*GPT-6\.3 Astra.*DeepSeek V4\.1 Flash.*ElevenLabs/);
   assert.match(copy(text), /红灯.*报修.*不需要人工/);
   const [score, coach] = pathsFor('football');
   assert.match(score.note, /2 次.*2 次.*团队协作型.*稳健防守型.*混合/);
   assert.match(copy(coach), /接听.*现在方便.*不方便/);
+  assert.match(copy(coach), /GPT-6\.3 Astra.*DeepSeek V4\.1 Flash/);
   const { intro, paths } = architectureFor(itemFor('companion'));
   assert.ok(intro.includes(COMPANION_ACTIONS.length + ' 个预设动作'));
   assert.ok(paths[0].steps.flat().join('').includes(COMPANION_ACTIONS.find(a => a.id === 'heart').response));

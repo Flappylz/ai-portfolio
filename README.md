@@ -65,7 +65,7 @@ npm run companion:check
 
 ## 生产运行时
 
-`runtime/agent/` 是运行在 LiveKit Cloud 的 Node 语音助手。生产镜像使用 LiveKit Inference，默认由 Deepgram Nova-3 识别语音，GPT-4.1 mini 回答和核验，ElevenLabs 合成声音。固定开场白在助手入会时合成，按当次配置缓存，仍可被打断。模型名单见 `runtime/agent/voice-profile.mjs`。
+`runtime/agent/` 是运行在 LiveKit Cloud 的 Node 语音助手。生产镜像使用 LiveKit Inference，默认由 Deepgram Nova-3 识别语音，GPT-6.3 Astra 回答和核验，ElevenLabs 合成声音。GPT 额度不足或请求受限时，本次通话改用 DeepSeek V4.1 Flash，已开始的回答和工具调用不会重复。两个模型默认都走 LiveKit Inference，共用项目额度。固定开场白在助手入会时合成，按当次配置缓存，仍可被打断。模型名单见 `runtime/agent/voice-profile.mjs`。
 
 在「实时指标」查看从点击到检测到助手声音的累计时间。麦克风授权时间计入其中，设备扬声器播放延迟不计。不同阶段会并行，不能相加。这些数据只保留在当前页面，与每轮对话的服务端响应耗时分开显示。测试时还要让助手听完一句问题并作答，不能仅凭开场白或健康检查判断通话可用。
 

@@ -24,7 +24,8 @@ import { bindEpisode, stopAiSourcesAudio } from './ai-sources-case.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
 import { companionConfig } from './companion/config.js';
 import { callError, callProgress, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling, watchFirstSound } from './voice-runtime.js';
-import { speechModel, dialogueModels } from '../runtime/agent/voice-profile.mjs';
+import { confirmVoiceModels, effectiveModels, modelChoices } from './voice-models.js';
+import { speechModel, dialogueModels, dialogueName } from '../runtime/agent/voice-profile.mjs';
 
 const app = document.querySelector('#app');
 const githubUrl = 'https://github.com/Flappylz';
@@ -968,7 +969,7 @@ function voiceScenarioView(id) {
   const pipelineStrip = '<div class="architecture-live-strip" role="group" aria-label="通话处理进度"><div class="architecture-live-head"><span>当前处理阶段</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>这一步做什么</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><b>' + stage[0] + '</b><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
   const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
   const detailPages = voiceDetails({
-    scenario, fastModel, asrModel, ttsModel, transport, micStatus, session: state.voiceSession,
+    scenario, fastModel: dialogueName(fastModel), asrModel, ttsModel, transport, micStatus, session: state.voiceSession,
   });
   const captionRow = (who, text, placeholder, type) =>
     '<div class="live-subtitle ' + type + (text ? ' has-text' : ' placeholder') + '"><span>' + who + '</span><p>' + esc(text || placeholder) + '</p></div>';
@@ -1000,18 +1001,20 @@ function voiceScenarioView(id) {
       : '<button class="call-action answer" type="button" data-voice-call aria-label="开始拨号">拨号</button>';
   const callHeadline = connecting ? callProgress(startup.times, scenario.direction) : voiceHeadline(state, scenario.direction);
   const sessionReadout = `<span class="voice-call-timer" role="timer" aria-label="通话时长">${demoCallDuration()}</span>`;
-  const modelLabel = state.runtimeMode === 'sandbox' ? '模拟通话设置' : agentConfirmed ? '本次通话使用的模型' : '准备使用的模型';
-  const withEffort = (model, lane) => {
-    const effort = activeModels?.[lane + 'ReasoningEffort'] || demoPreferences.voiceConfig[lane + 'ReasoningEffort'];
-    return esc(model) + (isDemo() && effort && !model.includes('/gpt-4') ? ' · ' + esc(effort) : '');
-  };
-  const fastDisplay = withEffort(fastModel, 'fast');
-  const slowDisplay = withEffort(slowModel, 'slow');
+  const modelLabel = state.runtimeMode === 'sandbox' ? '模拟通话设置'
+    : activeModels?.switched ? '本次通话已切换到 DeepSeek V4.1 Flash'
+    : agentConfirmed ? '本次通话使用的模型' : '准备使用的模型';
+  const fastDisplay = esc(dialogueName(fastModel));
+  const slowDisplay = esc(dialogueName(slowModel));
+  const switchNote = activeModels?.switched
+    ? '<small>GPT 额度不足或请求受限，本次通话已切换到 DeepSeek V4.1 Flash。' +
+      (activeModels.partialReply ? '上一句可能没说完，可以请助手再说一遍。' : '下次接通时会再试你选的模型。') + '</small>'
+    : '';
   const displayVoice = isDemo()
     ? ((activeModels?.voiceId || demoPreferences.voiceId) === scenario.defaultVoiceId ? scenario.defaultVoiceName : settingsPanel?.voiceName(activeModels?.voiceId || demoPreferences.voiceId) || demoPreferences.voiceId)
     : state.voiceVoice;
   const modelDetail = '<details class="observe-detail" data-detail-key="models"><summary>' + modelLabel +
-    '</summary><div class="current-model-card"><div class="model-pair"><div><small>识别模型</small><b>' + esc(asrModel) + '</b></div><div><small>音色</small><b>' + esc(displayVoice) + '</b></div><div><small>' + (isDemo() ? '对话模型' : 'FAST / VOICE') + '</small><b>' + fastDisplay + '</b></div><div><small>' + (isDemo() ? '核验模型' : 'SLOW / VALIDATE') + '</small><b>' + slowDisplay + '</b></div></div><small>回复方式 · ' + esc(state.voiceQualityPath) + '　语音合成 · ' + esc(ttsModel) + '　对话服务 · ' + esc(isDemo() ? activeModels?.modelSource || '待连接' : state.voiceModelSource) + '</small></div></details>';
+    '</summary><div class="current-model-card"><div class="model-pair"><div><small>识别模型</small><b>' + esc(asrModel) + '</b></div><div><small>音色</small><b>' + esc(displayVoice) + '</b></div><div><small>' + (isDemo() ? '对话模型' : 'FAST / VOICE') + '</small><b>' + fastDisplay + '</b></div><div><small>' + (isDemo() ? '核验模型' : 'SLOW / VALIDATE') + '</small><b>' + slowDisplay + '</b></div></div>' + switchNote + '<small>回复方式 · ' + esc(state.voiceQualityPath) + '　语音合成 · ' + esc(ttsModel) + '　对话服务 · ' + esc(isDemo() ? activeModels?.modelSource || '待连接' : state.voiceModelSource) + '</small></div></details>';
   const latency = state.voiceLatency;
   const firstSpeech = latency.e2e ?? (isDemo() || [latency.asr, latency.intent, latency.tts].includes(null)
     ? null : latency.asr + latency.intent + latency.tts);
@@ -1284,24 +1287,19 @@ function applyRuntimeEvent(event, source = 'runtime') {
   if (isDemo()) {
     if (event.sessionId && event.sessionId !== state.voiceSession?.sessionId) return;
     if (source === 'runtime' && !['session_created', 'token_issued', 'ice_checking', 'call_answered', 'agent_joined'].includes(event.type)) return;
-    recordDemoEvent(event, source === 'room');
+    if (source === 'runtime' && event.type === 'agent_joined' && state.voiceRoom) return;
+    // The older trace store accepts only its original event types. Subsequent
+    // metrics still persist the serving model; keep the switch in the local log.
+    recordDemoEvent(event, source === 'room' && event.type !== 'model_fallback');
     if (state.voiceCallStatus === 'ended') return;
     if (source === 'runtime' && state.voiceRoom && event.type !== 'agent_joined') { render(true); return; }
     if (event.type === 'agent_joined') {
       agentConfirmed = true;
       startup?.mark('agent');
       if (micPublished) window.clearTimeout(agentJoinTimeout);
-      activeModels = {
-        fastModel: event.fastModel || event.agentModel || activeModels?.fastModel,
-        slowModel: event.slowModel || activeModels?.slowModel,
-        asrModel: event.asrModel || activeModels?.asrModel,
-        ttsModel: event.ttsModel || activeModels?.ttsModel,
-        voiceId: event.voiceId || activeModels?.voiceId,
-        fastReasoningEffort: event.voiceConfig?.fastReasoningEffort || activeModels?.fastReasoningEffort,
-        slowReasoningEffort: event.voiceConfig?.slowReasoningEffort || activeModels?.slowReasoningEffort,
-        modelSource: event.modelSource === 'livekit_inference' ? 'LiveKit Inference' : event.modelSource || activeModels?.modelSource
-      };
+      activeModels = effectiveModels(event, activeModels);
     }
+    if (event.type === 'model_fallback') activeModels = effectiveModels(event, activeModels);
     if (event.type === 'speech_started') {
       state.voiceLatency = { asr: null, intent: null, kb: null, slow: null, tts: null, e2e: null, interrupt: null };
       state.voiceQualityPath = '准备回复时同步核验';
@@ -1454,6 +1452,8 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   if (attempt !== callAttempt) { preloadedTrack?.stop(); return; }
   if (state.voiceRoom) state.voiceRoom.disconnect();
   const room = new Room({ adaptiveStream: true, dynacast: true });
+  const selection = confirmVoiceModels(session.sessionId, session.requestedModels || modelChoices(demoPreferences), room.localParticipant);
+  room.on(RoomEvent.Disconnected, () => selection.cancel());
   const outbound = activeVoiceScenario().direction === 'outbound';
   let accepted = !outbound;
   const waitingTracks = new Set();
@@ -1511,7 +1511,15 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   });
   room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
     if (state.voiceRoom !== room || (isDemo() && (topic !== 'voice-agent.events' || !participant?.isAgent))) return;
-    try { applyRuntimeEvent(JSON.parse(new TextDecoder().decode(payload)), 'room'); } catch {}
+    try {
+      const event = JSON.parse(new TextDecoder().decode(payload));
+      if (event.type === 'agent_joined' && selection.manual) {
+        if (!agentConfirmed) startup?.mark('agent');
+        void selection.joined(event, participant);
+        return;
+      }
+      applyRuntimeEvent(event, 'room');
+    } catch {}
   });
   const confirm = async () => {
     const response = await fetch(voiceRuntimeEndpoint('/api/voice/answer'), {
@@ -1530,6 +1538,11 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
     confirm: outbound ? () => (recordingAnswer = confirm()) : null,
   });
   if (attempt !== callAttempt) { preloadedTrack?.stop(); await room.disconnect(); return; }
+  if (selection.manual) {
+    const joined = await selection.wait();
+    if (!current()) { preloadedTrack?.stop(); await room.disconnect(); return; }
+    applyRuntimeEvent(joined, 'room');
+  }
   if (isDemo()) {
     demoCallStartedAt = Date.now();
     clearInterval(callClock);
@@ -1612,6 +1625,7 @@ function startLiveKitStats(room) {
 async function createRuntimeSession(mode, attempt = callAttempt) {
   const scenario = activeVoiceScenario();
   const runtime = voiceRuntimeUrl();
+  const requestedModels = modelChoices(demoPreferences);
   const response = await fetch(runtime + '/api/voice/session', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(12000),
@@ -1627,7 +1641,7 @@ async function createRuntimeSession(mode, attempt = callAttempt) {
     }).catch(() => {});
     throw new Error('CALL_CANCELLED');
   }
-  state.voiceSession = session;
+  state.voiceSession = { ...session, requestedModels };
   if (isDemo()) {
     // Wait for the agent to report the models actually in use. The token
     // service may still send IDs for a previous configuration.
@@ -1734,6 +1748,10 @@ async function startDemoCall() {
     await connectLiveKit(session, state.voiceLocalTrack, attempt);
   } catch (error) {
     if (!current()) return;
+    if (error.message === 'MODEL_CONFIRMATION_FAILED') {
+      enterTextSandbox('未能确认你选的模型，已切换到文字体验。你可以再试一次语音通话。');
+      return;
+    }
     enterTextSandbox(error.message === 'ANSWER_FAILED'
       ? '未能确认接听。已切换到文字体验。'
       : '语音通话未能接通，可以直接输入文字。');

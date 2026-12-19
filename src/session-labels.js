@@ -27,6 +27,7 @@ const eventTitles = {
   session_created: '已创建会话', token_issued: '已获得通话凭证', ice_checking: '正在检查网络',
   ringing: '等待接听', call_answered: '已接听', dialing: '正在拨号', connecting: '正在连接',
   room_joined: '已连接语音服务', agent_joined: '语音助手已接通', audio_track_ready: '音频已就绪',
+  model_fallback: 'GPT 额度不足或请求受限，已切换到 DeepSeek V4.1 Flash',
   listening: '等待你说话', speech_started: '检测到你开口', speech_stopped: '检测到停顿',
   partial_transcript: '正在转写', final_transcript: '转写完成', thinking: '正在准备回复',
   knowledge_hit: '找到相关规则', tool_call: '调用工具', handoff: '收到转人工请求',

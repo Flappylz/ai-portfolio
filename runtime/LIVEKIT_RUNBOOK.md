@@ -2,6 +2,10 @@
 
 公开通话使用现有的 LiveKit Cloud 项目。短期凭证服务负责签发房间令牌，语音助手的生产镜像使用 `VOICE_MODEL_SERVICE=livekit`，由 LiveKit Inference 提供语音识别和对话模型。音色和语音合成仍由 ElevenLabs 提供。下面的自托管步骤适用于另建环境。
 
+默认由 GPT-6.3 Astra 回答和核验。收到模型配额或限流错误时，助手在本次通话中改用 DeepSeek V4.1 Flash，已输出的内容和工具调用不重放。下一通按网页所选模型重新开始。设置里的手动选择由已入会的访客向助手确认，旧凭证里的模型名不能作为实际调用证据。查验时以通话中返回的 `llmModel` 和 `slowLlmModel` 为准，固定开场白和预设规则不会触发对话模型。
+
+两个模型默认都通过 LiveKit Inference 计费。若需独立的 DeepSeek 额度，可在 LiveKit 语音助手的服务端密钥中配置 `DEEPSEEK_API_KEY`。请勿把它写进网页、通话参数、版本库或普通日志。该密钥只供语言模型使用，实时连接和识别仍需 LiveKit 可用。
+
 ## 1. 本机开发验证
 
 macOS 可以直接安装开源 LiveKit Server 和 CLI：
