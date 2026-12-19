@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { ReplyAudioCache } from '../runtime/agent/reply-audio-cache.mjs';
 import { agentFailure, dialogueModel, inferenceOptions } from '../runtime/agent/voice-profile.mjs';
 
+import {
+  callError, callProgress, findVoiceRuntime, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling, watchFirstSound,
+} from '../src/voice-runtime.js';
+
 test('托管通话只用已验证的模型，兼容旧签发服务，并保留回复长度和工具设置', () => {
   assert.equal(dialogueModel('openai/gpt-6.1-sol'), 'openai/gpt-4.1-mini');
   assert.equal(dialogueModel('openai/gpt-4.1'), 'openai/gpt-4.1');
@@ -65,10 +69,6 @@ test('开场白合成未返回时停止等待，允许正常播报', async () =>
   cache.close();
 });
 
-import {
-  callError, callProgress, findVoiceRuntime, joinRoom, openCallInputs, prepareVoice, startClock,
-} from '../src/voice-runtime.js';
-
 const nextTick = () => new Promise(resolve => setImmediate(resolve));
 const health = () => Response.json({ ok: true, config: { livekit: true, elevenlabs: true } });
 const primary = 'https://voice.example';
@@ -128,7 +128,6 @@ test('只有麦克风真正就绪才申请凭证，拒绝、设备失败和中�
 });
 
 test('预连接只在语音页添加匿名提示，退出即清理', async t => {
-  const { warmSignaling } = await import('../src/voice-runtime.js');
   let hint;
   const saved = globalThis.document;
   globalThis.document = {
@@ -189,4 +188,60 @@ test('首声计时只记首次事件。授权、入会、接听、识别失败�
   assert.equal(clock.mark('sound'), 2640);
   assert.match(callError('SPEECH_RECOGNITION_UNAVAILABLE'), /识别/);
   assert.match(callError('SPEECH_OUTPUT_UNAVAILABLE'), /播放/);
+});
+
+function incomingTrack(t) {
+  const original = globalThis.MediaStreamTrackProcessor;
+  const state = { stopped: 0, closed: 0, cancelled: 0, hits: 0 };
+  let sink;
+  const copy = { stop() { state.stopped++; } };
+  const track = { clone: () => copy, stop() { assert.fail('do not stop the live track'); } };
+  globalThis.MediaStreamTrackProcessor = class {
+    constructor(opts) {
+      state.source = opts.track;
+      this.readable = new ReadableStream({
+        start(controller) { sink = controller; },
+        cancel() { state.cancelled++; },
+      });
+    }
+  };
+  t.after(() => {
+    if (original) globalThis.MediaStreamTrackProcessor = original;
+    else delete globalThis.MediaStreamTrackProcessor;
+  });
+  state.frame = sample => sink.enqueue({
+    numberOfFrames: 2,
+    copyTo(buf) { buf.set([0, sample]); },
+    close() { state.closed++; },
+  });
+  state.stop = watchFirstSound(track, () => state.hits++);
+  t.after(state.stop);
+  assert.equal(state.source, copy);
+  return state;
+}
+
+test('首声检测不依赖屏幕刷新，忽略无声帧和微弱底噪，命中后只释放副本', async t => {
+  const probe = incomingTrack(t);
+  probe.frame(0);
+  probe.frame(0.001);
+  await nextTick();
+  assert.equal(probe.hits, 0);
+  probe.frame(-0.1);
+  await nextTick();
+  assert.equal(probe.hits, 1);
+  assert.equal(probe.closed, 3);
+  assert.equal(probe.stopped, 1);
+  assert.equal(probe.cancelled, 1);
+});
+
+test('挂断或切换通话后，已在传输的帧不会计到下一通电话', async t => {
+  const probe = incomingTrack(t);
+  probe.frame(0.24);
+  probe.stop();
+  probe.stop();
+  await nextTick();
+  assert.equal(probe.hits, 0);
+  assert.equal(probe.closed, 1);
+  assert.equal(probe.cancelled, 1);
+  assert.equal(probe.stopped, 1);
 });

@@ -88,3 +88,47 @@ export function callError(code) {
     default: return '语音服务暂时不可用。';
   }
 }
+
+// Background tabs can pause requestAnimationFrame. Observe the first audible
+// frame on a short-lived copy of the incoming track, independently of the UI.
+// Where AudioData isn't supported, the waveform analyser still works.
+export function watchFirstSound(track, onSound) {
+  if (!globalThis.MediaStreamTrackProcessor || !track?.clone) return;
+  let copy;
+  let reader;
+  let timer;
+  let stopped = false;
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    reader?.cancel().catch(() => {});
+    copy?.stop();
+  }
+  async function listen() {
+    try {
+      copy = track.clone();
+      reader = new MediaStreamTrackProcessor({ track: copy }).readable.getReader();
+      timer = setTimeout(stop, 15000);
+      let samples;
+      while (!stopped) {
+        const { value: frame, done } = await reader.read();
+        if (done) break;
+        try {
+          if (stopped) break;
+          if (samples?.length !== frame.numberOfFrames) samples = new Float32Array(frame.numberOfFrames);
+          frame.copyTo(samples, { format: 'f32-planar', planeIndex: 0 });
+          if (samples.some(sample => Math.abs(sample) > 0.005)) {
+            onSound();
+            break;
+          }
+        } finally {
+          frame.close();
+        }
+      }
+    } catch { /* The optional probe never blocks playback. */ }
+    finally { stop(); }
+  }
+  void listen();
+  return stop;
+}

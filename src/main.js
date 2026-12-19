@@ -23,7 +23,7 @@ import { apps, companionProject, voiceScenarios } from './data/projects.js';
 import { bindEpisode, stopAiSourcesAudio } from './ai-sources-case.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
 import { companionConfig } from './companion/config.js';
-import { callError, callProgress, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling } from './voice-runtime.js';
+import { callError, callProgress, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling, watchFirstSound } from './voice-runtime.js';
 import { speechModel, dialogueModels } from '../runtime/agent/voice-profile.mjs';
 
 const app = document.querySelector('#app');
@@ -767,7 +767,22 @@ async function copyEmail(event) {
 }
 
 function activeVoiceScenario() { return voiceScenarios.find((item) => item.id === state.voiceScenario) || voiceScenarios[0]; }
+let soundProbe;
+function stopSoundProbe() {
+  soundProbe?.stop?.();
+  soundProbe = null;
+}
+
+function noteRemoteSound() {
+  if (!startup || startup.times.sound != null) return;
+  const ms = startup.mark('sound');
+  stopSoundProbe();
+  const readout = app.querySelector('[data-start-sound]');
+  if (readout) readout.textContent = ms + ' ms';
+}
+
 function stopVoiceAnalyser() {
+  stopSoundProbe();
   if (state.voiceWaveFrame) window.cancelAnimationFrame(state.voiceWaveFrame);
   state.voiceWaveFrame = null;
   state.voiceAnalyserSources.forEach((item) => {
@@ -804,11 +819,7 @@ function updateVoiceWaveform() {
     }
     const level = Math.sqrt(sum / item.data.length);
     // Only count samples from the assistant. A subscribed track can be silent.
-    if (item.element && startup && startup.times.sound == null && level > 0.01) {
-      const ms = startup.mark('sound');
-      const readout = app.querySelector('[data-start-sound]');
-      if (readout) readout.textContent = ms + ' ms';
-    }
+    if (item.element && level > 0.01) noteRemoteSound();
     amplitude = Math.max(amplitude, level);
   }
   const smoothed = state.voiceAmplitude * 0.72 + amplitude * 0.28;
@@ -1474,6 +1485,13 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
       media.volume = Number(state.voiceVolume);
       document.body.appendChild(media);
       // Keep output on the native element. A suspended AudioContext must not silence calls.
+      if (startup && startup.times.sound == null) {
+        stopSoundProbe();
+        const stop = watchFirstSound(track.mediaStreamTrack, () => {
+          if (current() && soundProbe?.track === track) noteRemoteSound();
+        });
+        soundProbe = { track, stop };
+      }
       addVoiceAnalyserForTrack(track, media);
       if (room.canPlaybackAudio === false) { playbackBlocked = true; render(true); }
       voiceLog('已收到助手的语音', 'lime');
@@ -1482,6 +1500,7 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   room.on(RoomEvent.TrackSubscribed, attachRemote);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
     waitingTracks.delete(track);
+    if (soundProbe?.track === track) stopSoundProbe();
     if (track.kind === 'audio') {
       track.detach().forEach((element) => { removeVoiceAnalyserForElement(element); element.remove(); });
       if (state.voiceRoom === room) voiceLog('助手的语音已断开', 'quiet');
