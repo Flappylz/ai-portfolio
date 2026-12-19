@@ -1,21 +1,90 @@
 const backupRuntime = 'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev';
 
-// A healthy edge can serve the Sandbox even when its live providers are absent.
-export async function findVoiceRuntime(primary, signal) {
-  const candidates = new Set([primary, backupRuntime].filter(Boolean).map((url) => url.replace(/\/+$/, '')));
-  for (const base of candidates) {
-    signal.throwIfAborted();
-    try {
-      const response = await fetch(base + '/api/health', {
-        cache: 'no-store',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
-      });
-      if (!response.ok) continue;
-      const health = await response.json();
-      if (health.ok && health.config?.livekit !== false && health.config?.elevenlabs !== false) return base;
-    } catch {
-      signal.throwIfAborted();
-    }
+async function checkRuntime(base, signal) {
+  const response = await fetch(base + '/api/health', { cache: 'no-store', signal });
+  if (!response.ok) throw new Error('RUNTIME_NOT_READY');
+  const health = await response.json();
+  if (!health.ok || health.config?.livekit === false || health.config?.elevenlabs === false) {
+    throw new Error('LIVE_PROVIDERS_UNAVAILABLE');
   }
-  return '';
+  return base;
+}
+
+// Only race idempotent readiness checks. All calls, events and hangups for a
+// given route stay on one endpoint, even if the other one recovers.
+export async function findVoiceRuntime(primary, signal) {
+  signal.throwIfAborted();
+  const candidates = new Set([primary, backupRuntime].filter(Boolean).map(url => url.replace(/\/+$/, '')));
+  const checks = new AbortController();
+  const timeout = AbortSignal.any([signal, checks.signal, AbortSignal.timeout(3000)]);
+  try {
+    return await Promise.any([...candidates].map(base => checkRuntime(base, timeout)));
+  } catch {
+    signal.throwIfAborted();
+    return '';
+  } finally {
+    checks.abort();
+  }
+}
+
+export async function prepareVoice(primary, signal, loadClient) {
+  const [runtime] = await Promise.all([findVoiceRuntime(primary, signal), loadClient()]);
+  signal.throwIfAborted();
+  return runtime;
+}
+
+// The browser can reuse DNS/TLS setup for signaling. This hint contains
+// no token, joins no room and is created only on the real voice route.
+export function warmSignaling(origin, signal) {
+  if (!origin || signal.aborted) return;
+  const hint = document.createElement('link');
+  hint.rel = 'preconnect';
+  hint.href = origin;
+  hint.crossOrigin = 'anonymous';
+  document.head.append(hint);
+  signal.addEventListener('abort', () => hint.remove(), { once: true });
+}
+
+// A permission flag alone doesn't mean the input device actually opened.
+export async function openCallInputs({ microphone, issue, current }) {
+  const track = await microphone();
+  if (!current()) { track?.stop(); return null; }
+  if (!track) return null;
+  return issue();
+}
+
+export async function joinRoom({ connect, confirm }) {
+  // /answer acknowledges this visitor's click. Do not publish the microphone
+  // until both the room and acknowledgement are ready.
+  await Promise.all([connect(), confirm?.()]);
+}
+
+export function startClock(now = () => performance.now()) {
+  const start = now();
+  const times = {};
+  return {
+    times,
+    mark(key) {
+      times[key] ??= Math.max(0, Math.round(now() - start));
+      return times[key];
+    }
+  };
+}
+
+export function callProgress(times, direction) {
+  if (times.mic == null) return '正在打开麦克风';
+  if (times.credential == null) return '正在创建通话';
+  if (times.room == null) return '正在连接通话房间';
+  if (direction === 'outbound' && times.answer == null) return '正在确认接听';
+  if (times.agent == null) return direction === 'outbound' ? '等待教练 Leo 接听' : '等待小岚接听';
+  return '正在接通麦克风';
+}
+
+export function callError(code) {
+  switch (code) {
+    case 'SPEECH_RECOGNITION_UNAVAILABLE': return '语音识别暂时不可用，助手听不到你的话。';
+    case 'SPEECH_OUTPUT_UNAVAILABLE': return '助手暂时无法播放语音。';
+    case 'REPLY_UNAVAILABLE': return '助手暂时无法生成回答。';
+    default: return '语音服务暂时不可用。';
+  }
 }

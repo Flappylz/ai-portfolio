@@ -49,7 +49,7 @@ npm run companion:check
 
 推送到 `main` 后，GitHub Actions 运行站点检查和小满模拟测试，构建并部署 `dist` 到 GitHub Pages。生产站的试听、讲稿和来源均指向同一期公开资料。更新选题时需同步首页、产品方法、案例、验证页、数据快照与回归测试。
 
-站点使用 Vanilla JavaScript、Vite 和原生 CSS。首页使用本地字体和响应式 WebP 图像。语音路由在确认运行时可用之后才加载独立 LiveKit 客户端。主运行时超时或配置不可用时尝试备用地址，两端都不可用时进入明确标记的本地文字 Sandbox。
+站点使用 Vanilla JavaScript、Vite 和原生 CSS。首页使用本地字体和响应式 WebP 图像。进入语音页时，浏览器同时加载 LiveKit 客户端、检查两个服务入口，并预热信令连接。页面只选一个可用入口处理本次通话。文字体验不会发起这些请求。点击拨号或接听且设备成功开启后才创建会话。教练来电的接听确认和入会同时进行，两者都成功才传输麦克风声音。
 
 ## 同步播放器
 
@@ -57,7 +57,9 @@ npm run companion:check
 
 ## 生产运行时
 
-`runtime/agent/` 是实际的 LiveKit Agents Node Worker：它使用 LiveKit 推理 STT/LLM、ElevenLabs 流式 TTS、Silero VAD、知识库查询和人工转接工具，并把 partial/final transcript、模型、状态和指标通过 LiveKit Data Track 回传给前端。
+`runtime/agent/` 是运行在 LiveKit Cloud 的 Node 语音助手。生产镜像使用 LiveKit Inference，默认由 Deepgram Nova-3 识别语音，GPT-4.1 mini 回答和核验，ElevenLabs 合成声音。固定开场白在助手入会时合成，按当次配置缓存，仍可被打断。模型名单见 `runtime/agent/voice-profile.mjs`。
+
+在「实时指标」查看从点击到检测到助手声音的累计时间。麦克风授权时间计入其中，设备扬声器播放延迟不计。不同阶段会并行，不能相加。这些数据只保留在当前页面，与每轮对话的服务端响应耗时分开显示。测试时还要让助手听完一句问题并作答，不能仅凭开场白或健康检查判断通话可用。
 
 ```bash
 cd runtime/agent

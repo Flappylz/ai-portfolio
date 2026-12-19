@@ -23,7 +23,8 @@ import { apps, companionProject, voiceScenarios } from './data/projects.js';
 import { bindEpisode, stopAiSourcesAudio } from './ai-sources-case.js';
 import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.js';
 import { companionConfig } from './companion/config.js';
-import { findVoiceRuntime } from './voice-runtime.js';
+import { callError, callProgress, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling } from './voice-runtime.js';
+import { speechModel, dialogueModels } from '../runtime/agent/voice-profile.mjs';
 
 const app = document.querySelector('#app');
 const githubUrl = 'https://github.com/Flappylz';
@@ -34,10 +35,10 @@ const state = { modeId: 'discovery', status: 'draft', score: 0, input: '', respo
   { time: '09:41:11', label: 'agent schema loaded', tone: 'cyan' }
 ] };
 
-const defaultDialogueModel = 'openai/gpt-6.1-sol';
+const defaultDialogueModel = dialogueModels[0];
 const demoPreferences = {
   language: 'zh', voiceId: 'EXAVITQu4vr4xnSDxMaL', fastModel: defaultDialogueModel, slowModel: defaultDialogueModel,
-  asrModel: 'openai/gpt-live-transcribe', ttsModel: 'eleven_flash_v2_5',
+  asrModel: speechModel, ttsModel: 'eleven_flash_v2_5',
   voiceConfig: {
     ...newVoiceSettings, groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
     tone: 'neutral', emotion: 'neutral', noiseReduction: true,
@@ -58,6 +59,8 @@ let demoCallStartedAt = 0;
 let demoCallEndedAt = 0;
 let activeModels = null;
 let agentConfirmed = false;
+let startup;
+let recordingAnswer;
 const agentWaitSeconds = 20;
 let agentJoinTimeout = null;
 let callAttempt = 0;
@@ -72,11 +75,10 @@ const voiceRuntimeUrl = () => selectedRuntime;
 async function prepareVoiceRoute(controller) {
   try {
     const primary = import.meta.env.VITE_VOICE_RUNTIME_URL || window.__VOICE_RUNTIME_URL;
-    const runtime = await findVoiceRuntime(primary, controller.signal);
+    if (!import.meta.env.VITE_VOICE_RUNTIME_URL) warmSignaling('https://flappy-jjd6t72e.livekit.cloud', controller.signal);
+    const runtime = await prepareVoice(primary, controller.signal, () => import('livekit-client'));
     if (controller.signal.aborted) return;
     selectedRuntime = runtime;
-    if (runtime) await import('livekit-client');
-    if (controller.signal.aborted) return;
     probingRuntime = false;
     if (state.runtimeMode === 'sandbox') return;
     if (!runtime) {
@@ -153,6 +155,7 @@ function resetDemoCall() {
   demoCallEndedAt = 0;
   activeModels = null;
   agentConfirmed = false;
+  startup = null;
   state.voiceSession = null;
   state.voiceInput = '';
   state.voiceMuted = false;
@@ -799,7 +802,14 @@ function updateVoiceWaveform() {
       const normalized = (value - 128) / 128;
       sum += normalized * normalized;
     }
-    amplitude = Math.max(amplitude, Math.sqrt(sum / item.data.length));
+    const level = Math.sqrt(sum / item.data.length);
+    // Only count samples from the assistant. A subscribed track can be silent.
+    if (item.element && startup && startup.times.sound == null && level > 0.01) {
+      const ms = startup.mark('sound');
+      const readout = app.querySelector('[data-start-sound]');
+      if (readout) readout.textContent = ms + ' ms';
+    }
+    amplitude = Math.max(amplitude, level);
   }
   const smoothed = state.voiceAmplitude * 0.72 + amplitude * 0.28;
   state.voiceAmplitude = smoothed;
@@ -921,7 +931,7 @@ function voiceScenarioView(id) {
     '<li><div><b>' + title + '</b><small>' + description + '</small></div></li>').join('');
   const metric = (value, unit) => Number.isFinite(value) ? '<b>' + value + ' <small>' + unit + '</small></b>' : '<b class="metric-null">—</b>';
   const pipelineStages = [
-    ['01', '建立连接', 'LiveKit / ICE', '建立通话，连接语音服务'],
+    ['01', '建立连接', 'LiveKit / ICE', '打开麦克风，进入通话房间，等待助手接听'],
     ['02', '采集语音', '麦克风', '检测你是否开始说话'],
     ['03', '实时识别', '语音识别', '把你说的话转成文字'],
     ['04', '理解问题', '对话模型', '判断能否直接回答，还需问清哪些细节'],
@@ -929,9 +939,11 @@ function voiceScenarioView(id) {
     ['06', '合成语音', 'ElevenLabs TTS', '合成第一段音频，开始播报'],
     ['07', '通话记录', '会话日志', '通话内容、用时和结束原因']
   ];
+  const connecting = startup && (!micPublished || !agentConfirmed) && state.voiceStatus !== 'reconnecting' &&
+    ['connecting', 'connected'].includes(state.voiceCallStatus);
   const pipelineIndex = state.voiceCallStatus === 'ended' ? 6
     : ['ringing', 'idle'].includes(state.voiceCallStatus) ? 0
-    : state.voiceCallStatus === 'connecting' || state.voiceStatus === 'reconnecting' ? 0
+    : connecting || state.voiceCallStatus === 'connecting' || state.voiceStatus === 'reconnecting' ? 0
     : state.voiceStatus === 'listening' ? 2
     : state.voiceStatus === 'thinking' ? (state.voiceStep >= 3 ? 4 : 3)
     : state.voiceStatus === 'speaking' ? 5
@@ -972,10 +984,7 @@ function voiceScenarioView(id) {
         ? '<button class="call-action answer" type="button" data-voice-answer aria-label="接听来电">接听</button><button class="call-action reject" type="button" data-voice-reject aria-label="拒接来电">拒接</button>'
         : '<button class="call-action answer" type="button" data-voice-answer>重新接听</button>')
       : '<button class="call-action answer" type="button" data-voice-call aria-label="开始拨号">拨号</button>';
-  const awaitingAgent = state.voiceCallStatus === 'connecting' && agentJoinTimeout !== null && !agentConfirmed;
-  const callHeadline = awaitingAgent
-    ? '正在连接' + (scenario.direction === 'inbound' ? '小岚' : '教练 Leo') + '，最多等 ' + agentWaitSeconds + ' 秒。'
-    : voiceHeadline(state, scenario.direction);
+  const callHeadline = connecting ? callProgress(startup.times, scenario.direction) : voiceHeadline(state, scenario.direction);
   const sessionReadout = `<span class="voice-call-timer" role="timer" aria-label="通话时长">${demoCallDuration()}</span>`;
   const modelLabel = state.runtimeMode === 'sandbox' ? '模拟通话设置' : agentConfirmed ? '本次通话使用的模型' : '准备使用的模型';
   const withEffort = (model, lane) => {
@@ -992,7 +1001,18 @@ function voiceScenarioView(id) {
   const latency = state.voiceLatency;
   const firstSpeech = latency.e2e ?? (isDemo() || [latency.asr, latency.intent, latency.tts].includes(null)
     ? null : latency.asr + latency.intent + latency.tts);
-  const metricDetail = `<details class="observe-detail" data-detail-key="metrics"><summary>实时指标</summary>
+  const connectionTimes = startup ? `<section data-call-timing>
+    <h3>接通用了多久</h3>
+    <p class="archive-meta">从点击「${scenario.direction === 'outbound' ? '接听' : '拨号'}」开始计时。几项准备工作会同时进行，时间不用相加。</p>
+    <dl class="call-timing-list">${[
+      ['mic', '麦克风就绪'], ['credential', '拿到通话凭证'],
+      ...(scenario.direction === 'outbound' ? [['answer', '确认接听']] : []),
+      ['room', '连上通话房间'], ['agent', '助手加入'], ['sound', '检测到助手的声音'],
+    ].map(([key, label]) => `<div><dt>${label}</dt><dd${key === 'sound' ? ' data-start-sound' : ''}>${startup.times[key] == null ? '—' : startup.times[key] + ' ms'}</dd></div>`).join('')}</dl>
+    <p class="archive-meta">声音由浏览器检测，不含扬声器的播放延迟。横线表示还没测到。</p>
+    <h3>对话与网络</h3>
+  </section>` : '';
+  const metricDetail = `<details class="observe-detail" data-detail-key="metrics"><summary>实时指标</summary>${connectionTimes}
     <div class="metric-grid realtime">
       <div><span>语音识别</span>${metric(latency.asr, 'ms')}</div>
       <div><span>对话模型</span>${metric(latency.intent, 'ms')}</div>
@@ -1056,6 +1076,7 @@ function voiceScenarioView(id) {
           <button class="button" type="button" data-resume-call>${icon('speaker',16)}开启通话声音</button>
         </div>` : ''}
         <p class="mic-hint">${esc(micStatus)}</p>
+        ${!callActive && state.voiceCallStatus !== 'ended' ? '<p class="call-privacy">通话使用 LiveKit 传输声音、Nova-3 识别语音、GPT 生成回答、ElevenLabs 合成声音。请勿提供真实账号或验证码。</p>' : ''}
         ${liveCaption}
       </section>
       ${observation}
@@ -1117,7 +1138,9 @@ async function flushDemoEvents(batch) {
   const pending = batch.events.splice(0);
   if (!pending.length) return batch.queue;
   let sent = 0;
+  const answer = batch.session === state.voiceSession ? recordingAnswer : null;
   batch.queue = batch.queue.then(async () => {
+    await answer?.catch(() => {});
     for (let index = 0; index < pending.length; index += 30) {
       const events = pending.slice(index, index + 30);
       const response = await fetch(batch.runtime + '/api/voice/session/' + encodeURIComponent(batch.session.sessionId) + '/event', {
@@ -1140,6 +1163,8 @@ async function finishVoiceCall(reason, update = true) {
   const session = state.voiceSession;
   const runtime = voiceRuntimeUrl();
   const batch = session && traceBatches.get(session.sessionId);
+  const answer = recordingAnswer;
+  recordingAnswer = null;
   window.clearTimeout(agentJoinTimeout);
   agentJoinTimeout = null;
   callAttempt += 1;
@@ -1167,6 +1192,8 @@ async function finishVoiceCall(reason, update = true) {
   stopVoiceAnalyser();
   if (update) render(true);
   if (session) {
+    // Do not let a late /answer write reopen a session after /end.
+    await answer?.catch(() => {});
     await flushDemoEvents(batch);
     if (batch?.events.length) await flushDemoEvents(batch);
     try {
@@ -1248,8 +1275,8 @@ function applyRuntimeEvent(event, source = 'runtime') {
     if (source === 'runtime' && state.voiceRoom && event.type !== 'agent_joined') { render(true); return; }
     if (event.type === 'agent_joined') {
       agentConfirmed = true;
-      window.clearTimeout(agentJoinTimeout);
-      agentJoinTimeout = null;
+      startup?.mark('agent');
+      if (micPublished) window.clearTimeout(agentJoinTimeout);
       activeModels = {
         fastModel: event.fastModel || event.agentModel || activeModels?.fastModel,
         slowModel: event.slowModel || activeModels?.slowModel,
@@ -1258,7 +1285,7 @@ function applyRuntimeEvent(event, source = 'runtime') {
         voiceId: event.voiceId || activeModels?.voiceId,
         fastReasoningEffort: event.voiceConfig?.fastReasoningEffort || activeModels?.fastReasoningEffort,
         slowReasoningEffort: event.voiceConfig?.slowReasoningEffort || activeModels?.slowReasoningEffort,
-        modelSource: event.modelSource || activeModels?.modelSource
+        modelSource: event.modelSource === 'livekit_inference' ? 'LiveKit Inference' : event.modelSource || activeModels?.modelSource
       };
     }
     if (event.type === 'speech_started') {
@@ -1269,6 +1296,15 @@ function applyRuntimeEvent(event, source = 'runtime') {
     if (event.type === 'knowledge_hit') {
       if (Number.isFinite(event.latencyMs)) state.voiceLatency.kb = event.latencyMs;
       if (event.source === 'grounded_fast_path') state.voiceQualityPath = '按已有规则回答';
+    }
+    if (event.type === 'error') {
+      const message = callError(event.code);
+      if (event.recoverable) {
+        voiceLog(message + '正在重试。', 'orange');
+        return;
+      }
+      enterTextSandbox(message + '已切换到文字体验。');
+      return;
     }
     if (event.type === 'ended') { void finishVoiceCall(event.reason || 'agent'); return; }
   } else if (source === 'room') postRoomTraceEvent(event);
@@ -1404,20 +1440,15 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   if (attempt !== callAttempt) { preloadedTrack?.stop(); return; }
   if (state.voiceRoom) state.voiceRoom.disconnect();
   const room = new Room({ adaptiveStream: true, dynacast: true });
-  let firstConnection = true;
+  const outbound = activeVoiceScenario().direction === 'outbound';
+  let accepted = !outbound;
+  const waitingTracks = new Set();
+  const current = () => attempt === callAttempt && state.voiceRoom === room;
   state.voiceRoom = room;
   room.on(RoomEvent.ConnectionStateChanged, (connectionState) => {
     if (state.voiceRoom !== room || attempt !== callAttempt) return;
     voiceLog('通话连接状态 · ' + connectionState, connectionState === ConnectionState.Connected ? 'lime' : 'cyan');
-    if (connectionState === ConnectionState.Connected && firstConnection) {
-      firstConnection = false;
-      if (isDemo() && !agentConfirmed) {
-        agentJoinTimeout = window.setTimeout(() => {
-          if (attempt !== callAttempt || state.voiceRoom !== room || agentConfirmed) return;
-          enterTextSandbox('语音助手没有接听。已切换到文字体验，你可以直接打字。');
-        }, agentWaitSeconds * 1000);
-      }
-    }
+    if (connectionState === ConnectionState.Connected) startup?.mark('room');
     if (connectionState === ConnectionState.Connected && (!isDemo() || agentConfirmed)) {
       state.voiceCallStatus = 'connected';
       state.voiceStatus = 'connected';
@@ -1434,8 +1465,9 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
     playbackBlocked = !room.canPlaybackAudio;
     render(true);
   });
-  room.on(RoomEvent.TrackSubscribed, (track) => {
-    if (state.voiceRoom === room && track.kind === 'audio') {
+  function attachRemote(track) {
+    if (current() && track.kind === 'audio') {
+      if (!accepted) { waitingTracks.add(track); return; }
       const media = track.attach();
       media.setAttribute('data-livekit-audio', 'true');
       media.autoplay = true;
@@ -1446,8 +1478,10 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
       if (room.canPlaybackAudio === false) { playbackBlocked = true; render(true); }
       voiceLog('已收到助手的语音', 'lime');
     }
-  });
+  }
+  room.on(RoomEvent.TrackSubscribed, attachRemote);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
+    waitingTracks.delete(track);
     if (track.kind === 'audio') {
       track.detach().forEach((element) => { removeVoiceAnalyserForElement(element); element.remove(); });
       if (state.voiceRoom === room) voiceLog('助手的语音已断开', 'quiet');
@@ -1457,7 +1491,22 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
     if (state.voiceRoom !== room || (isDemo() && (topic !== 'voice-agent.events' || !participant?.isAgent))) return;
     try { applyRuntimeEvent(JSON.parse(new TextDecoder().decode(payload)), 'room'); } catch {}
   });
-  await room.connect(session.serverUrl, session.token);
+  const confirm = async () => {
+    const response = await fetch(voiceRuntimeEndpoint('/api/voice/answer'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: session.sessionId }), signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error('ANSWER_FAILED');
+    if (!current()) return;
+    startup?.mark('answer');
+    accepted = true;
+    for (const track of waitingTracks) attachRemote(track);
+    waitingTracks.clear();
+  };
+  await joinRoom({
+    connect: () => room.connect(session.serverUrl, session.token),
+    confirm: outbound ? () => (recordingAnswer = confirm()) : null,
+  });
   if (attempt !== callAttempt) { preloadedTrack?.stop(); await room.disconnect(); return; }
   if (isDemo()) {
     demoCallStartedAt = Date.now();
@@ -1475,6 +1524,7 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
     if (attempt !== callAttempt) { localTrack.stop(); await room.disconnect(); return; }
     state.voiceLocalTrack = localTrack;
     micPublished = true;
+    if (agentConfirmed) window.clearTimeout(agentJoinTimeout);
     state.voiceMuted = localTrack.isMuted;
     state.voiceAsrFallback = false;
     state.voiceApiState = 'live microphone ready';
@@ -1557,7 +1607,10 @@ async function createRuntimeSession(mode, attempt = callAttempt) {
   }
   state.voiceSession = session;
   if (isDemo()) {
-    activeModels = { ...session, fastReasoningEffort: session.voiceConfig?.fastReasoningEffort, slowReasoningEffort: session.voiceConfig?.slowReasoningEffort };
+    // Wait for the agent to report the models actually in use. The token
+    // service may still send IDs for a previous configuration.
+    startup?.mark('credential');
+    render(true);
   }
   state.runtimeMode = state.voiceSession.runtimeMode || mode;
   state.voiceApiState = state.runtimeMode === 'live' ? 'live session' : 'sandbox / simulated';
@@ -1614,11 +1667,12 @@ function enterTextSandbox(notice) {
   }
 }
 
-async function startDemoCall(direction) {
+async function startDemoCall() {
   if (probingRuntime || !voiceRuntimeUrl() || state.voiceCallStatus === 'connecting') return;
   if (state.voiceRoom) void finishVoiceCall('redial', false);
   resetDemoCall();
   const attempt = ++callAttempt;
+  startup = startClock();
   state.voiceNoiseReduction = demoPreferences.voiceConfig.noiseReduction;
   state.voiceVolume = demoPreferences.voiceConfig.volume;
   state.voiceCallStatus = 'connecting';
@@ -1629,31 +1683,38 @@ async function startDemoCall(direction) {
   if (context?.state === 'suspended') void context.resume().catch(() => {});
   voiceLog('正在申请麦克风权限', 'cyan');
   render(true);
-  const track = await requestMicrophoneTrack();
-  if (attempt !== callAttempt) { track?.stop(); return; }
-  if (!track) {
-    enterTextSandbox('麦克风未开启，可以直接输入文字。');
-    return;
-  }
-  // Navigation can happen while the runtime is still issuing a room token.
-  state.voiceLocalTrack = track;
+  const current = () => attempt === callAttempt;
   try {
-    const session = await createRuntimeSession('live', attempt);
-    if (session.runtimeMode !== 'live') throw new Error('语音服务暂不可用');
-    if (attempt !== callAttempt) { track.stop(); return; }
-    if (direction === 'outbound') {
-      const response = await fetch(voiceRuntimeEndpoint('/api/voice/answer'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: session.sessionId }), signal: AbortSignal.timeout(10000)
-      });
-      if (!response.ok) throw new Error((await response.json()).error || 'ANSWER_FAILED');
+    const session = await openCallInputs({
+      current,
+      microphone: async () => {
+        const track = await requestMicrophoneTrack();
+        if (!track || !current()) return track;
+        state.voiceLocalTrack = track;
+        startup.mark('mic');
+        // One budget for the token, room and agent. The separate permission
+        // deadline does not consume the network connection budget.
+        agentJoinTimeout = window.setTimeout(() => {
+          if (!current() || (agentConfirmed && micPublished)) return;
+          enterTextSandbox('语音助手没有接听。已切换到文字体验，你可以直接打字。');
+        }, agentWaitSeconds * 1000);
+        render(true);
+        return track;
+      },
+      issue: () => createRuntimeSession('live', attempt),
+    });
+    if (!current()) return;
+    if (!session) {
+      enterTextSandbox('麦克风未开启，可以直接输入文字。');
+      return;
     }
-    if (attempt === callAttempt) await connectLiveKit(session, track, attempt);
-    else track.stop();
+    if (session.runtimeMode !== 'live') throw new Error('语音服务暂不可用');
+    await connectLiveKit(session, state.voiceLocalTrack, attempt);
   } catch (error) {
-    track.stop();
-    if (attempt !== callAttempt) return;
-    enterTextSandbox('语音通话未能接通，可以直接输入文字。');
+    if (!current()) return;
+    enterTextSandbox(error.message === 'ANSWER_FAILED'
+      ? '未能确认接听。已切换到文字体验。'
+      : '语音通话未能接通，可以直接输入文字。');
   }
 }
 
@@ -1731,8 +1792,8 @@ function bindVoiceEvents() {
     bindTextDemo();
     return;
   }
-  app.querySelector('[data-voice-call]')?.addEventListener('click', () => startDemoCall('inbound'));
-  app.querySelector('[data-voice-answer]')?.addEventListener('click', () => startDemoCall('outbound'));
+  app.querySelector('[data-voice-call]')?.addEventListener('click', startDemoCall);
+  app.querySelector('[data-voice-answer]')?.addEventListener('click', startDemoCall);
   app.querySelector('[data-voice-reject]')?.addEventListener('click', () => {
     // A simulated invitation does not start a session or access the microphone.
     state.voiceCallStatus = state.voiceStatus = 'ended';

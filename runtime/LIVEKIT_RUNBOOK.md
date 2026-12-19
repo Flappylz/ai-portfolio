@@ -1,6 +1,6 @@
 # LiveKit 配置与上线清单
 
-公开 Voice Runtime 已经具备短期 Token、TTS 代理和 Agent dispatch 的接口。要进入真正的 LIVE，还需要一个可被公网访问的 LiveKit Server，以及一个已经注册的 LiveKit Agent Worker。
+公开通话使用现有的 LiveKit Cloud 项目。短期凭证服务负责签发房间令牌，语音助手的生产镜像使用 `VOICE_MODEL_SERVICE=livekit`，由 LiveKit Inference 提供语音识别和对话模型。音色和语音合成仍由 ElevenLabs 提供。下面的自托管步骤适用于另建环境。
 
 ## 1. 本机开发验证
 
@@ -81,16 +81,13 @@ ELEVEN_API_KEY
 
 Node Agent 使用 ElevenLabs TTS 插件时，依赖 \`@livekit/agents-plugin-elevenlabs\`，模型建议 \`eleven_flash_v2_5\`，并显式配置 voice ID、language、stability、similarity、style、speed 和 chunk schedule。
 
-部署到 LiveKit Cloud：
+更新已有助手时，先核对项目、助手 ID 和当前版本。只从 `runtime/agent/` 发布。新版本显示 Running 后再用真实房间复查，避免把切换期间的旧实例当作新版。
 
-\`\`\`bash
-lk cloud auth
-lk project list
-lk project set-default "<project-name>"
-lk agent create
-lk agent status
-lk agent logs
-\`\`\`
+```bash
+lk agent status --project "<project>" --id "<agent>"
+lk agent deploy --project "<project>" --id "<agent>"
+lk agent status --project "<project>" --id "<agent>"
+```
 
 自托管时，把同一个 Agent 容器部署到 VM、Kubernetes 或其他容器平台，并让它通过 WebSocket 注册到自托管 LiveKit Server。
 
@@ -119,20 +116,10 @@ LIVEKIT_AGENT_ID
 curl -sS 'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/health?probe=1'
 \`\`\`
 
-ElevenLabs 探针应该返回 \`verified:true\`。LiveKit 配好后：
+该探针只检查合成服务。两个场景都需要实际验证以下步骤。
 
-\`\`\`bash
-curl -sS -X POST \\+  'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/voice/session' \\+  -H 'content-type: application/json' \\+  --data '{"scenario":"carrier","direction":"inbound","language":"zh","runtimeMode":"live"}'
-\`\`\`
-
-返回体必须同时有：
-
-\`\`\`text
-runtimeMode: live
-serverUrl: wss://...
-room: ...
-token: ...
-agentId: ...
-\`\`\`
-
-浏览器端还必须收到 \`agent_joined\`、\`audio_track_ready\`、\`listening\`，并能看到 LiveKit RTT、jitter、packet loss 和 Agent/TTS 事件。只有拿到这些证据，页面才会把会话当作真实 Live。
+1. 进入语音页，确认未主动请求麦克风。切换到文字体验后不应建立会话。
+2. 点击拨号或接听。只有成功打开麦克风才会拿到通话凭证。教练来电应同时开始确认接听和入会，任何一步失败都要关闭麦克风、退出房间并提供文字体验。
+3. 核对 `agent_joined` 报告的识别、对话和合成模型。在「实时指标」查看各阶段的累计时间。仅有远端音轨不能证明已经收到人声。
+4. 用测试语音提出问题，检查最终转写和下一轮回答。若开场正常但随即结束，先查语音识别错误与推理服务可用性，再查网络。日志里不要写入访问令牌、密钥或真实用户录音。
+5. 挂断后检查麦克风已关闭、会话结束。再测拒绝权限、接听过程中取消、断线和快速重拨。

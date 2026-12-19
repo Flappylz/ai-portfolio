@@ -1,3 +1,4 @@
+import { dialogueModels, speechModel } from '../runtime/agent/voice-profile.mjs';
 import { defaultSystemPrompt } from './voice-defaults.js';
 import { settingsDialog } from './settings-dialog.js';
 export { newVoiceSettings } from './voice-defaults.js';
@@ -13,8 +14,11 @@ const fallbackLanguages = [
 ].map(([code, name]) => ({ code, name }));
 
 const fallbackModels = {
-  llmModels: [{ id: 'openai/gpt-6.1-sol', name: 'GPT-6.1 Sol', reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'] }],
-  asrModels: [{ id: 'openai/gpt-live-transcribe', name: 'GPT Live Transcribe', capabilities: { prompt: true, keyterms: true, noiseReduction: true, sampleRate: true, chunkMs: true, timestamps: true } }],
+  llmModels: dialogueModels.map(id => ({
+    id, name: id.slice(7).replace('gpt-', 'GPT-').replace('-mini', ' mini'),
+    reasoningEfforts: [], supportsTemperature: true, hosted: true,
+  })),
+  asrModels: [{ id: speechModel, name: 'Deepgram Nova-3', capabilities: { keyterms: true } }],
   ttsModels: [{
     id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5', live: true, transport: 'websocket',
     languages: fallbackLanguages, outputFormats: ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_64', 'mp3_44100_128', 'mp3_44100_192'],
@@ -136,12 +140,12 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       const efforts = (llm?.reasoningEfforts || ['low', 'medium', 'high', 'xhigh', 'max']).map((effort) => [effort, effort]);
       const supportsTemperature = llm?.supportsTemperature === true;
       return group(key, name, modelId, (includeModel ? select('模型', key + 'Model', modelId, llmOptions) : '') +
-        select('推理强度', 'config.' + key + 'ReasoningEffort', config[key + 'ReasoningEffort'] || 'low', efforts, !efforts.length) +
+        (llm?.hosted ? '' : select('推理强度', 'config.' + key + 'ReasoningEffort', config[key + 'ReasoningEffort'] || 'low', efforts, !efforts.length)) +
         number('最长回复（Token）', 'config.' + key + 'MaxOutputTokens', config[key + 'MaxOutputTokens'], 16, 4096) +
-        toggle('复用 Responses 的 WebSocket 连接', 'config.' + key + 'UseWebSocket', config[key + 'UseWebSocket']) +
+        (llm?.hosted ? '' : toggle('复用 Responses 的 WebSocket 连接', 'config.' + key + 'UseWebSocket', config[key + 'UseWebSocket'])) +
         toggle('允许同时调用多个工具', 'config.' + key + 'ParallelToolCalls', config[key + 'ParallelToolCalls']) +
-        select('服务层级', 'config.' + key + 'ServiceTier', config[key + 'ServiceTier'],
-          [['default', '标准'], ['auto', '账户默认'], ['priority', 'Priority'], ['flex', 'Flex']]) +
+        (llm?.hosted ? '' : select('服务层级', 'config.' + key + 'ServiceTier', config[key + 'ServiceTier'],
+          [['default', '标准'], ['auto', '账户默认'], ['priority', 'Priority'], ['flex', 'Flex']])) +
         slider('采样温度', 'config.' + key + 'Temperature', config[key + 'Temperature'] ?? 1, 0, 2, .05, !supportsTemperature));
     };
     const ttsOptions = catalog.ttsModels.map((item) => [item.id, item.name + (item.live ? '' : ' · 仅试听'), !item.live]);
@@ -195,17 +199,10 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       group('llm', '对话与核验', '模型选择与推理设置',
         lane('对话模型', 'fast', current.fastModel, false) + lane('核验模型', 'slow', current.slowModel) +
         number('核验超时（毫秒）', 'config.deepTimeoutMs', config.deepTimeoutMs, 500, 12000, 100)) +
-      group('asr', '语音识别', 'ASR 模型 · 语言 · 词汇 · 音频',
-        select('实时 ASR 模型', 'asrModel', current.asrModel, catalog.asrModels.map((item) => [item.id, item.name])) +
-        select('识别语言', 'config.asrLanguage', config.asrLanguage, [['auto', '自动识别'], ...allLanguages]) +
-        input('转写提示（场景词汇）', 'config.asrPrompt', config.asrPrompt, 500, !asr.prompt) +
-        input('热词（逗号分隔）', 'config.asrKeyterms', config.asrKeyterms, 320, !asr.keyterms) +
-        select('识别前降噪', 'config.asrNoiseReductionType', config.asrNoiseReductionType,
-          [['near_field', '近场'], ['far_field', '远场'], ['off', '关闭']], !asr.noiseReduction) +
-        select('采样率', 'config.asrSampleRate', config.asrSampleRate,
-          [8000, 16000, 22050, 24000, 44100, 48000].map((hz) => [hz, hz + ' Hz']), !asr.sampleRate) +
-        number('每段音频时长（毫秒）', 'config.asrChunkMs', config.asrChunkMs, 50, 1000, 10, !asr.chunkMs) +
-        toggle('词级时间戳', 'config.asrIncludeTimestamps', config.asrIncludeTimestamps, !asr.timestamps)) +
+      group('asr', '语音识别', '识别语言与热词',
+        select('语音识别模型', 'asrModel', current.asrModel, catalog.asrModels.map((item) => [item.id, item.name])) +
+        select('识别语言', 'config.asrLanguage', config.asrLanguage, [['auto', '跟随通话语言'], ...allLanguages]) +
+        input('热词（逗号分隔）', 'config.asrKeyterms', config.asrKeyterms, 320, !asr.keyterms)) +
       group('tts', '声音合成', '先选模型 · 再选音色 · 试听',
         select('ElevenLabs TTS 模型', 'ttsModel', current.ttsModel, ttsOptions) + voiceModelPanel + mediaControls) +
       group('call', '通话控制', '降噪、插话和静音提醒',
@@ -505,10 +502,12 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const next = await response.json();
         if (signal.aborted) return;
-        if (!['llmModels','ttsModels','asrModels'].every(key => Array.isArray(next?.[key]) && next[key].length)) {
+        if (!Array.isArray(next?.ttsModels) || !next.ttsModels.length) {
           throw new Error('使用内置配置');
         }
-        catalog = next;
+        // The token issuer lists direct API models. The deployed agent uses
+        // LiveKit Inference for recognition and dialogue, ElevenLabs for audio.
+        catalog = { ...fallbackModels, ttsModels: next.ttsModels };
         loaded = true;
         catalogStatus = '';
         draw();

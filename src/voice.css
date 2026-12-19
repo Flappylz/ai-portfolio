@@ -283,3 +283,11 @@
   .trace-query-tools input { flex-basis: 100%; }
   .trace-query-tools select { flex: 1; }
 }
+
+.call-privacy { margin: -6px 0 14px; color: var(--muted); line-height: 1.55; font-size: 13px; text-wrap: pretty; }
+[data-call-timing] h3 { font-size: 16px; margin: 18px 0 8px; }
+[data-call-timing] .archive-meta { margin: 6px 0 10px; line-height: 1.6; }
+.call-timing-list { margin: 10px 0; padding: 4px 14px; border-radius: 12px; background: var(--portfolio-surface); }
+.call-timing-list > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 9px 0; font-size: 14px; }
+.call-timing-list > div + div { border-top: 1px solid var(--line); }
+.call-timing-list dd { margin: 0 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }

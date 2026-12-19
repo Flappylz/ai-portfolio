@@ -4,6 +4,8 @@ This directory contains the server boundary for the portfolio's live voice demos
 
 See [`LIVEKIT_RUNBOOK.md`](./LIVEKIT_RUNBOOK.md) for the self-hosted and LiveKit Cloud setup sequence, required variables and verification commands.
 
+The production image sets `VOICE_MODEL_SERVICE=livekit`. The hosted agent selects Nova-3 and the conversation models in `agent/voice-profile.mjs`. Its `agent_joined` event reports the models actually running. The session token and model catalog may identify legacy direct API defaults. The portfolio uses that catalog for audio synthesis options only. On local deployments that still need the direct OpenAI route, use `VOICE_MODEL_SERVICE=openai` with the corresponding key and a matching model catalog.
+
 ## Start locally
 
 ```bash
