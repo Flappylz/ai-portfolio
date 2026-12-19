@@ -1,7 +1,7 @@
 import { podcastName } from '../data/product-names.js';
 import './player.css';
 import { followCaptions } from './follow.js';
-import { demoReturn } from '../site-frame.js';
+import { demoReturn, linkArchitecture } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
 import { catalogue, currentIndex, estimateLines, fileUrl, lessonNumber, selection } from './catalog.js';
 import { captionRows, editionView, notesView, playerView } from './view.js';
@@ -260,6 +260,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     follow = '';
     const isCourse = route.split('/')[0] === 'course';
     const isTopic = route === 'topic';
+    if (!base) linkArchitecture(host, 'ai-sources', isTopic ? 'topic' : 'daily');
     for (const [element, on] of [[dailyTab, !isCourse && !isTopic], [courseTab, isCourse], [topicTab, isTopic]]) {
       if (on) element.setAttribute('aria-current', 'page');
       else element.removeAttribute('aria-current');

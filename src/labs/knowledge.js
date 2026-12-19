@@ -1,3 +1,4 @@
+import { linkArchitecture } from '../site-frame.js';
 import { icon } from '../icons.js';
 import { clauses, queryKnowledge, sampleQuestions, timingQuestion } from './knowledge-model.js';
 import { policy } from './policy.js';
@@ -79,7 +80,7 @@ function view() {
   </div>`;
 }
 
-export function mount(host) {
+export function mount(host, query) {
   host.innerHTML = view();
   const root = host.querySelector('.knowledge-lab');
   const find = selector => root.querySelector(selector);
@@ -137,6 +138,8 @@ export function mount(host) {
 
   function ask(question, context) {
     const answer = queryKnowledge(question, context);
+    const flow = [18, policy.cutoffHours].includes(answer.hours) ? 'hours-' + answer.hours : '';
+    linkArchitecture(host, 'knowledge', flow);
     previous = answer;
     lastContext = context;
     lastQuestion = question;
@@ -212,7 +215,8 @@ export function mount(host) {
       field.select();
     }
   }
-  ask(sampleQuestions[0]);
+  const hours = variants.find(value => String(value) === query?.get('hours'));
+  ask(hours == null ? sampleQuestions[0] : timingQuestion(hours));
   form.addEventListener('submit', submit);
   field.addEventListener('keydown', enter);
   field.addEventListener('input', markQuestion);

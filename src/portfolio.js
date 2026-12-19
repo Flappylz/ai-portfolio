@@ -35,7 +35,8 @@ function caseLink(item) {
 export function applicationLinks(item, prioritiseCase = false) {
   const open = `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${item.productTitle}">打开应用 ${icon('open',17)}</a>`;
   const study = caseLink(item);
-  return prioritiseCase ? study + open : open + study;
+  const architecture = `<a class="text-link architecture-open" href="${item.caseRoute}?view=architecture" aria-label="查看${item.productTitle}的技术架构">技术架构 ${icon('arrow',16)}</a>`;
+  return prioritiseCase ? study + architecture + open : open + study;
 }
 
 function experienceCard(item) {

@@ -11,7 +11,7 @@ import { watchNavigation, restoreCollection } from './navigation.js';
 import { icon } from './icons.js';
 import { asset, esc, syncImage } from './template.js';
 import { appLauncher, portraitSources } from './portfolio.js';
-import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
+import { shell as pageShell, demoReturn, linkArchitecture, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
 import { companionLabel, eventTitle, voiceHeadline, voiceSessionLabels } from './session-labels.js';
 import { voiceDetails } from './voice-details.js';
@@ -297,7 +297,7 @@ function companionView() {
     <input data-companion-input aria-label="输入给小满的消息" value="${esc(companionState.input)}" placeholder="${restart ? '本次会话已结束' : live ? '给小满发消息' : '给小满发一句话'}" maxlength="500"${disabled}>
     <button type="button" data-companion-send${disabled}>发送 ${icon('arrow',16)}</button></div>`;
   return shell(`<section class="companion-stage section-pad" data-companion-status="${status}" data-companion-mode="${mode}">
-    ${demoReturn(companionProject.id, companionProject.productTitle)}
+    ${demoReturn(companionProject.id, companionProject.productTitle, '', restart ? 'end' : 'actions')}
     <header class="companion-topbar demo-heading">
       <div><h1 class="portfolio-page-title">${companionProject.productTitle}</h1>
         <p>${live ? '和小满实时通话，或点选一个动作。' : '给小满发一句「挥挥手」，看看她怎么回应。'}</p></div>${modeStatus}
@@ -344,6 +344,9 @@ function companionRender() {
   const template = document.createElement('template');
   template.innerHTML = companionView();
   const nextStage = template.content.querySelector('.companion-stage');
+  if (stage.dataset.companionStatus !== nextStage.dataset.companionStatus) {
+    linkArchitecture(stage, companionProject.id, nextStage.dataset.companionStatus === 'ended' ? 'end' : 'actions');
+  }
   stage.dataset.companionStatus = nextStage.dataset.companionStatus;
   stage.dataset.companionMode = nextStage.dataset.companionMode;
   for (const slot of stage.querySelectorAll('[data-companion-ui]')) {
@@ -932,7 +935,7 @@ function voiceScenarioView(id) {
       scenario, session: textSession, notice: state.voiceApiState, messages: state.voiceConversation,
     });
     return shell(`<section class="voice-screen section-pad text-demo">
-      ${demoReturn(scenario.id, scenario.title)}
+      ${demoReturn(scenario.id, scenario.title, '', scenario.id === 'football' ? 'score' : 'text')}
       ${conversationHeading(scenario, true)}${dialogue}</section>`);
   }
   const logs = state.voiceLogs.slice(-6).reverse().map((item) => '<li><time>' + item.time + '</time><b class="event-dot ' + item.tone + '"></b><span>' + esc(item.label) + '</span></li>').join('');
@@ -1057,7 +1060,7 @@ function voiceScenarioView(id) {
     ${tracePanel}
   </section>`;
   return shell(`<section class="voice-screen section-pad" data-direction="${scenario.direction}">
-    ${demoReturn(scenario.id, scenario.title)}${conversationHeading(scenario, false)}
+    ${demoReturn(scenario.id, scenario.title, '', 'call')}${conversationHeading(scenario, false)}
     <div class="voice-console">
       <section class="voice-stage" aria-label="通话区">
         <div class="call-visual">
@@ -1869,14 +1872,15 @@ function bindVoiceEvents() {
 // after a visitor has left it while the module was still loading.
 async function openReading(host, page, id, query, focusMethod) {
   try {
-    const { projectsView, methodView } = await import('./reading.js');
+    const { projectsView, methodView, bindArchitecture } = await import('./reading.js');
     if (!host.isConnected) return;
-    const content = page === 'method' ? methodView(query.get('topic')) : projectsView(id, query.get('group'));
+    const content = page === 'method' ? methodView(query.get('topic')) : projectsView(id, query.get('group'), query.get('flow'));
     host.innerHTML = content;
     const section = id ? '产品案例' : '';
     document.title = [host.querySelector('h1').textContent.trim(), section, brandName].filter(Boolean).join(' · ');
     bindEpisode(host);
     restoreCollection(host);
+    if (id && page === 'projects') bindArchitecture(host, query);
     if (id === 'ai-sources' && query.get('view') === 'sources') {
       const record = host.querySelector('#episode-record');
       if (record) {

@@ -28,7 +28,7 @@
 .tile-copy p > span { display: inline-block; max-width: 100%; }
 .tile-copy p { margin-top: 6px; color: var(--portfolio-copy); font-size: 16px; }
 .tile-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; margin-top: 4px; }
-.tile-links .case-open, .tile-links .topic-open, .feature-episode, .directory-actions .app-open { position: relative; z-index: 1; }
+.tile-links .case-open, .tile-links .topic-open, .feature-episode, .directory-actions .app-open, .directory-actions .architecture-open { position: relative; z-index: 1; }
 
 .work-tile[data-app="ai-sources"] {
   grid-column: 1/-1; border-radius: 22px; display: flex; align-items: center;

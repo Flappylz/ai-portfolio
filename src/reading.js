@@ -7,6 +7,8 @@ import { rentalCase } from './labs/projects.js';
 import { apps, voiceScenarios } from './data/projects.js';
 import { aiSourcesCaseView, episodeDate } from './ai-sources-case.js';
 import { asset, esc } from './template.js';
+import { architectureView } from './architecture.js';
+export { bindArchitecture } from './architecture.js';
 
 const caseSections = [
   ['problem', '用户遇到了什么问题'],
@@ -15,13 +17,13 @@ const caseSections = [
   ['result', '测试结果'],
 ];
 
-function caseStudyView(item) {
+function caseStudyView(item, flow) {
   const scenario = voiceScenarios.find(entry => entry.id === item.id);
   const study = item.caseStudy || scenario?.caseStudy;
   if (!study) throw new Error("Case details missing");
   const sections = `<div class="case-sections">${caseSections.map(([key, title], i) =>
     `<section><h2><span aria-hidden="true">0${i+1}</span>${title}</h2><div><p>${esc(study[key])}</p>
-      ${key === 'result' ? `<a class="text-link" href="${asset('evidence/' + item.id + '/')}">查看验证记录 ${icon('arrow')}</a>` : ''}</div></section>`).join('')}</div>`;
+      ${key === 'result' ? `<a class="text-link" href="${asset('evidence/' + item.id + '/')}">查看验证记录 ${icon('arrow')}</a>` : ''}</div></section>`).join('')}</div>${architectureView(item, flow)}`;
   let body;
   if (item.id === 'ai-sources') body = aiSourcesCaseView(item, sections, asset);
   else if (item.rental) body = rentalCase(item, sections);
@@ -40,6 +42,7 @@ function caseStudyView(item) {
   return `<article class="portfolio-case${sources ? ' ai-sources-case' : ''}">
     <nav class="case-nav" aria-label="案例导航">
       <a class="case-back secondary-link" data-collection-back="projects" href="${back}">${icon('back')} ${label}</a>
+      <a class="text-link" data-architecture-link href="${item.caseRoute}?view=architecture">技术架构 ${icon('arrow',16)}</a>
       <a class="text-link" href="${asset('evidence/' + item.id + '/')}">验证记录 ${icon('open',16)}</a>
     </nav>
     <header class="case-header folio-page-head">
@@ -84,7 +87,7 @@ function voiceCaseEvidence(item, sections) {
   <p>在通话页展开字幕和通话记录，可以对照你说的话和助手的答复。没有麦克风时，可以用文字体验问答。</p></details>`;
 }
 
-export function projectsView(id, group) {
+export function projectsView(id, group, flow) {
   if (!id) {
     const cards = collection(group, item => `<article class="case-directory-entry" data-case="${item.id}">
         <div class="case-thumb">${cover(item.id)}</div>
@@ -94,14 +97,14 @@ export function projectsView(id, group) {
           <p>${esc(item.responsibility)}</p>
         </div>
         <div class="directory-actions">${applicationLinks(item, true)}</div>
-      </article>`, true, '从一个具体问题出发，看我怎么设计、做取舍，再用测试验证。');
+      </article>`, true, '从一个具体问题出发，看产品怎么设计、技术上怎么实现，以及测试发现了什么。');
     return `<section class="page-intro section-pad portfolio-page">
       ${cards}${accessLegend(group)}</section>`;
   }
   const selected = apps.find(item => item.id === id);
   if (!selected) return null;
   return `<section class="page-intro section-pad portfolio-page case-detail">
-    ${caseStudyView(selected)}</section>`;
+    ${caseStudyView(selected, flow)}</section>`;
 }
 
 function companionCaseView(sections) {

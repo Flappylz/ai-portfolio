@@ -10,6 +10,14 @@
 - [小满面对面](https://flappylz.github.io/ai-portfolio/#/projects/companion)提供明确标注的文字与动作模拟。真实模型驱动的语音和口型同步仍待验证。
 - [点题播客](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)的案例选取 2026 年 12 月 15 日晨报，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)与[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，支持选择往期、课程、跳章、字幕和原文回查。[主题播客](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources/topic)支持输入问题，在线试听两组主播，生成双人音频、点击字幕回听和下载 MP3。合成结果留在当前应用会话中，离开前请下载。
 
+## 技术架构
+
+七个案例分别说明两条实现流程。从案例目录或应用页选「技术架构」，切换流程后可以复制地址分享。以 [18 小时的改期咨询](https://flappylz.github.io/ai-portfolio/#/projects/knowledge?view=architecture&flow=hours-18)和 [24 小时的改期咨询](https://flappylz.github.io/ai-portfolio/#/projects/knowledge?view=architecture&flow=hours-24)为例，点「查看引用原文」会带着对应的时间进入应用。链接只包含预先定义的场景，用户输入和通话凭证不会写进地址。
+
+- `src/data/architecture.js` 维护各流程的说明。宽带文字排障和球风计分调用文字演示的逻辑，手册引用、订单结果和试用建议分别调用三个原型的计算函数。示例只操作独立副本。
+- `src/architecture.js` 渲染步骤和结果。页内切换只替换可见的步骤，保留案例页正在播放的音频。阅读本身不会发起语音通话或生成播客。
+- 调整声线、模型、问题样例或门店规则时，同步更新相关流程并运行 `npm run check`。上线后从案例进入实际应用，完成示例操作，再点击「技术架构」核对选中的流程。
+
 ## 智能客服的三个原型
 
 [查看三个原型](https://flappylz.github.io/ai-portfolio/#/apps?group=support)。以一家虚构门店的改期请求为例，依次演示查证规则、审批操作和评测答复。门店、订单、问答和评分样例均为虚构。页面使用本地规则，离开后重置。下列项目提供设计参考，交互和判定逻辑独立编写，页面没有嵌入这些框架或调用在线大模型。

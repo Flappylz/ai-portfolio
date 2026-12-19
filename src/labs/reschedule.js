@@ -1,3 +1,4 @@
+import { linkArchitecture } from '../site-frame.js';
 import { icon } from '../icons.js';
 import { productNames } from '../data/product-names.js';
 import { policy } from './policy.js';
@@ -167,6 +168,7 @@ export function mount(host, query = new URLSearchParams()) {
   function render(open) {
     const frames = histories[active];
     const state = frames.at(-1);
+    linkArchitecture(host, 'reschedule', state.event === 'race' ? 'race' : 'confirm');
     body.innerHTML = `<div class="lab-split">
       ${customer(state)}
       <section class="lab-panel lab-stack" aria-labelledby="rs-review-title">

@@ -1,3 +1,4 @@
+import { linkArchitecture } from '../site-frame.js';
 import { icon } from '../icons.js';
 import { esc } from '../template.js';
 import { queryKnowledge } from './knowledge-model.js';
@@ -148,6 +149,7 @@ export function mount(host, query = new URLSearchParams()) {
   function select(index, focus = true) {
     selected = index;
     const sample = samples[index];
+    linkArchitecture(host, 'evaluation', sample.id === 'approval' ? 'approval' : 'code');
     question.textContent = `${number(index)} · ${sample.title}`;
     get('#eval-question').textContent = sample.question;
     get('[data-eval-baseline]').textContent = sample.a;
