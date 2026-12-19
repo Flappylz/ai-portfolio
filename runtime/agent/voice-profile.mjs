@@ -1,17 +1,23 @@
-// Public demo profile. The token service can still send legacy direct-API model IDs.
+// Shared, non-secret public contract. Older token services can send obsolete model IDs.
 export const speechModel = 'deepgram/nova-3';
-export const dialogueModels = ['openai/gpt-4.1-mini', 'openai/gpt-4.1', 'openai/gpt-4o-mini'];
+export const astra = 'openai/gpt-6.3-astra';
+export const flash = 'deepseek-ai/deepseek-v4.1-flash';
+export const dialogueModels = [astra, flash];
+export const modelMethod = 'portfolio.voice.models.v1';
 
 export function dialogueModel(requested) {
-  return dialogueModels.includes(requested) ? requested : dialogueModels[0];
+  return dialogueModels.includes(requested) ? requested : astra;
 }
 
-export function inferenceOptions(options) {
-  return {
-    max_tokens: options.maxOutputTokens,
-    temperature: options.temperature,
-    parallel_tool_calls: options.parallelToolCalls,
-  };
+export function dialogueName(id) {
+  return id === astra ? 'GPT-6.3 Astra' : id === flash ? 'DeepSeek V4.1 Flash' : id;
+}
+
+export function inferenceOptions(model, options) {
+  if (model === flash) {
+    return { max_tokens: options.maxOutputTokens, thinking: { type: 'disabled' } };
+  }
+  return { max_completion_tokens: options.maxOutputTokens, reasoning_effort: options.reasoning?.effort || 'low' };
 }
 
 export function agentFailure(failure) {

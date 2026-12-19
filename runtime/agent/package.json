@@ -5,7 +5,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "node --check agent.mjs",
-    "check": "node --check agent.mjs",
+    "check": "node --check agent.mjs && node --test *.test.mjs",
     "dev": "lk agent dev",
     "start": "node agent.mjs start"
   },

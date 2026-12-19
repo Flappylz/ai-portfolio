@@ -12,7 +12,8 @@ import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
 import { groundedReply, initialReplyText, isChineseLeadIn } from './grounded-replies.mjs';
-import { agentFailure, dialogueModel, inferenceOptions, speechModel } from './voice-profile.mjs';
+import { CallModels, DialogueLLM } from './dialogue-routing.mjs';
+import { agentFailure, astra, flash, inferenceOptions, modelMethod, speechModel } from './voice-profile.mjs';
 import { ReplyAudioCache } from './reply-audio-cache.mjs';
 
 const SCENARIOS = {
@@ -41,11 +42,7 @@ const bounded = (value, fallback, min, max) => value !== null && value !== undef
   : fallback;
 const choice = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
 const languageCode = (value, fallback) => /^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/i.test(value || '') ? value : fallback;
-const DEFAULT_LLM = 'gpt-6.1-sol';
-const OPENAI_LLM_MODELS = [
-  DEFAULT_LLM, 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-6-astra',
-  'gpt-5.6-sol', 'gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini',
-];
+const DEFAULT_LLM = astra.slice('openai/'.length);
 const OPENAI_STT_MODELS = ['gpt-live-transcribe', 'gpt-transcribe', 'gpt-realtime-whisper', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe'];
 const ELEVENLABS_TTS_MODELS = [
   'eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_multilingual_v2', 'eleven_flash_v2', 'eleven_turbo_v2',
@@ -74,21 +71,15 @@ const decodeMetadata = (ctx) => {
 };
 
 function openAIOptions(lane, model, config, apiKey) {
-  let effort;
-  if (model.startsWith('gpt-6') || model.startsWith('gpt-5')) {
-    const efforts = ['low', 'medium', 'high', 'xhigh', 'max'];
-    if (model.startsWith('gpt-5.6-') || ['gpt-6-sol', 'gpt-6-luna', 'gpt-6.1-terra'].includes(model)) efforts.unshift('none');
-    effort = choice(config[`${lane}ReasoningEffort`], efforts, 'low');
-  }
+  const effort = choice(config[`${lane}ReasoningEffort`], ['low', 'medium', 'high', 'xhigh'], 'low');
   return {
     model,
     apiKey,
     baseURL: env('OPENAI_BASE_URL') || undefined,
     useWebSocket: config[`${lane}UseWebSocket`] !== false,
     store: false,
-    reasoning: effort ? { effort } : null,
+    reasoning: { effort },
     maxOutputTokens: Math.round(bounded(config[`${lane}MaxOutputTokens`], lane === 'fast' ? 512 : 1024, 16, 4096)),
-    temperature: model.startsWith('gpt-4') ? bounded(config[`${lane}Temperature`], 1, 0, 2) : undefined,
     parallelToolCalls: config[`${lane}ParallelToolCalls`] !== false,
     serviceTier: choice(config[`${lane}ServiceTier`], ['auto', 'default', 'priority', 'flex'], 'default'),
   };
@@ -394,16 +385,13 @@ export default defineAgent({
     // Select the transport before opening any streams. A failed STT bootstrap
     // shuts down the whole session, even if the greeting is already playing.
     const openaiKey = env('VOICE_MODEL_SERVICE') === 'livekit' ? '' : env('OPENAI_API_KEY');
-    const directFastModel = choice(normalizeOpenAIModel(fastLlmModel), OPENAI_LLM_MODELS, DEFAULT_LLM);
-    const directSlowModel = choice(normalizeOpenAIModel(slowLlmModel), OPENAI_LLM_MODELS, DEFAULT_LLM);
+    const deepseekKey = env('DEEPSEEK_API_KEY').trim();
     const directSttModel = choice(normalizeOpenAIModel(sttModel), OPENAI_STT_MODELS, 'gpt-live-transcribe');
     const useScribe = sttModel === 'elevenlabs/scribe_v2_realtime' && Boolean(scribeKey);
-    const reportedFastModel = openaiKey ? 'openai/' + directFastModel : dialogueModel(fastLlmModel);
-    const reportedSlowModel = openaiKey ? 'openai/' + directSlowModel : dialogueModel(slowLlmModel);
     const reportedSttModel = useScribe ? sttModel : openaiKey ? 'openai/' + directSttModel : speechModel;
     const recognitionLanguage = !openaiKey && !useScribe && asrLanguage === 'auto' ? language : asrLanguage;
-    const fastOptions = openAIOptions('fast', normalizeOpenAIModel(reportedFastModel), voiceConfig, openaiKey);
-    const slowOptions = openAIOptions('slow', normalizeOpenAIModel(reportedSlowModel), voiceConfig, openaiKey);
+    const fastOptions = openAIOptions('fast', DEFAULT_LLM, voiceConfig, openaiKey);
+    const slowOptions = openAIOptions('slow', DEFAULT_LLM, voiceConfig, openaiKey);
     const ttsOptions = elevenLabsOptions(ttsModel, voiceId, ttsLanguage, voiceConfig, elevenLabsKey);
     const traceId = meta.traceId || `agent_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
     const publish = async (type, data = {}) => {
@@ -451,35 +439,46 @@ export default defineAgent({
       useTtsAlignedTranscript: voiceConfig.preferredAlignment === 'normalized' && !/^eleven_v[34]/.test(ttsModel),
     }, publish, ground, language);
 
-    const fastLlm = openaiKey
-      ? new openai.responses.LLM(fastOptions)
-      : new inference.LLM({
-        model: reportedFastModel,
-        // Keep the conversational lane on LiveKit's priority class and low
-        // reasoning effort so the first spoken token is not held by deep work.
-        inferenceClass: 'priority',
-        modelOptions: inferenceOptions(fastOptions),
-      });
-    const slowLlm = openaiKey
-      ? new openai.responses.LLM(slowOptions)
-      : new inference.LLM({
-        model: reportedSlowModel,
-        // Speculative validation is useful, but it is never allowed to starve
-        // the voice lane. LiveKit schedules this independent request as low.
-        inferenceClass: env('LIVEKIT_SLOW_INFERENCE_CLASS', 'low'),
-        modelOptions: inferenceOptions(slowOptions),
-      });
-    slowLlm.on('error', (event) => {
-      publish('deep_error', { model: reportedSlowModel, code: event?.error?.message || 'slow_llm_error' }).catch(() => {});
+    const providerFor = model => model === flash
+      ? (deepseekKey ? 'deepseek' : 'livekit') : (openaiKey ? 'openai' : 'livekit');
+    const modelReport = () => ({
+      ...models.current(),
+      modelSource: { livekit: 'livekit_inference', deepseek: 'deepseek_api', openai: 'openai_responses' }[providerFor(models.fastModel)],
+      slowModelSource: providerFor(models.slowModel),
     });
+    const models = new CallModels({
+      sessionId: meta.sessionId, fastModel: fastLlmModel, slowModel: slowLlmModel,
+      onFallback: (_, partial) => { void publish('model_fallback', { ...modelReport(), partialReply: partial }); },
+    });
+    function lane(name, options, inferenceClass) {
+      return new DialogueLLM(models, name, model => {
+        const settings = { parallelToolCalls: options.parallelToolCalls };
+        if (providerFor(model) === 'openai') return { client: new openai.responses.LLM(options), settings };
+        const modelOptions = inferenceOptions(model, options);
+        if (providerFor(model) === 'deepseek') {
+          // Optional independent billing. Never use the OpenAI credential at this endpoint.
+          return {
+            client: openai.LLM.withDeepSeek({ apiKey: deepseekKey, model: model.split('/')[1] }),
+            settings: { ...settings, extraKwargs: modelOptions },
+          };
+        }
+        return { client: new inference.LLM({ model, inferenceClass, modelOptions }), settings };
+      }, providerFor);
+    }
+    const fastLlm = lane('fast', fastOptions, 'priority');
+    const slowLlm = lane('slow', slowOptions, env('LIVEKIT_SLOW_INFERENCE_CLASS', 'low'));
+    // The provider signals errors separately from the stream. runSlowLane reports
+    // a single, sanitized failure for this request if collect() yields no result.
+    slowLlm.on('error', () => {});
     slowLlm.on('metrics_collected', (metric) => {
+      const served = metric.metadata?.modelName || slowLlm.model;
       publish('metrics', {
         lane: 'slow',
-        model: reportedSlowModel,
+        model: served,
         metrics: {
           slowLlmMs: metric.durationMs,
           slowLlmTtftMs: metric.ttftMs,
-          slowLlmModel: reportedSlowModel,
+          slowLlmModel: served,
           slowLlmLane: 'slow',
         },
       }).catch(() => {});
@@ -504,7 +503,7 @@ export default defineAgent({
           requestId,
           trigger,
           lane: 'slow',
-          model: reportedSlowModel,
+          model: slowLlm.model,
           query: normalized,
           speculative: trigger === 'partial',
         });
@@ -532,13 +531,15 @@ export default defineAgent({
             }, deepTimeoutMs);
           });
           const response = await Promise.race([stream.collect(), timeout]);
+          if (stream.failed || !response.text?.trim()) throw new Error('SLOW_LANE_EMPTY');
+          const served = stream.responseModel;
           const parsed = parseDeepResponse(response.text);
           const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
           const result = {
             ...parsed,
             requestId,
             query: normalized,
-            model: reportedSlowModel,
+            model: served,
             latencyMs,
             createdAt: Date.now(),
             trigger,
@@ -546,7 +547,7 @@ export default defineAgent({
           slowLane.last = result;
           await publish('deep_result', {
             requestId,
-            model: reportedSlowModel,
+            model: served,
             trigger,
             text: result.answer,
             answer: result.answer,
@@ -556,7 +557,7 @@ export default defineAgent({
             confidence: result.confidence,
             shouldHandoff: result.shouldHandoff,
             latencyMs,
-            metrics: { slowLlmMs: latencyMs, slowLlmModel: reportedSlowModel, slowLlmLane: 'slow' },
+            metrics: { slowLlmMs: latencyMs, slowLlmModel: served, slowLlmLane: 'slow' },
           });
           if (trigger !== 'partial') {
             const context = `${baseInstructions}\n慢车道最近一次已确认结果（仅供下一轮回答使用，不要向用户解释内部过程）：${JSON.stringify({ intent: result.intent, facts: result.facts, answer: result.answer, risk: result.risk, shouldHandoff: result.shouldHandoff })}`;
@@ -568,7 +569,7 @@ export default defineAgent({
         }
       })().catch(async (error) => {
         const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
-        await publish('deep_error', { requestId, model: reportedSlowModel, trigger, code: error?.message || 'SLOW_LANE_ERROR', latencyMs });
+        await publish('deep_error', { requestId, model: slowLlm.model, trigger, code: error?.message === 'SLOW_LANE_TIMEOUT' ? 'SLOW_LANE_TIMEOUT' : 'SLOW_LANE_ERROR', latencyMs });
         return null;
       }).finally(() => slowLane.pending.delete(normalized));
       slowLane.pending.set(normalized, task);
@@ -758,7 +759,8 @@ export default defineAgent({
       } else if (metric.type === 'eou_metrics') {
         publish('metrics', { metrics: { endpointingMs: metric.endOfUtteranceDelayMs, asrFinalMs: metric.transcriptionDelayMs } });
       } else if (metric.type === 'llm_metrics') {
-        publish('metrics', { lane: 'fast', model: reportedFastModel, metrics: { llmMs: metric.durationMs, llmTtftMs: metric.ttftMs, llmLane: 'fast', llmModel: reportedFastModel } });
+        const served = metric.metadata?.modelName || fastLlm.model;
+        publish('metrics', { lane: 'fast', model: served, metrics: { llmMs: metric.durationMs, llmTtftMs: metric.ttftMs, llmLane: 'fast', llmModel: served } });
       } else {
         publish('metrics', { metrics: metric });
       }
@@ -768,6 +770,7 @@ export default defineAgent({
     });
     session.on(voice.AgentSessionEventTypes.Close, (event) => {
       agent.replyAudio?.close();
+      void slowLlm.aclose();
       clearTimeout(maxCallTimer);
       clearTimeout(idleTimer);
       publish('ended', { reason: event.reason || 'agent_closed' });
@@ -778,17 +781,21 @@ export default defineAgent({
     // handshake, but play it via session.say after joining, with barge-in.
     if (greeting) agent.replyAudio?.warm(greeting);
     await ctx.connect();
+    // An older signing service may normalize new model IDs to a legacy OpenAI ID.
+    // The authenticated visitor can confirm the two allowlisted choices in-room.
+    ctx.room.localParticipant.registerRpcMethod(modelMethod, async invocation => {
+      const accepted = models.configure(invocation);
+      return JSON.stringify(accepted ? modelReport() : null);
+    });
     await session.start({ agent, room: ctx.room, record: { audio: false, traces: true, logs: true, transcript: true, redaction: true } });
     void publish('agent_joined', {
-      agentModel: reportedFastModel,
-      fastModel: reportedFastModel,
-      slowModel: reportedSlowModel,
+      agentModel: fastLlm.model,
+      ...modelReport(),
       routing: 'fast_voice+slow_validation',
       groundedFastPath: useGroundedFastPath,
       asrModel: reportedSttModel,
       ttsModel: tts.model,
       ttsProvider: elevenLabsKey ? 'elevenlabs' : 'livekit_inference',
-      modelSource: openaiKey ? 'openai_responses' : 'livekit_inference',
       voiceId: elevenLabsKey ? voiceId : undefined,
       language,
       voiceConfig: {
@@ -797,8 +804,8 @@ export default defineAgent({
         ttsLanguage,
         asrNoiseReductionType: openaiKey && !useScribe ? noiseReduction : undefined,
         allowInterruption: interruptionEnabled,
-        fastReasoningEffort: fastOptions.reasoning?.effort ?? null,
-        slowReasoningEffort: slowOptions.reasoning?.effort ?? null,
+        fastReasoningEffort: fastLlm.model === astra ? fastOptions.reasoning.effort : null,
+        slowReasoningEffort: slowLlm.model === astra ? slowOptions.reasoning.effort : null,
         ...(elevenLabsKey ? {
           stability: ttsOptions.voiceSettings.stability,
           outputFormat: ttsOptions.encoding,
