@@ -77,6 +77,7 @@ USER appuser
 
 # Set Node.js to production mode
 ENV NODE_ENV=production
+ENV VOICE_MODEL_SERVICE=livekit
 
 # Run the application
 # The "start" command tells the worker to connect to LiveKit and begin waiting for jobs.

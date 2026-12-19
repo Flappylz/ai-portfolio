@@ -51,6 +51,26 @@ export class ReplyAudioCache {
     })();
   }
 
+  // Only use this for a fixed line we are committed to saying. Reuse an
+  // in-flight synthesis, but fall back to ordinary playout if it stalls.
+  async waitForOpening(text, timeoutMs = 350) {
+    const entry = this.entries.get(text);
+    if (!entry || entry.frames.length || entry.complete) return;
+    await new Promise((resolve) => {
+      const wake = () => {
+        clearTimeout(timer);
+        entry.waiters.delete(wake);
+        resolve();
+      };
+      const timer = setTimeout(wake, timeoutMs);
+      entry.waiters.add(wake);
+    });
+    if (!entry.frames.length && this.entries.get(text) === entry) {
+      this.entries.delete(text);
+      entry.stream.close();
+    }
+  }
+
   get(text) {
     const entry = this.entries.get(text);
     return entry?.frames.length ? entry : null;

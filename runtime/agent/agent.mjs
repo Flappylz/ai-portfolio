@@ -12,6 +12,7 @@ import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
 import { groundedReply, initialReplyText, isChineseLeadIn } from './grounded-replies.mjs';
+import { agentFailure, dialogueModel, inferenceOptions, speechModel } from './voice-profile.mjs';
 import { ReplyAudioCache } from './reply-audio-cache.mjs';
 
 const SCENARIOS = {
@@ -390,17 +391,19 @@ export default defineAgent({
     const ttsModel = choice(meta.ttsModel || env('ELEVENLABS_MODEL'), ELEVENLABS_TTS_MODELS, 'eleven_flash_v2_5');
     const elevenLabsKey = env('ELEVENLABS_API_KEY', env('ELEVEN_API_KEY'));
     const scribeKey = env('ELEVENLABS_STT_API_KEY', elevenLabsKey);
-    const openaiKey = env('OPENAI_API_KEY');
+    // Select the transport before opening any streams. A failed STT bootstrap
+    // shuts down the whole session, even if the greeting is already playing.
+    const openaiKey = env('VOICE_MODEL_SERVICE') === 'livekit' ? '' : env('OPENAI_API_KEY');
     const directFastModel = choice(normalizeOpenAIModel(fastLlmModel), OPENAI_LLM_MODELS, DEFAULT_LLM);
     const directSlowModel = choice(normalizeOpenAIModel(slowLlmModel), OPENAI_LLM_MODELS, DEFAULT_LLM);
     const directSttModel = choice(normalizeOpenAIModel(sttModel), OPENAI_STT_MODELS, 'gpt-live-transcribe');
     const useScribe = sttModel === 'elevenlabs/scribe_v2_realtime' && Boolean(scribeKey);
-    const defaultInferenceSttModel = env('LIVEKIT_STT_MODEL', 'openai/gpt-live-transcribe');
-    const reportedFastModel = openaiKey ? `openai/${directFastModel}` : fastLlmModel;
-    const reportedSlowModel = openaiKey ? `openai/${directSlowModel}` : slowLlmModel;
-    const reportedSttModel = useScribe ? sttModel : openaiKey ? `openai/${directSttModel}` : (sttModel.startsWith('openai/') ? sttModel : defaultInferenceSttModel);
-    const fastOptions = openAIOptions('fast', directFastModel, voiceConfig, openaiKey);
-    const slowOptions = openAIOptions('slow', directSlowModel, voiceConfig, openaiKey);
+    const reportedFastModel = openaiKey ? 'openai/' + directFastModel : dialogueModel(fastLlmModel);
+    const reportedSlowModel = openaiKey ? 'openai/' + directSlowModel : dialogueModel(slowLlmModel);
+    const reportedSttModel = useScribe ? sttModel : openaiKey ? 'openai/' + directSttModel : speechModel;
+    const recognitionLanguage = !openaiKey && !useScribe && asrLanguage === 'auto' ? language : asrLanguage;
+    const fastOptions = openAIOptions('fast', normalizeOpenAIModel(reportedFastModel), voiceConfig, openaiKey);
+    const slowOptions = openAIOptions('slow', normalizeOpenAIModel(reportedSlowModel), voiceConfig, openaiKey);
     const ttsOptions = elevenLabsOptions(ttsModel, voiceId, ttsLanguage, voiceConfig, elevenLabsKey);
     const traceId = meta.traceId || `agent_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
     const publish = async (type, data = {}) => {
@@ -451,20 +454,20 @@ export default defineAgent({
     const fastLlm = openaiKey
       ? new openai.responses.LLM(fastOptions)
       : new inference.LLM({
-        model: fastLlmModel,
+        model: reportedFastModel,
         // Keep the conversational lane on LiveKit's priority class and low
         // reasoning effort so the first spoken token is not held by deep work.
         inferenceClass: 'priority',
-        modelOptions: fastOptions.reasoning ? { reasoning_effort: fastOptions.reasoning.effort } : undefined,
+        modelOptions: inferenceOptions(fastOptions),
       });
     const slowLlm = openaiKey
       ? new openai.responses.LLM(slowOptions)
       : new inference.LLM({
-        model: slowLlmModel,
+        model: reportedSlowModel,
         // Speculative validation is useful, but it is never allowed to starve
         // the voice lane. LiveKit schedules this independent request as low.
         inferenceClass: env('LIVEKIT_SLOW_INFERENCE_CLASS', 'low'),
-        modelOptions: slowOptions.reasoning ? { reasoning_effort: slowOptions.reasoning.effort } : undefined,
+        modelOptions: inferenceOptions(slowOptions),
       });
     slowLlm.on('error', (event) => {
       publish('deep_error', { model: reportedSlowModel, code: event?.error?.message || 'slow_llm_error' }).catch(() => {});
@@ -626,7 +629,11 @@ export default defineAgent({
         noiseReductionType: noiseReduction === 'off' ? null : noiseReduction,
       });
     } else {
-      stt = new inference.STT({ model: reportedSttModel, language: asrLanguage === 'auto' ? undefined : asrLanguage, sampleRate: 24000 });
+      stt = new inference.STT({
+        model: reportedSttModel, language: recognitionLanguage, sampleRate: 24000,
+        modelOptions: { interim_results: true, punctuate: true, mip_opt_out: true,
+          ...(asrTerms.length ? { keyterm: asrTerms } : {}) },
+      });
     }
 
     const interruptionEnabled = voiceConfig.allowInterruption !== false && voiceConfig.bargeIn !== false;
@@ -672,7 +679,7 @@ export default defineAgent({
         role: 'user',
         isFinal: event.isFinal,
         itemId: event.itemId,
-        language: event.language || (asrLanguage === 'auto' ? undefined : asrLanguage),
+        language: event.language || (recognitionLanguage === 'auto' ? undefined : recognitionLanguage),
         asrModel: reportedSttModel,
         ...(firstTranscriptMs === null ? {} : { metrics: { asrMs: firstTranscriptMs } }),
       });
@@ -757,9 +764,7 @@ export default defineAgent({
       }
     });
     session.on(voice.AgentSessionEventTypes.Error, (event) => {
-      const error = event.error || {};
-      const code = [error.message, error.name, error.statusCode, error.code].filter(Boolean).join(' ') || 'agent_error';
-      publish('error', { code });
+      void publish('error', agentFailure(event.error));
     });
     session.on(voice.AgentSessionEventTypes.Close, (event) => {
       agent.replyAudio?.close();
@@ -768,10 +773,13 @@ export default defineAgent({
       publish('ended', { reason: event.reason || 'agent_closed' });
     });
 
+    const greeting = ({ zh: scenario.greetingText, en: scenario.greetingEn, ar: scenario.greetingAr })[language.split('-')[0].toLowerCase()];
+    // Per-call audio only. Prepare the exact opening line during the room
+    // handshake, but play it via session.say after joining, with barge-in.
+    if (greeting) agent.replyAudio?.warm(greeting);
     await ctx.connect();
     await session.start({ agent, room: ctx.room, record: { audio: false, traces: true, logs: true, transcript: true, redaction: true } });
-    agent.replyAudio?.warm(initialReplyText(meta.scenario, language));
-    await publish('agent_joined', {
+    void publish('agent_joined', {
       agentModel: reportedFastModel,
       fastModel: reportedFastModel,
       slowModel: reportedSlowModel,
@@ -785,7 +793,7 @@ export default defineAgent({
       language,
       voiceConfig: {
         ...voiceConfig,
-        asrLanguage,
+        asrLanguage: recognitionLanguage,
         ttsLanguage,
         asrNoiseReductionType: openaiKey && !useScribe ? noiseReduction : undefined,
         allowInterruption: interruptionEnabled,
@@ -799,9 +807,11 @@ export default defineAgent({
       },
     });
     maxCallTimer = setTimeout(() => session.shutdown({ drain: false, reason: 'max_call_time' }), bounded(voiceConfig.maxCallTime, 1800, 30, 7200) * 1000);
-    const greeting = ({ zh: scenario.greetingText, en: scenario.greetingEn, ar: scenario.greetingAr })[language.split('-')[0].toLowerCase()];
-    if (greeting) session.say(greeting, { addToChatCtx: true });
-    else session.generateReply({ instructions: `Deliver this greeting naturally in ${language}: ${scenario.greetingEn}`, toolChoice: 'none' });
+    if (greeting) {
+      await agent.replyAudio?.waitForOpening(greeting);
+      session.say(greeting, { addToChatCtx: true });
+      agent.replyAudio?.warm(initialReplyText(meta.scenario, language));
+    } else session.generateReply({ instructions: `Deliver this greeting naturally in ${language}: ${scenario.greetingEn}`, toolChoice: 'none' });
   },
 });
 
