@@ -25,20 +25,19 @@ import { COMPANION_ACTIONS, createCompanionSandbox } from './companion/sandbox.j
 import { companionConfig } from './companion/config.js';
 import { callError, callProgress, joinRoom, openCallInputs, prepareVoice, startClock, warmSignaling, watchFirstSound } from './voice-runtime.js';
 import { confirmVoiceModels, effectiveModels, modelChoices } from './voice-models.js';
-import { speechModel, dialogueModels, dialogueName } from '../runtime/agent/voice-profile.mjs';
+import { speechModel, astra, dialogueName } from '../runtime/agent/voice-profile.mjs';
 
 const app = document.querySelector('#app');
 const githubUrl = 'https://github.com/Flappylz';
 const email = '760871196@qq.com';
 
-const state = { modeId: 'discovery', status: 'draft', score: 0, input: '', response: '', deliveryChecks: [], deliverySummary: '', voiceScenario: 'carrier', voiceInput: '', voiceStatus: 'sandbox', voiceCallStatus: 'idle', voiceMuted: false, voiceSubtitleVisible: true, voiceStep: 0, voiceMessages: [], voiceConversation: [], voiceLogs: [], voiceLogQuery: '', voiceLogScope: 'all', voiceTraceStatus: 'not loaded', voiceTraceEvents: [], voiceTraceWriteQueue: Promise.resolve(), voiceLanguage: 'zh', voiceVoice: 'default', voiceInteractionType: 'voice_call', voiceModel: 'eleven_flash_v2_5', voiceModelSource: 'openai_direct', voiceAgentModel: 'openai/gpt-6.1-sol', voiceFastModel: 'openai/gpt-6.1-sol', voiceSlowModel: 'openai/gpt-6.1-sol', voiceSlowStatus: 'idle', voiceQualityPath: 'fast voice → slow validation', voiceAsrModel: 'openai/gpt-live-transcribe', voiceAsrFallback: false, voiceRecognition: null, voiceRecognitionActive: false, voiceVad: 'silero_vad', voiceNoiseReduction: true, voiceAllowInterruption: true, voiceSilenceStrategy: false, voiceHangupStrategy: false, voiceVoiceprintRecognition: false, voiceGenderRecognition: false, voiceAddresseeAwareFiltering: false, voiceStartWithVoiceCall: false, voiceUserMessagePosition: 'right', voiceSessionRelevanceRejection: false, voiceMaxCallTime: 1800, voiceTone: 'neutral', voicePitch: 1, voiceEmotion: 'neutral', voiceStability: 0.5, voiceSimilarity: 0.75, voiceStyle: 0.2, voiceSpeed: 1, voiceVolume: 1, voicePreviewText: '请试听当前的 ElevenLabs 语音配置。', voiceOutputFormat: 'mp3_44100_128', voiceChunkSchedule: '50,120,160,290', voiceBargeIn: 'server_vad', voicePartial: '', voiceTtsText: '', voiceTtsPartial: '', voiceAmplitude: 0, voiceAudioContext: null, voiceAnalyserSources: [], voiceWaveFrame: null, voiceInsights: { emotion: '未启用', age: '未启用', gender: '未启用', confidence: null }, runtimeMode: 'sandbox', voiceApiState: 'sandbox / simulated', voiceLatency: { asr: null, intent: null, kb: null, slow: null, tts: null, e2e: null, interrupt: null }, voiceMetrics: { rtt: null, jitter: null, packetLoss: null, interrupt: null }, voiceSession: null, voiceRoom: null, voiceLocalTrack: null, voiceEventSocket: null, voiceTtsSocket: null, voiceAudio: null, voiceStatsTimer: null, voiceOutboundInit: false, events: [
+const state = { modeId: 'discovery', status: 'draft', score: 0, input: '', response: '', deliveryChecks: [], deliverySummary: '', voiceScenario: 'carrier', voiceInput: '', voiceStatus: 'sandbox', voiceCallStatus: 'idle', voiceMuted: false, voiceSubtitleVisible: true, voiceStep: 0, voiceMessages: [], voiceConversation: [], voiceLogs: [], voiceLogQuery: '', voiceLogScope: 'all', voiceTraceStatus: 'not loaded', voiceTraceEvents: [], voiceTraceWriteQueue: Promise.resolve(), voiceLanguage: 'zh', voiceVoice: 'default', voiceInteractionType: 'voice_call', voiceModel: 'eleven_flash_v2_5', voiceModelSource: 'LiveKit Inference', voiceAgentModel: astra, voiceFastModel: astra, voiceSlowModel: astra, voiceSlowStatus: 'idle', voiceQualityPath: 'fast voice → slow validation', voiceAsrModel: speechModel, voiceAsrFallback: false, voiceRecognition: null, voiceRecognitionActive: false, voiceVad: 'silero_vad', voiceNoiseReduction: true, voiceAllowInterruption: true, voiceSilenceStrategy: false, voiceHangupStrategy: false, voiceVoiceprintRecognition: false, voiceGenderRecognition: false, voiceAddresseeAwareFiltering: false, voiceStartWithVoiceCall: false, voiceUserMessagePosition: 'right', voiceSessionRelevanceRejection: false, voiceMaxCallTime: 1800, voiceTone: 'neutral', voicePitch: 1, voiceEmotion: 'neutral', voiceStability: 0.5, voiceSimilarity: 0.75, voiceStyle: 0.2, voiceSpeed: 1, voiceVolume: 1, voicePreviewText: '请试听当前的 ElevenLabs 语音配置。', voiceOutputFormat: 'mp3_44100_128', voiceChunkSchedule: '50,120,160,290', voiceBargeIn: 'server_vad', voicePartial: '', voiceTtsText: '', voiceTtsPartial: '', voiceAmplitude: 0, voiceAudioContext: null, voiceAnalyserSources: [], voiceWaveFrame: null, voiceInsights: { emotion: '未启用', age: '未启用', gender: '未启用', confidence: null }, runtimeMode: 'sandbox', voiceApiState: 'sandbox / simulated', voiceLatency: { asr: null, intent: null, kb: null, slow: null, tts: null, e2e: null, interrupt: null }, voiceMetrics: { rtt: null, jitter: null, packetLoss: null, interrupt: null }, voiceSession: null, voiceRoom: null, voiceLocalTrack: null, voiceEventSocket: null, voiceTtsSocket: null, voiceAudio: null, voiceStatsTimer: null, voiceOutboundInit: false, events: [
   { time: '09:41:03', label: 'workspace initialized', tone: 'quiet' },
   { time: '09:41:11', label: 'agent schema loaded', tone: 'cyan' }
 ] };
 
-const defaultDialogueModel = dialogueModels[0];
 const demoPreferences = {
-  language: 'zh', voiceId: 'EXAVITQu4vr4xnSDxMaL', fastModel: defaultDialogueModel, slowModel: defaultDialogueModel,
+  language: 'zh', voiceId: 'EXAVITQu4vr4xnSDxMaL', fastModel: astra, slowModel: astra,
   asrModel: speechModel, ttsModel: 'eleven_flash_v2_5',
   voiceConfig: {
     ...newVoiceSettings, groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
@@ -54,6 +53,7 @@ let pausedText;
 let micPublished = false;
 let micPending = false;
 let playbackBlocked = false;
+let playbackRecovery = 'idle';
 let traceQuery = 0;
 let callClock;
 let demoCallStartedAt = 0;
@@ -146,6 +146,7 @@ function resetDemoCall() {
   micPublished = false;
   micPending = false;
   playbackBlocked = false;
+  playbackRecovery = 'idle';
   traceQuery++;
   window.clearTimeout(agentJoinTimeout);
   agentJoinTimeout = null;
@@ -1089,11 +1090,11 @@ function voiceScenarioView(id) {
           <button type="button" class="call-action voice-settings-trigger" data-open-voice-settings aria-haspopup="dialog"${probingRuntime ? ' disabled' : ''}>${icon('tune')}语音设置</button>
         </div>
         ${playbackBlocked && callActive ? `<div class="audio-rescue" role="status">
-          <p>浏览器暂时没有播放通话声音。你可以手动开启声音，也可以看字幕。</p>
-          <button class="button" type="button" data-resume-call>${icon('speaker',16)}开启通话声音</button>
+          <p>${playbackRecovery === 'retry' ? '请允许浏览器播放声音，然后重试。' : '浏览器暂时没有播放通话声音。你可以手动开启声音，也可以看字幕。'}</p>
+          <button class="button" type="button" data-resume-call${playbackRecovery === 'pending' ? ' disabled' : ''}>${icon('speaker',16)}${playbackRecovery === 'retry' ? '重试' : '开启通话声音'}</button>
         </div>` : ''}
         <p class="mic-hint">${esc(micStatus)}</p>
-        ${!callActive && state.voiceCallStatus !== 'ended' ? '<p class="call-privacy">通话使用 LiveKit 传输声音、Nova-3 识别语音、GPT 生成回答、ElevenLabs 合成声音。请勿提供真实账号或验证码。</p>' : ''}
+        ${!callActive && state.voiceCallStatus !== 'ended' ? '<p class="call-privacy">LiveKit 传输声音，Nova-3 转写，' + fastDisplay + ' 生成回答，ElevenLabs 朗读。' + (fastModel === astra ? 'GPT 受限时改用 DeepSeek V4.1 Flash。' : slowModel === astra ? 'GPT-6.3 Astra 参与核验。' : '') + '请勿提供真实账号或验证码。</p>' : ''}
         ${liveCaption}
       </section>
       ${observation}
@@ -1193,6 +1194,7 @@ async function finishVoiceCall(reason, update = true) {
   demoCallEndedAt = Date.now();
   micPublished = micPending = false;
   playbackBlocked = false;
+  playbackRecovery = 'idle';
   state.voiceLocalTrack?.stop();
   state.voiceLocalTrack = null;
   const room = state.voiceRoom;
@@ -1477,6 +1479,7 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
     if (state.voiceRoom !== room || attempt !== callAttempt) return;
     playbackBlocked = !room.canPlaybackAudio;
+    if (!playbackBlocked) playbackRecovery = 'idle';
     render(true);
   });
   function attachRemote(track) {
@@ -1844,7 +1847,8 @@ function bindVoiceEvents() {
   app.querySelector('[data-resume-call]')?.addEventListener('click', async event => {
     const room = state.voiceRoom;
     const button = event.currentTarget;
-    if (!room || button.disabled) return;
+    if (!room || button.disabled || playbackRecovery === 'pending') return;
+    playbackRecovery = 'pending';
     button.disabled = true;
     ensureVoiceAudioContext();
     try {
@@ -1855,9 +1859,9 @@ function bindVoiceEvents() {
       if (state.voiceRoom !== room) return;
       playbackBlocked = true;
     }
+    playbackRecovery = playbackBlocked ? 'retry' : 'idle';
     render(true);
     const retry = app.querySelector('[data-resume-call]');
-    if (retry) retry.previousElementSibling.textContent = '请允许浏览器播放声音，然后重试。';
     (retry || app.querySelector('[data-voice-captions]'))?.focus({preventScroll:true});
   });
   const mute = document.querySelector('[data-voice-mute]');
