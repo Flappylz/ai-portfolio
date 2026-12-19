@@ -13,10 +13,13 @@ import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
 import { groundedReply, initialReplyText, isChineseLeadIn } from './grounded-replies.mjs';
 import { CallModels, DialogueLLM } from './dialogue-routing.mjs';
-import { agentFailure, astra, flash, inferenceOptions, modelMethod, speechModel } from './voice-profile.mjs';
+import { agentFailure, astra, flash, directFlash, inferenceOptions, modelMethod, speechModel } from './voice-profile.mjs';
 import { ReplyAudioCache } from './reply-audio-cache.mjs';
 
+import { companionMethod, companionProfile, companionMetadata, companionControls } from './companion-profile.mjs';
+
 const SCENARIOS = {
+  companion: companionProfile,
   carrier: {
     direction: 'inbound',
     greetingText: '你好，我是小岚。你想问宽带套餐、查账单，还是家里断网了？',
@@ -355,7 +358,8 @@ export default defineAgent({
     });
   },
   entry: async (ctx) => {
-    const meta = decodeMetadata(ctx);
+    const meta = companionMetadata(decodeMetadata(ctx));
+    const isCompanion = meta.scenario === 'companion';
     const scenario = scenarioFor(meta);
     const language = languageCode(meta.language, 'zh');
     const voiceConfig = meta.voiceConfig || {};
@@ -409,7 +413,7 @@ export default defineAgent({
     const customSystemPrompt = typeof voiceConfig.systemPrompt === 'string'
       ? voiceConfig.systemPrompt.trim().slice(0, 8000)
       : '';
-    const baseInstructions = [
+    const baseInstructions = isCompanion ? scenario.knowledge : [
         customSystemPrompt,
         '你是语音助手。先听清对方在问什么，再像平常通电话那样简短回答。留出停顿，方便对方接话。',
         useGroundedFastPath
@@ -435,7 +439,7 @@ export default defineAgent({
 
     const agent = new StreamingTranscriptAgent({
       instructions: baseInstructions,
-      tools: [createKnowledgeTool(scenario, publish, slowLane), createHandoffTool(publish)],
+      tools: isCompanion ? [] : [createKnowledgeTool(scenario, publish, slowLane), createHandoffTool(publish)],
       useTtsAlignedTranscript: voiceConfig.preferredAlignment === 'normalized' && !/^eleven_v[34]/.test(ttsModel),
     }, publish, ground, language);
 
@@ -458,7 +462,7 @@ export default defineAgent({
         if (providerFor(model) === 'deepseek') {
           // Optional independent billing. Never use the OpenAI credential at this endpoint.
           return {
-            client: openai.LLM.withDeepSeek({ apiKey: deepseekKey, model: model.split('/')[1] }),
+            client: openai.LLM.withDeepSeek({ apiKey: deepseekKey, model: directFlash }),
             settings: { ...settings, extraKwargs: modelOptions },
           };
         }
@@ -585,10 +589,10 @@ export default defineAgent({
         language: ttsLanguage === 'auto' ? language : ttsLanguage,
         modelOptions: { speed: bounded(voiceConfig.speed, 1, 0.7, 1.2) },
       });
-    if (useGroundedFastPath && tts instanceof elevenlabs.TTS) {
+    if ((isCompanion || useGroundedFastPath) && tts instanceof elevenlabs.TTS) {
       // Warm the stream connection alongside room setup without sending audio.
       void tts.currentConnection().catch(() => {});
-      if (voiceConfig.preferredAlignment !== 'normalized') agent.replyAudio = new ReplyAudioCache(tts);
+      if (!isCompanion && voiceConfig.preferredAlignment !== 'normalized') agent.replyAudio = new ReplyAudioCache(tts);
     }
     const vad = ctx.proc.userData.vad;
     vad.updateOptions({
@@ -787,11 +791,18 @@ export default defineAgent({
       const accepted = models.configure(invocation);
       return JSON.stringify(accepted ? modelReport() : null);
     });
-    await session.start({ agent, room: ctx.room, record: { audio: false, traces: true, logs: true, transcript: true, redaction: true } });
+    await session.start({
+      agent, room: ctx.room,
+      ...(isCompanion ? { inputOptions: { textEnabled: false, participantIdentity: 'visitor-' + meta.sessionId.slice(0, 8) } } : {}),
+      record: isCompanion ? false : { audio: false, traces: true, logs: true, transcript: true, redaction: true },
+    });
+    if (isCompanion) {
+      ctx.room.localParticipant.registerRpcMethod(companionMethod, companionControls(meta.sessionId, session));
+    }
     void publish('agent_joined', {
       agentModel: fastLlm.model,
       ...modelReport(),
-      routing: 'fast_voice+slow_validation',
+      routing: isCompanion ? 'companion' : 'fast_voice+slow_validation',
       groundedFastPath: useGroundedFastPath,
       asrModel: reportedSttModel,
       ttsModel: tts.model,
@@ -814,6 +825,8 @@ export default defineAgent({
       },
     });
     maxCallTimer = setTimeout(() => session.shutdown({ drain: false, reason: 'max_call_time' }), bounded(voiceConfig.maxCallTime, 1800, 30, 7200) * 1000);
+    // A typed first turn must never compete with an automatic welcome.
+    if (isCompanion) return;
     if (greeting) {
       await agent.replyAudio?.waitForOpening(greeting);
       session.say(greeting, { addToChatCtx: true });

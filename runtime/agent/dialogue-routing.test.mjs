@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ChatContext, initializeLogger, llm } from '@livekit/agents';
-import { astra, flash } from './voice-profile.mjs';
+import { astra, flash, directFlash } from './voice-profile.mjs';
 import { CallModels, DialogueLLM, quotaFailure } from './dialogue-routing.mjs';
 
 initializeLogger({ pretty: false, level: 'silent' });
+test('Flash has different model identifiers at DeepSeek and at LiveKit Inference', () => {
+  assert.equal(directFlash, 'deepseek-flash');
+  assert.equal(flash, 'deepseek-ai/deepseek-v4.1-flash');
+  assert.notEqual(directFlash, flash.split('/')[1]);
+});
 const sessionId = 'aa998877-1234';
 const visitor = 'visitor-aa998877';
 const createCtx = () => {

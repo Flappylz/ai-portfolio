@@ -2,6 +2,8 @@
 export const speechModel = 'deepgram/nova-3';
 export const astra = 'openai/gpt-6.3-astra';
 export const flash = 'deepseek-ai/deepseek-v4.1-flash';
+// DeepSeek's API uses a different alias than the fully qualified LiveKit ID.
+export const directFlash = 'deepseek-flash';
 export const dialogueModels = [astra, flash];
 export const modelMethod = 'portfolio.voice.models.v1';
 
