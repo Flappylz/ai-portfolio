@@ -11,6 +11,7 @@ import {
 import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
+import { rounds as coachRounds } from './football-rounds.mjs';
 import { groundedReply, initialReplyText, isChineseLeadIn } from './grounded-replies.mjs';
 import { CallModels, DialogueLLM } from './dialogue-routing.mjs';
 import { agentFailure, astra, flash, directFlash, inferenceOptions, modelMethod, speechModel } from './voice-profile.mjs';
@@ -34,7 +35,9 @@ const SCENARIOS = {
     greetingEn: 'Hi, it’s Coach Leo. I’ve got five quick questions about how you play football. Is now a good time to try them?',
     greetingAr: 'مرحبًا، أنا مدرب كرة القدم ليو. لدي خمسة أسئلة قصيرة عن أسلوبك في اللعب. هل يناسبك أن نبدأ الآن؟',
     greeting: '教练 Leo 邀请对方做五道球场情境题。先征得同意，再开始第一题。一次只问一道题。',
-    knowledge: '你是虚构的足球教练 Leo。先确认对方愿意参加，再问五道球场情境题。每题只记一次明确的选择，听不清就追问，拒绝时停止。答完五题后，根据每种选择出现的次数解释球风，分为团队协作型、稳健防守型、主动进攻型、冷静决策型。最高分并列时说明两种风格。测试仅供娱乐，不能用来判断性格，不模仿真实球员。',
+    knowledge: '你是虚构的足球教练 Leo。先确认对方愿意参加，再问五道球场情境题。每题只记一次明确的选择，听不清就追问，拒绝时停止。答完五题后，根据每种选择出现的次数解释球风，分为团队协作型、稳健防守型、主动进攻型、冷静决策型。最高分并列时说明两种风格。测试仅供娱乐，不能用来判断性格，不模仿真实球员。' +
+      '画面和问题逐一对应，严格按以下顺序提问，不能临时编题。' +
+      coachRounds.map(round => round.question).join('') + '报告出来后，结合对方实际选择回答追问，不再出题。',
   },
 };
 
@@ -53,7 +56,7 @@ const ELEVENLABS_TTS_MODELS = [
 ];
 const SCENARIO_DEFAULT_VOICES = {
   carrier: 'EXAVITQu4vr4xnSDxMaL',
-  football: 'CwhRBWXzGAHq8TQ4Fs17'
+  football: 'XAV9ErNepIMDFPmlJ3pQ'
 };
 const TTS_ENCODINGS = ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_32', 'mp3_44100_64', 'mp3_44100_96', 'mp3_44100_128', 'mp3_44100_192'];
 

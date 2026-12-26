@@ -1,3 +1,5 @@
+import { footballAction, footballLane, footballLanes, rounds } from './football-rounds.mjs';
+
 // These are public demonstration rules. They never disclose account, fare, or live flight data.
 const carrierRules = [
   {
@@ -19,35 +21,20 @@ const carrierRules = [
 
 const requestLiveData = /(?:帮我|给我|现在|实时).{0,8}(?:办理|下单|退票|改签|查询订单)|(?:我的|这张|这班).{0,8}(?:订单号|票号|库存|余额)|人工客服|转人工|投诉|不对|你错了/;
 const singleTopic = /另外|顺便|同时|还有一个|以及.{0,10}(?:退|改|账单|故障|托运)/;
-const footballLanes = [
-  { id: 'team', matches: /队友|配合|传球|分球|协作|跑位|沟通/, label: '团队协作型', approach: '和队友配合' },
-  { id: 'defense', matches: /回防|回房|盯防|盯人|协防|防守|稳住|保护/, label: '稳健防守型', approach: '优先防守' },
-  { id: 'attack', matches: /射门|进攻|突破|反击|反抢|带球|直接打|前插/, label: '主动进攻型', approach: '主动出击' },
-  { id: 'pressure', matches: /冷静|不慌|控制节奏|扛住|坚持|保持节奏|抗压/, label: '冷静决策型', approach: '先稳住节奏' },
-];
-const questions = [
-  '第一题，球刚被对手抢走，你会先回防、就地反抢，还是和队友沟通？',
-  '第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？',
-  '第三题，对手压上来逼抢。你会先稳住防线、向前突破，还是控制节奏？',
-  '第四题，比赛还剩几分钟，你们领先一球。你会继续进攻，还是稳住比分？',
-  '第五题，刚才你错过了一次绝佳的射门机会。接下来你会怎么做？',
-];
-const consent = /^(?:(?:你好|您好)[，,。！!\s]*)?(?:好(?:啊|的|呀)?|可以|方便|愿意|开始吧|没问题|行)[。！!，,\s]*$/;
-const refusal = /不方便|没有时间|不想答|不参加|不愿意|先挂了|下次再说/;
-
-function footballChoice(text) {
-  // A rejected alternative such as “不传球，自己射门” is not the player's choice.
-  return text.replace(/(?:不|没)(?:想|要|会|选|打算)?(?:自己|先|给队友|和队友)?(?:传球|分球|回防|射门|突破|进攻|防守|配合|反抢|带球|沟通)/g, '');
+// ASR returns both "没问题" and "没有问题", sometimes split by punctuation.
+function consents(word) {
+  const yes = /^(?:好|行|可以|方便|愿意|有空|有时间|准备好了?|没(?:有)?(?:啥|什么)?问题|没事|没关系|没毛病|开[始踢](?:测试|答题)?|你问|您问|问我|问|来|来试试|试试|是的|对|当然|ok|yes)[呀啊吧呢了的]*$/i;
+  let rest = word;
+  for (let i = 0; i < 6; i++) {
+    if (yes.test(rest)) return true;
+    const next = rest.replace(/^(?:你好|您好|教练|嗯+|啊|那就|那|好|当然|现在|我|是的|对|完全|可以|方便|行|愿意|有空|随时|已经)(?:的|啊|吧|呀)?/, '');
+    if (!next || rest === next) return false;
+    rest = next;
+  }
+  return false;
 }
 
-function footballMatches(text) {
-  const choice = footballChoice(text);
-  return footballLanes.filter(lane => lane.matches.test(choice));
-}
-
-export function footballLane(text) {
-  return footballMatches(text)[0];
-}
+const refusal = /不方便|没(?:有)?时间|没空|不想答|不参加|不愿意|先挂了|下次再说|改天再|不测了|不想测|不玩了|结束测试|退出测试|先到这里|先不(?:测|玩|答|参加)|别问了|^不了[吧啊]?[，。!！,]*$/;
 
 // Respond to the move the player chose. Save generalisations for the final result.
 function footballRecap(text, lane) {
@@ -71,31 +58,58 @@ function footballRecap(text, lane) {
 }
 
 function footballReply(turns) {
-  const latest = turns.at(-1)?.trim() || '';
-  if (refusal.test(latest)) return { id: 'football.declined', text: '好，今天就到这里。下次有空再聊！' };
-  const current = footballLane(latest);
-  const answers = turns.map(footballLane).filter(Boolean);
-  if (!current) {
-    return !answers.length && consent.test(latest) ? { id: 'football.consent', text: questions[0] } : null;
-  }
-  if (answers.length < questions.length) {
-    const matched = footballMatches(latest);
-    const summary = matched.some((lane) => lane.id === 'team') && matched.some((lane) => lane.id === 'defense')
-      ? '你会和队友一起防守。'
-      : footballRecap(footballChoice(latest), current);
-    return { id: 'football.round_' + answers.length, text: summary + questions[answers.length] };
-  }
-  if (answers.length === questions.length) {
-    const counts = new Map(footballLanes.map((lane) => [lane.id, 0]));
-    for (const lane of answers) counts.set(lane.id, counts.get(lane.id) + 1);
-    const ranking = [...footballLanes].sort((a, b) => counts.get(b.id) - counts.get(a.id));
-    const winner = ranking[0];
-    if (counts.get(winner.id) === counts.get(ranking[1].id)) {
-      return { id: 'football.result', text: `五道题里，你有 ${counts.get(winner.id)} 次选择${winner.approach}，也有 ${counts.get(ranking[1].id)} 次选择${ranking[1].approach}。你的球风属于「${winner.label}」和「${ranking[1].label}」的混合风格。` };
+  // Derive state from committed turns plus the current candidate. Recognition
+  // retries and speculative TTS calls must not consume turns or change scores.
+  const answers = [];
+  let started = false, moved = false, latestMove = '', agreed = false, declined = false;
+  for (const raw of turns) {
+    const text = raw.trim().normalize('NFKC');
+    if (!text) continue;
+    const word = text.replace(/[。,.!?、\s]/g, '');
+    moved = false;
+    agreed = consents(word);
+    if (refusal.test(text)) {
+      declined = true;
+      continue;
     }
-    return { id: 'football.result', text: `五道题里，你有 ${counts.get(winner.id)} 次选择${winner.approach}。从这几次选择看，你的球风偏「${winner.label}」。` };
+    if (answers.length === rounds.length || declined) continue;
+    if (agreed) {
+      started = true;
+      continue;
+    }
+    const { action } = footballAction(text, answers.length, true);
+    const lane = action && footballLane(action);
+    if (!lane) continue;
+    started = moved = true;
+    latestMove = action;
+    answers.push(lane);
   }
-  return null;
+  if (declined) return { id: 'football.declined', text: '好，今天就到这里。下次有空再聊！' };
+  if (!started) {
+    return { id: 'football.invite', text: '我是教练 Leo。我们用五个场景测球风，想试试就说「开始吧」，不方便也没关系。' };
+  }
+  if (!answers.length && agreed) return { id: 'football.consent', text: rounds[0].question };
+  if (answers.length < rounds.length) {
+    const next = rounds[answers.length].question;
+    if (!moved) {
+      const prefix = /再说|重复|没听清|重来/.test(turns.at(-1)) ? '好，我再说一遍。' : '先不计分。选你最先会做的那个动作就好。';
+      return { id: 'football.retry_' + (answers.length + 1), text: prefix + next };
+    }
+    const lane = answers.at(-1);
+    const recap = lane.id === 'defense' && /回[防房].{0,6}[和跟]队友(?:沟通|商量)/.test(turns.at(-1))
+      ? '你会先回防，再跟队友沟通。' : footballRecap(latestMove, lane);
+    return { id: 'football.round_' + answers.length, text: recap + next };
+  }
+  // The generative coach can discuss the result, but never award a sixth point.
+  if (!moved) return null;
+  const counts = new Map(footballLanes.map((lane) => [lane.id, 0]));
+  for (const lane of answers) counts.set(lane.id, counts.get(lane.id) + 1);
+  const ranking = [...footballLanes].sort((a, b) => counts.get(b.id) - counts.get(a.id));
+  const winner = ranking[0];
+  if (counts.get(winner.id) === counts.get(ranking[1].id)) {
+    return { id: 'football.result', text: `五道题里，你有 ${counts.get(winner.id)} 次选择${winner.approach}，也有 ${counts.get(ranking[1].id)} 次选择${ranking[1].approach}。你的球风属于「${winner.label}」和「${ranking[1].label}」的混合风格。` };
+  }
+  return { id: 'football.result', text: `五道题里，你有 ${counts.get(winner.id)} 次选择${winner.approach}。从这几次选择看，你的球风偏「${winner.label}」。` };
 }
 
 // The caller can pause after a greeting or a lead-in. Keep listening and
@@ -107,8 +121,8 @@ export function isChineseLeadIn(text, language) {
 export function groundedReply({ scenario, language, turns }) {
   if (!/^zh(?:-|$)/i.test(language)) return null;
   const text = turns.at(-1)?.trim() || '';
+  if (scenario === 'football') return text && !isChineseLeadIn(text, language) ? footballReply(turns) : null;
   if (text.length < 2 || requestLiveData.test(text) || singleTopic.test(text)) return null;
-  if (scenario === 'football') return footballReply(turns);
   const rules = scenario === 'carrier' ? carrierRules : [];
   const hits = rules.filter((rule) => rule.matches.test(text));
   return hits.length === 1 ? { id: hits[0].id, text: hits[0].reply } : null;
@@ -117,6 +131,6 @@ export function groundedReply({ scenario, language, turns }) {
 export function initialReplyText(scenario, language) {
   if (!/^zh(?:-|$)/i.test(language)) return null;
   if (scenario === 'carrier') return carrierRules[0].reply;
-  if (scenario === 'football') return questions[0];
+  if (scenario === 'football') return rounds[0].question;
   return null;
 }

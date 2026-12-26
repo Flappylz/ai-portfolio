@@ -342,3 +342,33 @@ test('会话记录、模型标识和知识内容以文本显示', () => {
   assert.match(html, /费用 &amp; 时效/);
   assert.doesNotMatch(html, /<a>|<img>|<id>/);
 });
+
+test('五个镜头的 108 种选项顺序在按键、语音动作、口述序号下给出同一份报告', async () => {
+  const { plays } = await import('../src/football/scenes.js');
+  const { rounds } = await import('../runtime/agent/football-rounds.mjs');
+  const { nextCoachRound } = await import('../src/coach-match.js');
+  const { startTextDemo, submitTextTurn } = await import('../src/text-demo.js');
+  assert.equal(plays.length, 5);
+  assert.equal(new Set(plays.map(p => p.shot)).size, 5);
+  let count = 0;
+  function run(state, words, numbers, shown) {
+    if (shown === 6) { count++; return; }
+    const i = shown - 1;
+    assert.deepEqual(state.choices, rounds[i].choices);
+    for (const [index, { action }] of plays[i].moves.entries()) {
+      const typed = submitTextTurn('football', state, action);
+      const said = [...words, action];
+      const ordinal = [...numbers, '我选第' + '一二三'[index] + '个。'];
+      for (const turns of [said, ordinal]) {
+        const event = groundedReply({ scenario: 'football', language: 'zh', turns });
+        assert.equal(event.text, typed.text, turns.join('/'));
+        const next = nextCoachRound(shown, { type: 'knowledge_hit', code: event.id });
+        assert.equal(next, shown + 1);
+        if (next < 6) assert.ok(event.text.endsWith(rounds[next - 1].question));
+      }
+      run(typed, said, ordinal, shown + 1);
+    }
+  }
+  run(startTextDemo('football'), ['没有问题。'], ['好。'], 1);
+  assert.equal(count, 108);
+});
