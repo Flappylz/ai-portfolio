@@ -1,7 +1,7 @@
 import clips from './clips.json' with { type: 'json' };
 import { asset } from '../template.js';
 
-// Each sample in a clip contains a full portrait and six alternate mouth
+// Each sample in a clip contains a full portrait and eight lower-face
 // shapes for the same head pose. H.264 has no B frames and one IDR per second.
 // Keep compressed bytes, not hundreds of decoded textures, between actions.
 export class ClipBank {
@@ -51,7 +51,7 @@ class FrameQueue {
       error: () => { if (!this.closed) fail(); },
     });
     this.decoder.configure({ codec: 'avc1.' + profile, description,
-      codedWidth: 1024, codedHeight: 512, optimizeForLatency: true });
+      codedWidth: 1408, codedHeight: 1024, optimizeForLatency: true });
     this.fill(0);
   }
 
@@ -95,8 +95,11 @@ class FrameQueue {
 // WebCodecs is unavailable on some mobile browsers and non-secure previews.
 // The native path still draws from a decoded frame, never a CSS animation.
 class NativeFrames {
-  constructor(info, fail) {
+  constructor(info, fail, present) {
     this.info = info;
+    this.present = present;
+    this.generation = 0;
+    this.presentedIndex = this.serial = -1;
     const player = this.player = document.createElement('video');
     player.playsInline = player.muted = true;
     player.preload = 'auto';
@@ -106,35 +109,61 @@ class NativeFrames {
     this.fail = fail;
   }
   get ready() { return this.player.readyState >= 2; }
+  // Subscribe only while this clip is playing. Do not wait for a media
+  // clock bucket or a polling tick to consume a newly submitted picture.
+  watch() {
+    const video = this.player, generation = this.generation;
+    if (!video.requestVideoFrameCallback || !this.present) return;
+    const receive = (now, metadata) => {
+      if (generation !== this.generation) return;
+      schedule();
+      this.present(this, now, metadata);
+    };
+    const schedule = () => {
+      try { this.ticket = video.requestVideoFrameCallback(receive); }
+      catch { this.ticket = null; } // Keep the independent pull clock.
+    };
+    schedule();
+  }
   take(seconds, rate) {
     const video = this.player;
     if (video.paused && !video.ended && !this.playing) {
       this.playing = true;
-      void video.play().catch(() => { if (video.onerror) this.fail(); });
+      const generation = this.generation;
+      this.watch();
+      void video.play().catch(() => { if (generation === this.generation) this.fail(); });
     }
     if (video.playbackRate !== rate) video.playbackRate = rate;
     return video;
   }
-  get index() {
-    const stats = this.player.getVideoPlaybackQuality?.();
-    return stats ? stats.totalVideoFrames - stats.droppedVideoFrames : this.player.webkitDecodedFrameCount;
+  get ended() { return this.player.ended; }
+  get playhead() { return this.player.currentTime; }
+  // These clips are constant frame rate. Round the actual presentation
+  // timestamp (including truncated microseconds) to its calibration row.
+  sampleAt(mediaTime) {
+    const index = Number.isFinite(mediaTime) ? Math.round(mediaTime * this.info.fps)
+      : Math.floor(this.playhead * this.info.fps); // geometry estimate only
+    return Math.max(0, Math.min(this.info.lengths.length - 1, index));
   }
-  // Pull every tick on this path. Off-DOM media elements may only update
-  // their quality counters after a consumer actually requests the image.
-  get needsPull() { return true; }
-  pause() { this.player.pause(); this.playing = false; }
+  pause() {
+    this.generation++;
+    if (this.ticket != null) this.player.cancelVideoFrameCallback?.(this.ticket);
+    this.ticket = null;
+    this.playing = false;
+    this.player.pause();
+  }
   close() {
     this.player.onerror = null;
-    this.player.pause();
+    this.pause();
     URL.revokeObjectURL(this.player.src);
     this.player.removeAttribute('src');
     this.player.load();
   }
 }
 
-export function decodeClip(info, native, fail) {
+export function decodeClip(info, native, fail, present) {
   if (!native && globalThis.VideoDecoder && globalThis.EncodedVideoChunk) {
     try { return new FrameQueue(info, () => fail(true)); } catch { /* Try native decoder. */ }
   }
-  return new NativeFrames(info, () => fail(false));
+  return new NativeFrames(info, () => fail(false), present);
 }

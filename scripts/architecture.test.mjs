@@ -166,7 +166,7 @@ test('小关区分云端通话和本地渲染，交代模型选择、打断和�
   assert.deepEqual([call.key, motion.key], ['call', 'motion']);
   assert.match(copy(call), /LiveKit.*主动开麦.*Nova-3.*GPT-6\.3 Astra.*直连 DeepSeek V4\.1 Flash.*ElevenLabs/);
   assert.match(copy(call), /插话.*中止.*挂断.*停止采集.*退出房间/);
-  assert.match(copy(motion), /LivePortrait.*6 种口型.*Web Audio.*音量.*频谱.*逐帧混合.*停顿/);
+  assert.match(copy(motion), /LivePortrait.*9 段动作.*9 种口型.*Web Audio.*频谱.*双唇.*逐帧混合.*停顿.*打断/);
   assert.match(copy(motion), /估算口型.*音素.*无需建立通话/);
 });
 

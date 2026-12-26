@@ -1,5 +1,6 @@
 import { CaptionTrack } from './captions.js';
 import { openMicrophone, prepareCompanion, CompanionSession } from './session.js';
+import { warmSpeech } from './speech-motion.js';
 import { ReplyAudio } from './audio.js';
 import { Portrait } from './renderer.js';
 import { requestGesture } from './motion.js';
@@ -57,11 +58,15 @@ export function bindCompanionEvents(stage) {
     $('caption').hidden = !text;
   });
 
+  void warmSpeech();
   const portrait = new Portrait($('screen'), {
     signal,
     sample: () => {
       const shape = audio?.sample();
-      if (audio && !stopped) captions.sample(audio.context.currentTime, shape?.energy || 0);
+      if (audio && !stopped) {
+        if (shape && $('screen').dataset.driver !== audio.driver) $('screen').dataset.driver = audio.driver;
+        captions.sample(audio.context.currentTime, shape?.energy || 0);
+      }
       return shape;
     },
     onRate: fps => { $('rate').textContent = fps + ' 帧/秒'; },

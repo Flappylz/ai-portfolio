@@ -22,8 +22,8 @@ export function companionView(project, flow) {
     <div class="xm-layout">
       <div class="xm-portrait">
         <div class="xm-frame">
-          <img class="xm-poster" src="${asset('assets/xiaoguan/poster.webp')}" width="512" height="512" fetchpriority="high" alt="">
-          <canvas data-xm-screen width="512" height="512" role="img" aria-label="小关，跟着语音改变表情的 AI 数字人"></canvas>
+          <img class="xm-poster" src="${asset('assets/xiaoguan/poster.webp?v=hd1')}" width="768" height="1024" fetchpriority="high" alt="">
+          <canvas data-xm-screen width="768" height="1024" role="img" aria-label="小关，跟着语音改变表情的 AI 数字人"></canvas>
           <span class="xm-loading" aria-hidden="true">正在加载画面…</span>
           <p data-xm-caption hidden></p>
         </div>

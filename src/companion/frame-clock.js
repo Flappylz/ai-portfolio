@@ -33,7 +33,7 @@ export function frameClock(paint) {
     // An occasional frame in a throttled view is not a restored clock.
     if (worker && streak < 45) return;
     stopWorker();
-    alarm = setTimeout(fallback, 300);
+    alarm = setTimeout(fallback, 78);
     update();
   }
   return {

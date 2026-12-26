@@ -20,107 +20,20 @@ export function requestGesture(text) {
   }
 }
 
-const smooth = n => {
-  const t = Math.max(0, Math.min(1, n));
-  return t * t * (3 - 2 * t);
-};
-
-// Indices refer to the six alternate renders in the atlas. Negative means
-// the neutral face. Use adjacent poses so teeth stay sharp in transitions.
-export function lipShape({ open, round, wide, energy } = {}) {
-  if (!(energy > .04)) return [-1, -1, 0];
-  if (round > .23 && round > wide && round > .46 * energy) {
-    if (open < .2) return [-1, 4, smooth(Math.max(energy * 1.7, open / .2))];
-    return [4, 5, smooth((open - .2) / .46)];
-  }
-  if (wide > .21 && wide > .45 * energy && open < .58) {
-    if (open < .32) return [-1, 3, smooth(Math.max(energy * 1.55, open / .32))];
-    return [3, 1, smooth((open - .32) / .26)];
-  }
-  if (open < .26) return [-1, 0, smooth(open / .26)];
-  if (open < .61) return [0, 1, smooth((open - .26) / .35)];
-  return [1, 2, smooth((open - .61) / .39)];
-}
-
-// A tiny change in a formant can switch the pair returned by lipShape.
-// Fade in a distinct vowel only when it dominates, then smooth its weights
-// in time. Never blend video from a previous head pose.
-export function lipMixer() {
-  const target = new Float32Array(6);
-  const weights = new Float32Array(6);
-  let last;
-  function add([a, b, t], amount) {
-    if (a >= 0) target[a] += amount * (1 - t);
-    if (b >= 0) target[b] += amount * t;
-  }
-  return (pose, now) => {
-    if (!(pose?.energy > .04)) {
-      last = undefined;
-      return weights.fill(0);
-    }
-    const { open, energy, round = 0, wide = 0 } = pose;
-    const strength = Math.max(round, wide) - Math.max(.24, .47 * energy);
-    const vowel = smooth(strength / .22) * smooth(Math.abs(round - wide) / .16)
-      * (wide > round ? smooth((.58 - open) / .2) : 1);
-    target.fill(0);
-    if (vowel < 1) add(lipShape({ open, energy }), 1 - vowel);
-    if (vowel > 0) add(lipShape(pose), vowel);
-    const dt = last == null ? 1000 / 60 : Math.min(50, Math.max(0, now - last));
-    last = now;
-    const step = 1 - Math.exp(-dt / 36);
-    for (let i = 0; i < weights.length; i++) weights[i] += step * (target[i] - weights[i]);
-    return weights;
-  };
-}
-
 export function nextPose(state, last, step) {
   if (state === 'thinking' && last !== 'think') return 'think';
-  if (state === 'speaking' && last !== 'speak') return 'speak';
-  if (state === 'hearing' && last !== 'nod') return 'nod';
-  if (last === 'listen') return step % 4 === 1 ? 'rest' : 'speak';
+  if (state === 'speaking') {
+    if (last !== 'speak' && step % 7 !== 4) return 'speak';
+    // Change the timing of blinks and pauses during a long answer. Keep
+    // listening and resting head poses articulate throughout a sentence.
+    if (last !== 'rest' && [1, 3, 4].includes(step % 7)) return 'rest';
+    return last === 'listen' ? 'rest' : 'listen';
+  }
+  if (state === 'hearing' && last !== 'nod' && step % 3 !== 2) return 'nod';
+  if (last === 'listen') return step % 5 === 3 ? 'speak' : 'rest';
+  if (last === 'rest' && step % 7 === 2) return 'speak';
   return 'listen';
 }
 
-export function canvasPainter(canvas) {
-  const out = canvas.getContext('2d', { alpha: false });
-  const mix = lipMixer();
-  // All six atlas tiles start at portrait (128, 208). Restrict the feather
-  // to the lips, leaving the sides of the face and the jawline untouched.
-  const x = 190, y = 230, width = 148, height = 80;
-  const tile = document.createElement('canvas');
-  tile.width = width;
-  tile.height = height;
-  const patch = tile.getContext('2d');
-  const mask = document.createElement('canvas');
-  mask.width = tile.width;
-  mask.height = tile.height;
-  const brush = mask.getContext('2d');
-  brush.setTransform(width / 2, 0, 0, height / 2, width / 2, height / 2);
-  const edge = brush.createRadialGradient(0, 0, .62, 0, 0, 1);
-  edge.addColorStop(0, '#000');
-  edge.addColorStop(1, 'transparent');
-  brush.fillStyle = edge;
-  brush.fillRect(-1, -1, 2, 2);
-  return (frame, pose, now = performance.now()) => {
-    out.drawImage(frame, 0, 0, 512, 512, 0, 0, 512, 512);
-    const weights = mix(pose, now);
-    let total = 0;
-    patch.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < weights.length; i++) {
-      // Fade out weak remnants before skipping their video reads.
-      if (weights[i] <= .06) continue;
-      const amount = weights[i] * smooth((weights[i] - .06) / .09);
-      total += amount;
-      patch.globalAlpha = amount / total;
-      patch.drawImage(frame, 512 + (i % 2) * 256 + x - 128, Math.floor(i / 2) * 168 + y - 208,
-        width, height, 0, 0, width, height);
-    }
-    if (!total) return;
-    patch.globalAlpha = 1;
-    patch.globalCompositeOperation = 'destination-in';
-    patch.drawImage(mask, 0, 0);
-    out.globalAlpha = Math.min(1, total);
-    out.drawImage(tile, x, y);
-    out.globalAlpha = 1;
-  };
-}
+export { lipShape, lipMixer } from './jaw.js';
+export { canvasPainter } from './paint.js';

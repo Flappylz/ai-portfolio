@@ -20,7 +20,7 @@ export class Portrait {
       try { this.animate(now); } catch { this.recover(!this.native); }
     });
     document.addEventListener('visibilitychange', () => this.wake(), { signal });
-    signal.addEventListener('abort', () => this.release(), { once: true });
+    signal.addEventListener('abort', () => { this.release(); this.paint.close(); }, { once: true });
     void this.start();
   }
 
@@ -35,7 +35,7 @@ export class Portrait {
       // Only the visible portrait is critical. Defer the rest and avoid
       // downloading the entire repertoire on a metered connection.
       if (!navigator.connection?.saveData) {
-        for (const name of ['wink', 'nod', 'rest', 'speak', 'smile', 'think', 'no', 'closer']) {
+        for (const name of ['speak', 'rest', 'nod', 'wink', 'smile', 'think', 'no', 'closer']) {
           if (this.signal.aborted) return;
           await this.bank.load(name).catch(() => {});
         }
@@ -101,11 +101,94 @@ export class Portrait {
     const info = this.bank.ready.get(name) || this.bank.ready.get('listen');
     if (!info) return;
     this.next?.close();
-    this.next = decodeClip(info, this.native, retry => this.recover(retry));
+    this.next = decodeClip(info, this.native, retry => this.recover(retry),
+      (source, now, metadata) => this.videoFrame(source, now, metadata));
     this.preparedAt = performance.now();
   }
 
+  videoFrame(source, now, metadata) {
+    if (source !== this.current || this.paused || this.signal.aborted || document.hidden) return;
+    try { this.drawNative(performance.now(), source.player, metadata); }
+    catch { this.recover(false); }
+  }
+
+  // Only used while presentation callbacks are absent or have stalled.
+  // Measure an unchanged-by-lips area on the completed output. A duplicate
+  // paint, a clock tick or an advancing decoder counter earns no credit.
+  changedPixels(source) {
+    if (this.probe === null) return false;
+    try {
+      if (!this.probe) {
+        const tile = document.createElement('canvas');
+        tile.width = 80;
+        tile.height = 48;
+        this.probe = tile.getContext('2d', { willReadFrequently: true });
+        this.probe.imageSmoothingEnabled = false;
+      }
+      this.probe.drawImage(this.canvas, 144, 112, 480, 288, 0, 0, 80, 48);
+      const data = this.probe.getImageData(0, 0, 80, 48).data;
+      const last = source.pixels;
+      source.pixels = data;
+      if (last) {
+        let changes = 0;
+        for (let i = 1; i < data.length; i += 4) {
+          if (Math.abs(last[i] - data[i]) > 4 && ++changes >= 12) return true;
+        }
+      }
+    } catch { this.probe = null; } // Readback may be unavailable. Keep playing.
+    return false;
+  }
+
+  drawNative(now, frame, metadata) {
+    const source = this.current;
+    const { mediaTime, presentedFrames } = metadata || {};
+    const notified = Number.isFinite(mediaTime) && mediaTime >= 0 && Number.isFinite(presentedFrames);
+    const index = source.sampleAt(notified ? mediaTime : undefined);
+    const first = this.lastSample < 0;
+    // A display tick and a video callback often arrive in the same turn.
+    // A late callback must never replay an old calibration or earn credit
+    // for multiple pictures when presentedFrames jumps.
+    if (notified) {
+      if (index <= source.presentedIndex || presentedFrames <= source.serial) return;
+      source.presentedIndex = index;
+      source.serial = presentedFrames;
+    }
+    const gap = now - (source.notifiedAt ?? this.paintedAt);
+    if ((!first && gap >= 38) || source.ticket == null) source.pulling = true;
+    if (notified) {
+      source.streak = gap < 38 ? (source.streak || 0) + 1 : 0;
+      source.notifiedAt = now;
+    } else if (!first) {
+      // Some embedded views suppress video callbacks. Keep pulling from
+      // the element independently of currentTime and playback quality.
+      if (!source.pulling && now - this.paintedAt < 34) return;
+      if (now - this.paintedAt < 10) return;
+      source.pulling = true;
+    }
+    this.lastSample = index;
+    this.paintedAt = now;
+    this.wasSpeaking = this.paint(frame, this.sample(), now, source.info.name, index);
+    if (!this.canvas.dataset.live) this.canvas.dataset.live = 'true';
+    const changed = source.pulling ? this.changedPixels(source) : notified && index !== this.lastIndex;
+    if (changed) this.total++;
+    this.lastIndex = index;
+    // Return to the cheap path only after sustained callback recovery.
+    if (source.pulling && notified && source.streak >= 3) {
+      source.pulling = false;
+      source.pixels = null;
+    }
+  }
+
   animate(now) {
+    // Keep reporting during a stall. Never round a sub-30 result up to 30.
+    if (this.measured == null) {
+      this.measured = now;
+      this.base = this.total;
+    } else if (now - this.measured >= 2000) {
+      this.onRate(Math.floor(1000 * (this.total - this.base) / (now - this.measured)));
+      this.measured = now;
+      this.base = this.total;
+    }
     const delta = this.previous == null ? 0 : Math.min(.09, (now - this.previous) / 1000);
     this.previous = now;
     let speed = 1;
@@ -117,8 +200,11 @@ export class Portrait {
         if (!this.explicit && this.time < .12) this.time = this.current.info.duration;
         else speed = this.explicit ? 1.5 : Math.min(3, 1 + left * 2.75);
       }
-      this.time += delta * speed;
-      if (!this.next && left < .5) this.upcoming(this.want || nextPose(this.phase, this.current.info.name, this.step));
+      // Off-DOM video keeps moving during a blocked animation callback.
+      // Keep the next clip primed against the *media* clock as well.
+      this.time = this.current.ended ? this.current.info.duration :
+        Math.max(this.time + delta * speed, this.current.playhead || 0);
+      if (!this.next && this.current.info.duration - this.time < .6) this.upcoming(this.want || nextPose(this.phase, this.current.info.name, this.step));
     }
     if (this.next && !this.next.ready && now - this.preparedAt > 3200) return this.recover(!this.native);
     if ((!this.current || this.time >= this.current.info.duration) && this.next?.ready) {
@@ -129,6 +215,7 @@ export class Portrait {
       speed = 1;
       this.step++;
       this.lastIndex = -1;
+      this.lastSample = -1;
       this.explicit = Boolean(this.want);
       if (this.want) {
         this.pending = this.want = '';
@@ -139,27 +226,27 @@ export class Portrait {
     if (!this.current) return;
     const frame = this.current.take(this.time, speed);
     if (!frame) return;
+    if (this.current.player) return this.drawNative(now, frame);
+    const sample = this.current.sampleIndex ?? this.current.index;
+    // A high-refresh display may request the same decoded picture three
+    // times in a row. Sample the voice on the image clock, and refresh a
+    // stalled mouth at most every 34 ms while audio is still active.
+    const due = sample !== this.lastSample;
+    if (!due && now - this.paintedAt < 34) return;
     const shape = this.sample();
-    if (this.current.needsPull || this.lastIndex !== this.current.index || shape?.energy || this.wasSpeaking) {
-      this.paint(frame, shape);
+    if (due || shape?.energy || this.wasSpeaking) {
+      this.lastSample = sample;
+      this.paintedAt = now;
+      this.wasSpeaking = this.paint(frame, shape, now, this.current.info.name, sample);
     }
     const index = this.current.index;
     const changed = index != null && this.lastIndex !== index;
-    this.wasSpeaking = Boolean(shape?.energy);
     // Count only newly presented decoded frames. No credit for display
     // callbacks, lip-only redraws, dropped frames or a stalled decoder.
     if (changed) {
       this.lastIndex = index;
       this.total++;
       if (!this.canvas.dataset.live) this.canvas.dataset.live = 'true';
-      if (this.measured == null) {
-        this.measured = now;
-        this.base = this.total;
-      } else if (now - this.measured >= 2000) {
-        this.onRate(Math.round(1000 * (this.total - this.base) / (now - this.measured)));
-        this.measured = now;
-        this.base = this.total;
-      }
     }
   }
 }
