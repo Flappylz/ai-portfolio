@@ -2,14 +2,14 @@
 // Only the standard, signed inbound metadata goes to the room. No keys or chat
 // content go in the session request. User turns follow on the room connection.
 export const companionMethod = 'portfolio.companion.v1';
-export const companionPrompt = '你是小满，陪来访者进行一场轻松的中文对话。';
+export const companionPrompt = '你是小关，陪来访者进行一场轻松的中文对话。';
 export const companionVoice = '5eoK8NqMBsMdqUmImHNs';
 export const companionLimit = 180;
 export const maxMessage = 240;
 
 export const companionProfile = Object.freeze({
   direction: 'inbound',
-  greetingText: '嗨，我是小满。你今天过得怎么样？',
+  greetingText: '嗨，我是小关。你今天过得怎么样？',
   knowledge: [
     companionPrompt,
     '你是原创 AI 数字人。像老朋友一样称呼对方为“你”，不卖萌，不说客服套话，不自称真人。',
@@ -88,7 +88,7 @@ export function companionControls(sessionId, session, clock = Date.now) {
 // instructions. Hold only a possible direction, never the full answer.
 // Strip a small set of stage directions before both speech and captions.
 const openers = new Map([['（','）'], ['(',')'], ['【','】'], ['[',']'], ['*','*']]);
-const direction = /^(?:小满)?(?:轻轻地?|微微|使劲|缓缓地?|笑着|认真地?)?(?:点(?:了点|点|了|一下)?头|摇(?:了摇|摇|了|一下)?头|微笑|眨(?:了眨|眨|了|一下)?眼(?:睛)?|笑(?:了笑|了一下|着)|凑近(?:镜头)?|靠近(?:镜头)?|停顿|深呼吸)(?:一下|两下|一会儿|示意|中|了)?[。！!]?$/u;
+const direction = /^(?:小关)?(?:轻轻地?|微微|使劲|缓缓地?|笑着|认真地?)?(?:点(?:了点|点|了|一下)?头|摇(?:了摇|摇|了|一下)?头|微笑|眨(?:了眨|眨|了|一下)?眼(?:睛)?|笑(?:了笑|了一下|着)|凑近(?:镜头)?|靠近(?:镜头)?|停顿|深呼吸)(?:一下|两下|一会儿|示意|中|了)?[。！!]?$/u;
 
 export function spokenDialogue(source) {
   if (!source) return null;
