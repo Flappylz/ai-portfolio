@@ -107,7 +107,12 @@ export function parseIntent(input, context = {}) {
     const item = pick({ payment: /账务|核实|扣费|扣款|第一个/, card: /卡片|银行卡|第二个/, benefits: /活动|权益|优惠|第三个/ }, t)
     if (item) return { intent: 'ticket', item }
   }
-  if (/人工|真人|找客服|转客服|投诉|有问题|不是我|盗刷|有异议|不认识这笔/.test(t)) return just('human')
+  if (/人工|真人|找客服|转客服|投诉|有问题|有疑问|不是我|盗刷|有异议|不认识这笔/.test(t)) return just('human')
+  const promo = pick(offerHints, t) || (['offers','join','claim'].includes(previous) ? context.item : null)
+  if (has(offers, promo) && /怎么用|怎么参加|怎么报名|怎么[领拿]|规则|条件|有效期|几号|哪天|截止|什么时候结束|哪里能用|能省多少|能减多少|用在哪|在哪(?:里)?用|能参加|可以参加|能领|可以领|还有几天|什么时候到期|过期/.test(t) &&
+      !/还款|转账|积分|缴费|信用卡|哪(天|笔).*花|消费|交易记录/.test(t)) {
+    return { intent: 'offers', item: promo }
+  }
   if (/你能做什么|可以做什么|怎么用|有哪些功能|帮助|菜单|^(你好|嗨|hello|hi|在吗|谢谢|您好)[!,。?]*$/i.test(t)) return just('help')
   if (/通知|消息|提醒中心|站内信|未读/.test(t)) return just('notices')
   if (/回执|回单|办理记录|操作记录|工单/.test(t)) return just('receipts')
@@ -148,18 +153,27 @@ export function parseIntent(input, context = {}) {
   const limit = (previous === 'limits' && change) || (card !== 'credit' && /额度/.test(t) && (change || isDebit(card))) || /限额|转账额度|最多.*转|(?:以|能)转多少|转多少(?:钱)?[啊吗]?\?|还能转|上限/.test(t)
   const creditQuery = /账单日|还款日|几号还|欠|待还|应还|还多少|还款额|要还|还剩多少额度|最低还款|额度|可用信用|未出账|什么时候还/.test(t)
   const history = query && !/确认|帮我还|替我还|还清|还掉/.test(t)
-  if (ids && /给谁转的|转给谁|哪(?:个|张)卡扣|哪(?:个|张)卡付|什么时间|几点付的|什么时候扣|用什么付/.test(t)) {
+  if (ids && !period && /是谁扣的|谁扣的|在哪(?:里)?消费|交易时间|哪天付的|什么时候付的|给谁转的|转给谁|哪(?:个|张)卡扣|哪(?:个|张)卡付|什么时间|几点付的|什么时候扣|用什么付/.test(t)) {
     return { intent: 'detail', index: index || context.index || 1 }
   }
+  if (/多少张(?:银行)?卡|几张(?:银行)?卡/.test(t)) return action('cards')
+  if (/(?:是否|有没有|有没|是不是).{0,4}(?:冻结|解冻|锁住|锁卡)|(?:冻结|解冻|锁住)了?(?:吗|没|[?])/.test(t)) return action('cards', { card: card || context.card })
   if (/解冻|解除冻结|取消冻结|恢复使用|解锁/.test(t)) return action('unfreeze', { card: card || context.card })
   if (/冻结|锁卡|锁住|锁起来|停用/.test(t) && !/状态|是否|有没有|冻结了[吗么?]|已冻结|冻结的/.test(t)) return action('freeze', { card: card || context.card })
   if (/冻结了|冻结的|状态|是否冻结/.test(t)) return action('cards')
+  if (!period && /未出账|已出账/.test(t) && !/日|还款|还钱|额度/.test(t)) {
+    return { intent: 'bills', period: 'all', card: 'credit', cycle: t.includes('未出账') ? 'pending' : 'issued' }
+  }
   if (limit) {
     const setting = change || (amount !== undefined && !query && !/[吗么?？]/.test(t))
     return action(setting ? 'setLimit' : 'limits', { amount, card: card || (previous === 'limits' ? context.card : undefined) })
   }
   if (previous === 'limits' && amount !== undefined && !query && !/转|汇款|打款|还|付|交/.test(t)) return action('setLimit',{ amount, card: card || context.card })
   const feeTopic = /待缴|欠费|要交|要缴|要付|水电|没交|没缴|费用|生活缴费|缴费项目/.test(t)
+  const fee = product || (['utilities', 'pay'].includes(previous) && has(utilities, context.item) ? context.item : undefined)
+  if (!period && (fee || feeTopic) && /[交缴付充](?:过|了|清|完)?了?(?:吗|嘛|么|没有|没|[?])|(?:有没有|是否)(?:已经)?[缴交付充]|[交缴]没[交缴]/.test(t)) {
+    return action('utilities', { item: fee })
+  }
   if ((product || feeTopic) && !query && /多少|查|看一下|看看|欠|有没有|待缴|没交|没缴|缴费项目|要缴|要交|要付|还有|哪些|未缴/.test(t)) return action('utilities', { item: product })
   if (/最低还款.*多少|还款多少|几号还|还款时间|还款日期/.test(t)) return just('credit')
   if (/还(?:一下|掉|清|上|信用卡|款|钱|最低|全款|全额)|还[零一二两三四五六七八九十百千万\d]|全额还|帮我还/.test(t) &&
@@ -201,7 +215,7 @@ export function parseIntent(input, context = {}) {
     return action(draft.intent, { amount })
   }
   const exact = /[\d一二两三四五六七八九十百千万]+(?:元|块)/.test(t) && amount > 0
-  if (!period && !exact && (ids || /第.+笔|最近一笔|最后一笔|上一笔/.test(t)) && (/第.+笔|上一?笔|下一?笔|最近一笔|最后一笔|这笔|那笔|它是|在哪里付|用的哪张|哪张卡付|什么商户|怎么回事|详情|具体时间|几点|什么时候付|付给谁|哪一笔/.test(t) || t === '明细' || /^(?:看看|看下|查下)?最大(?:的)?一?笔/.test(t))) {
+  if (!period && !exact && (ids || /第.+笔|最近一笔|最后一笔|上一笔/.test(t)) && (/第.+笔|上一?笔|下一?笔|最近一笔|最后一笔|这笔|那笔|它是|在哪里付|用的哪张|哪张卡付|什么商户|怎么回事|详情|具体时间|几点|什么时候付|付给谁|哪一?笔/.test(t) || t === '明细' || /^(?:看看|看下|查下)?最大(?:的)?一?笔/.test(t))) {
     if (/最大/.test(t)) return { intent: 'detail', largest: true }
     return { intent: 'detail', index: /最后/.test(t) ? (ids?.length || 1) : /下一?笔/.test(t) ? (context.index || 1) + 1 : /上一?笔/.test(t) ? (context.index || 2) - 1 : index ?? context.index ?? 1 }
   }
@@ -209,9 +223,9 @@ export function parseIntent(input, context = {}) {
   const category = pick(labels, t)
   const keyword = contact || t.match(/海风咖啡|咖啡|地铁|出租车|电影|超市|山茶|书店|餐厅|电费|水费|燃气费|话费|酒店|利息|奖金|供电|水务|花店|灯塔/)?.[0]
   const compare = /对比上(?:个)?月|比上(?:个)?月|和上(?:个)?月比|跟上(?:个)?月比|两个月对比|环比|跟本月比|上月和本月|本月和上月/.test(t)
-  if (query || compare || exact || period || flow || category || keyword || /收支|账本|交易|账目|流水|最大|分析|统计|钱去哪|钱都去哪|明细|最近一笔/.test(t) || (filter && (refer || card || change))) {
+  if (query || compare || exact || period || flow || category || keyword || /查账(?!号|户)|收支|账本|交易|账目|流水|最大|分析|统计|钱去哪|钱都去哪|明细|最近一笔/.test(t) || (filter && (refer || card || change || /所有卡|全部卡/.test(t)))) {
     const follow = filter && !/全部账单|所有账单|不筛选|清空|重新|所有流水|最近的?交易/.test(t)
-      && (refer || period || category || flow || change || card || /最大|分析|统计|明细/.test(t))
+      && (refer || period || category || flow || change || card || /所有卡|全部卡|最大|分析|统计|明细/.test(t))
     const f = follow ? { ...filter } : {}
     if (category || keyword || /所有分类|全部类别/.test(t)) {
       delete f.keyword
@@ -223,6 +237,7 @@ export function parseIntent(input, context = {}) {
       delete f.keyword
     }
     if (/所有卡|全部卡|信用卡还款/.test(t)) delete f.card
+    if (period || compare || billCard && billCard !== 'credit' || !f.card) delete f.cycle
     if (/收支|全部类型/.test(t)) delete f.flow
     if (/最新|时间顺序/.test(t)) delete f.sort
     const rank = /最大|最高|最贵|哪.*笔.*最多|最多.*笔/.test(t)

@@ -1,0 +1,41 @@
+/* Keep the call controls and Leo visible while making room for each play.
+   The score and the clock sit outside the illustration, so neither occludes
+   the ball or the passing lanes on a phone. */
+.voice-screen[data-direction="outbound"] .call-visual.call-play {
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  grid-template-areas: "play play play play" "coach name wave score" "status status status status";
+  gap: 0 10px;
+  background: #102742;
+  overflow: hidden;
+  color: white;
+}
+.voice-screen[data-direction="outbound"] .call-visual.call-play::before { content: none; }
+.call-play .live-match { grid-area: play; min-width: 0; }
+.live-match img { width: 100%; height: auto; display: block; aspect-ratio: 1672 / 941; }
+.live-ribbon, .live-score {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.live-ribbon { min-height: 41px; justify-content: space-between; padding-inline: 16px; }
+.live-ribbon span:first-child { color: #84eed4; }
+.live-score { grid-area: score; justify-self: end; padding-right: 16px; }
+.live-score b { font-size: 20px; }
+.call-play .call-session-strip {
+  grid-area: status; align-self: center; padding: 9px 16px;
+  border-top: 1px solid #ffffff36;
+}
+.call-play .caller-orb { grid-area: coach; margin: 12px 0 12px 18px; width: 38px; }
+.call-play .call-name { grid-area: name; }
+.call-play .call-name h2 { font-size: 16px; }
+.call-play .call-wave { grid-area: wave; gap: 3px; }
+.call-play .call-wave i { width: 3px; }
+.call-play .call-wave i:nth-child(n+6) { display: none; }
+@media (max-width: 395px) {
+  .live-ribbon, .live-score { gap: 6px; font-size: 13px; }
+  .live-score { padding-right: 12px; }
+  .live-score b { font-size: 17px; }
+  .call-play .caller-orb { width: 31px; margin: 10px 0 10px 12px; }
+}

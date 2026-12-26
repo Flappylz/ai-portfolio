@@ -1,8 +1,69 @@
 {
-  "date": "2026-12-12",
+  "date": "2026-12-27",
   "input": "合成普通话录音，接入真实语音服务",
-  "timing": "以点击拨号或接听为起点，单位为毫秒。rtc_to_agent_ms 指房间连通到助手加入的间隔。",
+  "timing": "单位为毫秒。12 月 27 日的测试从发起会话请求起算，首段语音以收到含有语音的音频帧为准。12 月 12 日从点击接听起算。rtc_to_agent_ms 表示房间连通后等待教练加入的时间。",
   "runs": [
+    {
+      "date": "2026-12-27",
+      "scenario": "football",
+      "transport": "LiveKit RTC Node SDK",
+      "audio": "远端单声道 16 kHz 回传，截取最后 8.5 秒",
+      "speaker": "Anzhao · 普通话男声",
+      "tts": "eleven_v4_turbo",
+      "t_session_201_ms": 1323,
+      "t_rtc_connected_ms": 2866,
+      "t_agent_joined_ms": 4178,
+      "t_first_speech_ms": 4595,
+      "rtc_to_agent_ms": 1312,
+      "opening": "你好，我是足球教练 Leo。我想用五道题测测你的球风，现在方便吗？",
+      "turns": [
+        {
+          "asr": "没问题。",
+          "event": "football.consent",
+          "reply": "第一题，球刚被对手抢走，你会先回防、就地反抢，还是和队友沟通？",
+          "shot": "turnover",
+          "t_play_ms": 12785
+        },
+        {
+          "asr": "我选择稳住防线,",
+          "event": "football.round_1",
+          "reply": "你会先稳住防线。第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？",
+          "shot": "counter",
+          "t_play_ms": 22380
+        },
+        {
+          "asr": "我会传给队友,",
+          "event": "football.round_2",
+          "reply": "你把球传给了队友。第三题，对手压上来逼抢。你会先稳住防线、向前突破，还是控制节奏？",
+          "shot": "press",
+          "t_play_ms": 34470
+        },
+        {
+          "asr": "我会冷静控制节奏,",
+          "event": "football.round_3",
+          "reply": "你会先冷静下来，控制节奏。第四题，比赛还剩几分钟，你们领先一球。你会继续进攻，还是稳住比分？",
+          "shot": "lead",
+          "t_play_ms": 46515
+        },
+        {
+          "asr": "我选择主动进攻。",
+          "event": "football.round_4",
+          "reply": "你会主动进攻。第五题，刚才你错过了一次绝佳的射门机会。接下来你会怎么做？",
+          "shot": "miss",
+          "t_play_ms": 59020
+        },
+        {
+          "asr": "我会寻找队友配合,",
+          "event": "football.result",
+          "reply": "五道题里，你有 2 次选择和队友配合。从这几次选择看，你的球风偏「团队协作型」。",
+          "shot": "whistle",
+          "t_play_ms": 69960
+        }
+      ],
+      "cleanup": {
+        "sessionEnded": true
+      }
+    },
     {
       "scenario": "football",
       "t_session_201_ms": 1065.6,
@@ -22,7 +83,8 @@
         "rtcPeers": [
           "closed"
         ]
-      }
+      },
+      "date": "2026-12-12"
     }
   ]
 }

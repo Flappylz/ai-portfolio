@@ -156,6 +156,7 @@ test('球风分数由五道题的真实规则计算，来电确认和正式答�
   const [score, coach] = pathsFor('football');
   assert.match(score.note, /2 次.*2 次.*团队协作型.*稳健防守型.*混合/);
   assert.match(copy(coach), /接听.*现在方便.*不方便/);
+  assert.match(copy(coach), /普通话男声.*题号换图.*只切一次/);
   assert.match(copy(coach), /GPT-6\.3 Astra.*DeepSeek V4\.1 Flash/);
 });
 

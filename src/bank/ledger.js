@@ -13,10 +13,13 @@ export const utilities = {
   gas: { title: '燃气费', account: '岚湾燃气 · 1180', amount: 5620 },
   phone: { title: '话费', account: '移动通信 · 6529', amount: 9900 },
 }
+const campaign = (title, coupon, where, threshold, value, days) => ({
+  title, coupon, rule: where + '满 ' + threshold + ' 元可用', threshold, value, days,
+})
 export const offers = {
-  coffee: { title: '海风咖啡日', coupon: '咖啡券', rule: '海风咖啡满 25 元可用', value: 8, days: 6 },
-  travel: { title: '绿色出行季', coupon: '出行券', rule: '城市地铁满 5 元可用', value: 3, days: 12 },
-  dining: { title: '周末寻味记', coupon: '餐饮券', rule: '周末在湾畔餐厅满 100 元可用', value: 20, days: 18 },
+  coffee: campaign('海风咖啡日', '咖啡券', '海风咖啡', 25, 8, 6),
+  travel: campaign('绿色出行季', '出行券', '城市地铁', 5, 3, 12),
+  dining: campaign('周末寻味记', '餐饮券', '周末在湾畔餐厅', 100, 20, 18),
 }
 export const rewards = {
   tea: { title: '山茶饮品券', cost: 500, value: 5, rule: '山茶茶室满 15 元可用', days: 15 },
@@ -89,20 +92,30 @@ const seeds = [
   [58, '17:04', '周宁', -60000, '转账', 'daily'],
 ]
 
-export function createLedger(now = new Date()) {
+// Keep the demo ledger chronological for early visitors. Preserve the original
+// spacing until midnight, and keep the morning times after a confirmation.
+const minutesOfDay = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+const isClock = time => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
+function seedTime(time, shift) {
+  const minutes = Math.max(0, minutesOfDay(time) - shift)
+  return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
+}
+
+export function createLedger(now = new Date(), openedAt = clock(now)) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12)
   const today = dateKey(start)
+  const shift = Math.max(0, minutesOfDay(seeds[0][1]) + 3 - minutesOfDay(openedAt))
   const rows = seeds.map(([ago, time, title, amount, category, card], i) => ({
-    id: 'LW' + String(83060 - i), date: dateKey(start, -ago), time, title, amount, category, card,
+    id: 'LW' + String(83060 - i), date: dateKey(start, -ago), time: ago ? time : seedTime(time, shift), title, amount, category, card,
   }))
   return {
-    start, today, rows, due: 126850, pending: 29000, statement: dateKey(start, -7), dueDate: shortDay(dateKey(start, 8)),
+    start, today, openedAt, rows, due: 126850, pending: 29000, statement: dateKey(start, -7), dueDate: shortDay(dateKey(start, 8)),
     balances: { daily: cards.daily.balance, save: cards.save.balance },
     limits: { daily: cards.daily.limit, save: cards.save.limit }, used: { daily: 0, save: 0 },
     points: 2180, paid: [], frozen: [], joined: [], claimed: [], redeemed: [], receipts: [], events: [],
     notices: [
       { title: '信用卡还款提醒', text: shortDay(dateKey(start, 8)) + ' 为本期最后还款日，点此查看最新待还金额。', page: 'credit', time: '今天' },
-      { title: '海风咖啡日开放报名', text: '报名得 50 积分，还可领取 8 元咖啡券。', page: 'offers', time: '昨天' },
+      { title: '海风咖啡日开放报名', text: '报名得 50 积分，还可领取 8 元咖啡券。', page: 'offer', id: 'coffee', time: '昨天' },
       { title: '工资已入账', text: '海湾储蓄卡收到工资 ¥18,600.00。', page: 'detail', id: 'LW83055', time: shortDay(dateKey(start, -2)) },
     ],
   }
@@ -123,6 +136,7 @@ export function searchRows(s, f = {}) {
     if (f.period === 'lastMonth' && !row.date.startsWith(last)) return false
     if (['week', 'recent'].includes(f.period) && row.date < from) return false
     if (f.card && row.card !== f.card) return false
+    if (f.cycle && (row.card !== 'credit' || (row.date > s.statement) !== (f.cycle === 'pending'))) return false
     if (f.category && row.category !== f.category) return false
     if (f.flow && (row.amount > 0 ? 'in' : 'out') !== f.flow) return false
     if (f.amount != null && Math.abs(row.amount) !== f.amount) return false
@@ -134,8 +148,8 @@ export function searchRows(s, f = {}) {
   return rows
 }
 
-export const creditCycle = (s, key) => s.rows.filter(row =>
-  row.card === 'credit' && (key === 'pending' ? row.date > s.statement : row.date <= s.statement))
+export const cycleNames = { pending: '未出账', issued: '已出账' }
+export const creditCycle = (s, key) => searchRows(s, { card: 'credit', cycle: key })
 
 export function totals(rows) {
   const totals = { income: 0, expenses: 0, breakdown: {} }
@@ -299,12 +313,14 @@ export function commit(s, draft, time = clock(new Date())) {
 
 export const storageKey = 'lanwan.demo.1'
 export function restore(storage, now = new Date()) {
-  const s = createLedger(now)
+  let s = createLedger(now)
   try {
     const saved = JSON.parse(storage?.getItem(storageKey) || 'null')
     if (saved?.today !== s.today || !Array.isArray(saved.events)) return s
+    const firstTime = saved.openedAt ?? saved.events[0]?.time
+    if (isClock(firstTime) && firstTime < s.openedAt) s = createLedger(now, firstTime)
     for (const e of saved.events) {
-      if (!/^\d\d:\d\d$/.test(e.time) || commit(s, e, e.time).error) return createLedger(now)
+      if (!isClock(e.time) || commit(s, e, e.time).error) return createLedger(now)
     }
     if (Array.isArray(saved.read)) s.notices.forEach((n, i) => { n.read = saved.read.includes(i) })
   } catch { return createLedger(now) }
@@ -313,6 +329,6 @@ export function restore(storage, now = new Date()) {
 
 export function persist(s, storage) {
   try {
-    storage?.setItem(storageKey, JSON.stringify({ today: s.today, events: s.events, read: s.notices.flatMap((n, i) => n.read ? [i] : []) }))
+    storage?.setItem(storageKey, JSON.stringify({ today: s.today, openedAt: s.openedAt, events: s.events, read: s.notices.flatMap((n, i) => n.read ? [i] : []) }))
   } catch { /* Storage can be unavailable in private browsing. The in-memory demo still works. */ }
 }

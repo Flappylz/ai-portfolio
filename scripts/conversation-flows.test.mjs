@@ -5,7 +5,8 @@ import { voiceDetails } from '../src/voice-details.js';
 import { voiceScenarios } from '../src/data/projects.js';
 import { nextVoiceStep } from '../src/voice-progress.js';
 import { footballCallLabels, footballCaptionLines } from '../src/session-labels.js';
-import { reviseFootballAnswer, startTextDemo, submitTextTurn } from '../src/text-demo.js';
+import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from '../src/text-demo.js';
+import { bindPitch } from '../src/football/controls.js';
 const football = (...inputs) => inputs.reduce((state, input) => submitTextTurn('football', state, input), startTextDemo('football'));
 
 test('旧文字入口不能恢复已下线的应用', () => {
@@ -117,6 +118,92 @@ test('前四题改选后按新动作点评并继续，原答案的标签不带�
     assert.ok(!state.note.includes(old.answers.at(-1).label));
     assert.equal(state.answers.at(-1).text, replacement);
   }
+});
+
+test('追问、撤回、改报告与退出都按有效答案展示当前球场，对话原文留在折叠区', () => {
+  const messages = [
+    { role: 'user', text: '我先回防然后射门', time: '10:30' },
+    { role: 'assistant', text: '你会马上回防。第二题，反击时……', time: '10:31' },
+  ];
+  const render = session => textDemoView({ scenario: voiceScenarios[0], session, messages });
+  const stage = session => render(session).split('<details')[0];
+  const submit = (session, input) => submitTextTurn('football', session, input);
+  const second = football(messages[0].text);
+  assert.match(stage(second), /data-shot="counter"/);
+  assert.doesNotMatch(stage(second), /回防|加 1 分|稳健防守型/);
+  assert.match(render(second), /查看选择记录[\s\S]+先回防 · 稳健防守型 \+1/);
+  assert.match(render(second), /<details class="match-log">[\s\S]+我先回防然后射门/);
+  const ask = submit(second, '射门还是传球？');
+  assert.match(stage(ask), /data-round="2" data-shot="counter"/);
+  assert.match(stage(ask), /id="match-retry">你是在问我怎么选/);
+  assert.match(stage(ask), /aria-describedby="match-retry"/);
+  const third = submit(ask, '自己射门');
+  assert.match(stage(third), /data-round="3" data-shot="press"/);
+  assert.doesNotMatch(stage(third), /match-retry|自己射门/);
+  const undo = reviseFootballAnswer(third);
+  assert.match(stage(undo), /data-round="2" data-shot="counter"/);
+  assert.match(stage(undo), /已撤回第 2 题的选择（自己射门）/);
+  const report = ['传球', '突破', '防守', '冷静'].reduce(submit, undo);
+  const edit = reviseFootballAnswer(report, 4);
+  assert.match(stage(edit), /data-round="4" data-shot="lead"/);
+  assert.match(stage(edit), /其余 4 题已保留/);
+  assert.doesNotMatch(stage(edit), /whistle|football-leaders/);
+  assert.equal(render(submit(edit, '取消改选')), render(report));
+  const revised = submit(edit, '主动进攻');
+  assert.match(stage(revised), /data-shot="whistle"/);
+  assert.match(stage(revised), /主动进攻型.*第 3、4 题/);
+  const ended = stage(submit(ask, '退出测试'));
+  assert.match(ended, /测试已结束[\s\S]+data-voice-restart/);
+  assert.doesNotMatch(ended, /data-voice-read|data-shot|match-tactics|data-voice-sample|football-leaders/);
+  assert.match(stage(football()), /data-round="1" data-shot="turnover"/);
+});
+
+test('战术预览不会自动作答，方向键循环，快捷键只在题目或选项内有效', () => {
+  const events = {};
+  const choices = football('先回防').choices;
+  const submitted = [];
+  const buttons = choices.map((value, i) => ({
+    dataset: { move: String(i) },
+    closest() { return this; },
+    click() { submitted.push(value); },
+    focus() { events.focusin({ target: this }); },
+  }));
+  const pitch = {
+    dataset: {},
+    addEventListener: (name, handler) => { events[name] = handler; },
+    querySelectorAll: selector => selector === '[data-move]' ? buttons : [],
+  };
+  bindPitch(pitch);
+  const prompt = { closest: selector => selector.includes('.demo-reply') ? prompt : null };
+  const input = { closest: () => null };
+  const key = (key, target = prompt, flags = {}) => {
+    let prevented = false;
+    events.keydown({ key, target, preventDefault: () => { prevented = true; }, ...flags });
+    return prevented;
+  };
+  events.pointermove({ target: buttons[0], pointerType: 'touch' });
+  assert.equal(pitch.dataset.preview, undefined);
+  events.pointermove({ target: buttons[1], pointerType: 'mouse' });
+  assert.equal(pitch.dataset.preview, '1');
+  events.pointerleave();
+  assert.equal(pitch.dataset.preview, undefined);
+  assert.ok(key('ArrowDown'));
+  assert.equal(pitch.dataset.preview, '0');
+  assert.ok(key('ArrowLeft', buttons[0]));
+  assert.equal(pitch.dataset.preview, '1');
+  assert.ok(key('ArrowRight', buttons[1]));
+  assert.equal(pitch.dataset.preview, '0');
+  events.focusout();
+  assert.equal(pitch.dataset.preview, undefined);
+  for (const k of ['c', '3', 'Enter', ' ', 'ab']) assert.equal(key(k), false);
+  for (const k of ['a', 'b', '1', 'ArrowDown']) assert.equal(key(k, input), false);
+  for (const flag of ['repeat', 'ctrlKey', 'metaKey', 'altKey', 'isComposing', 'defaultPrevented']) {
+    assert.equal(key('a', buttons[1], { [flag]: true }), false);
+  }
+  assert.deepEqual(submitted, []);
+  assert.ok(key('B', buttons[0]));
+  assert.ok(key('1'));
+  assert.deepEqual(submitted, ['自己射门', '传给队友']);
 });
 
 test('足球每一轮的序号与点击结果一致，改选后只保留有效票', () => {

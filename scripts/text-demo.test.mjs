@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from '../src/text-demo.js';
+import { readFileSync } from 'node:fs';
+import { conversationHeading, reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from '../src/text-demo.js';
+import { plays, fullTime, coachTips } from '../src/football/scenes.js';
 
 function render(session) {
   return textDemoView({
@@ -9,6 +11,113 @@ function render(session) {
     messages: [{ role: 'assistant', text: session.text, time: '10:00' }],
   });
 }
+
+test('五次临场选择逐题换镜头、教练提示和战术路线，旧题只在记录内出现', () => {
+  const scenes = [
+    ['turnover', '12′', '0 : 0', /抢走/],
+    ['counter', '34′', '0 : 0', /反击/],
+    ['press', '58′', '1 : 1', /夹上来/],
+    ['lead', '84′', '2 : 1', /领先一球/],
+    ['miss', '90+3′', '2 : 3', /扳平/],
+  ];
+  let state = startTextDemo('football');
+  for (const [i, [shot, minute, score, prompt]] of scenes.entries()) {
+    const stage = render(state).split('<details')[0];
+    const play = plays[i];
+    assert.ok(stage.includes(`data-round="${i + 1}" data-shot="${shot}"`));
+    assert.ok(stage.includes(`/football/${shot}.webp"`));
+    assert.ok(stage.includes(`/football/${shot}-sm.webp 836w`));
+    assert.equal(stage.match(/class="match-still"/g)?.length, 1);
+    assert.ok(stage.includes(`alt="${play.alt}"`));
+    assert.ok(stage.includes(minute) && stage.includes(score));
+    assert.match(stage.match(/<h2>([^<]+)<\/h2>/)[1], prompt);
+    assert.ok(stage.includes(play.cue));
+    assert.match(stage, /data-voice-read[^>]*>.*<span>听教练读题<\/span>/s);
+    assert.match(stage, /id="match-tactics" aria-controls="match-picture match-choices"/);
+    assert.match(stage, /id="voice-input"[^>]*enterkeyhint="send"/);
+    assert.doesNotMatch(stage, /加 1 分|\+1|gallery\/football|football-leaders|undefined/);
+    assert.deepEqual([...stage.matchAll(/data-voice-sample="([^"]+)"/g)].map(m => m[1]), state.choices);
+    assert.equal(stage.match(/class="match-route route-/g)?.length, state.choices.length);
+    play.moves.forEach(({ action, hint, x, y, path }, index) => {
+      assert.ok(stage.includes(`aria-label="${action}" aria-describedby="move-hint-${index}"`));
+      assert.ok(stage.includes(`id="move-hint-${index}">${hint}</small>`));
+      assert.ok(stage.includes(`aria-keyshortcuts="${'ABC'[index]} ${index + 1}"`));
+      assert.ok(stage.includes(`cx="${x}" cy="${y}"`));
+      // Even the larger touch markers must stay in the frame and apart.
+      assert.ok(x > 45 && x < 955 && y > 45 && y < 518);
+      for (const other of play.moves.slice(index + 1)) {
+        assert.ok(Math.hypot(x - other.x, y - other.y) > 90, shot);
+      }
+      if (path) assert.ok(path.endsWith(` ${x} ${y}`) && stage.includes(`d="${path}"`));
+    });
+    for (const previous of plays.slice(0, i)) {
+      assert.ok(!stage.includes(previous.cue) && !stage.includes(previous.shot + '.webp'));
+    }
+    state = submitTextTurn('football', state, state.choices[0]);
+  }
+  const result = render(state);
+  assert.ok(result.includes(fullTime.alt));
+  assert.equal(result.match(/loading="lazy"/g)?.length, 5);
+  for (const { shot } of plays) assert.ok(result.includes('/football/' + shot + '-thumb.webp'));
+  assert.doesNotMatch(result, /match-tactics|data-voice-sample|match-prompt/);
+});
+
+test('直接输入任一战术提示都和相应选项同分，保留用户输入和可核对的原文片段', () => {
+  const submit = (state, value) => submitTextTurn('football', state, value);
+  let state = startTextDemo('football');
+  for (const [index, { moves }] of plays.entries()) {
+    for (const { action, hint } of moves) {
+      const clicked = submit(state, action);
+      const typed = submit(state, hint);
+      assert.equal(typed.answers.length, index + 1, hint);
+      const answer = typed.answers[index];
+      assert.equal(answer.label, clicked.answers[index].label, hint);
+      assert.equal(answer.text, hint);
+      assert.ok(answer.fragment && hint.includes(answer.fragment));
+    }
+    state = submit(state, moves[0].action);
+  }
+});
+
+test('五个回合、终场和通话球场使用独立素材，大小图都保留完整构图', () => {
+  const images = [];
+  function check(name, width, height) {
+    const image = readFileSync(new URL(`../public/assets/football/${name}.webp`, import.meta.url));
+    assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8 ', name);
+    assert.equal(image.readUInt32LE(4) + 8, image.length, name);
+    assert.equal(image.readUInt16LE(26) & 0x3fff, width, name);
+    assert.equal(image.readUInt16LE(28) & 0x3fff, height, name);
+    assert.ok(!images.some(previous => previous.equals(image)), name);
+    images.push(image);
+  }
+  for (const { shot } of [...plays, fullTime]) {
+    check(shot, 1672, 941);
+    check(shot + '-sm', 836, 471);
+  }
+  for (const { shot } of plays) check(shot + '-thumb', 252, 142);
+  check('stadium', 1280, 720);
+  assert.equal(images.length, 18);
+});
+
+test('文字和通话共用简洁导航，模式、回退说明和不可信标题都正确显示', () => {
+  const scenario = {
+    id: 'football', title: '球风鉴定所<img>', agentName: 'Leo · 足球教练',
+    avatar: { image: 'portrait" onerror="alert(1)' },
+  };
+  for (const writing of [true, false]) {
+    const nav = conversationHeading(scenario, writing);
+    assert.match(nav, /球风鉴定所&lt;img&gt;/);
+    assert.doesNotMatch(nav, /<img|gallery\/football/);
+    assert.equal(nav.match(/aria-current="page"/g)?.length, 1);
+    assert.match(nav, writing ? /scenario=football&amp;mode=text" aria-current/ : /scenario=football" data-voice-return aria-current/);
+  }
+  const notice = '语音通话未能接通，可以直接输入文字。';
+  const html = textDemoView({ scenario, session: startTextDemo('football'), notice });
+  assert.ok(html.includes(notice));
+  assert.doesNotMatch(html, /" onerror="/);
+  assert.match(html, /portrait&quot; onerror=&quot;alert/);
+  assert.match(html, /class="demo-alert" role="status" tabindex="-1"/);
+});
 
 test('足球拒答不计分，退出无报告，新会话不继承进度', () => {
   const initial = startTextDemo('football');
@@ -59,7 +168,12 @@ test('全部可选路径均为五轮，各回答只计一次，平局保留两�
       const max = Math.max(...counts.map(([, count]) => count));
       const html = render(session);
       assert.equal(html.match(/demo-reply/g)?.length, 1);
-      assert.match(html, /demo-poster-copy demo-reply"[^>]*tabindex="-1"/);
+      assert.match(html, /match-verdict demo-reply"[^>]*tabindex="-1"/);
+      assert.match(html, /data-shot="whistle"/);
+      assert.match(html, /data-voice-read[^>]*>.*<span>听教练点评<\/span>/s);
+      const winners = counts.filter(([, n]) => n === max);
+      const tip = coachTips[winners.length === 1 ? winners[0][0] : 'mixed'];
+      assert.ok(tip && html.includes(tip));
       assert.equal(html.match(/<li>/g)?.length, 5);
       const report = html.match(/<dl class="football-leaders">(.*?)<\/dl>/s)[1];
       for (const [label, count] of counts) {
@@ -90,9 +204,9 @@ test('报告展示实际计分动作，改选第五题后收起旧明细并更�
   const tied = ['先回防后传球', '第一项', 'Ｃ', '第二项', '２'].reduce(submit, startTextDemo('football'));
   const html = render(tied);
   assert.match(html, /球风报告 · 混合风格/);
-  assert.match(html, /第 2 题 · 反击机会<\/small>传给队友/);
-  assert.match(html, /第 5 题 · 错失良机<\/small>和队友配合/);
-  assert.doesNotMatch(html, /第一项|第二项|回防后传球|id="voice-input"/);
+  assert.match(html, /第 2 题 · 反击机会<\/span>\s*<span class="match-action">「第一项」对应传给队友<\/span>/);
+  assert.match(html, /第 5 题 · 错失良机<\/span>\s*<span class="match-action">「２」对应和队友配合<\/span>/);
+  assert.doesNotMatch(html, /回防后传球|id="voice-input"|match-choices|match-tactics/);
   assert.match(html, /data-detail-key="report" open/);
   assert.deepEqual([...html.matchAll(/data-voice-revise="(\d)"/g)].map(match => match[1]), ['1','2','3','4','5']);
 
@@ -100,8 +214,9 @@ test('报告展示实际计分动作，改选第五题后收起旧明细并更�
   const reopened = render(previous);
   assert.doesNotMatch(reopened, /<details|data-voice-revise|data-voice-exit/);
   assert.match(reopened, /data-voice-cancel-revision>取消改选/);
-  assert.match(reopened, /<h2>改选第 5 题<\/h2>/);
-  assert.match(reopened, /turn demo-reply"[^>]*tabindex="-1"/);
+  assert.match(reopened, /data-round="5" data-shot="miss"/);
+  assert.match(reopened, /原选「２」对应和队友配合，其余 4 题已保留/);
+  assert.match(reopened, /match-prompt demo-reply"[^>]*tabindex="-1"/);
   assert.match(reopened, /enterkeyhint="send"[^>]*aria-label="改选第 5 题，你的回答"/);
   assert.doesNotMatch(reopened, /football-leaders|混合风格|错失良机/);
   assert.equal(reopened.match(/data-voice-sample=/g).length, 3);

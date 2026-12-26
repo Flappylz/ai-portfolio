@@ -32,19 +32,8 @@ const paths = {
   shield: 'M12 2 3 6l1 8q2 5 8 8 6-3 8-8l1-8Zm-4 9 3 3 5-5',
 }
 export const icon = (key, size = 20) => '<svg class="lw-icon" aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[key] + '"/></svg>'
-// Two-tone folded symbols for the four shortcuts on the first screen.
-const shortcuts = {
-  transfer: '<path d="M2 10h17V4l11 9H2z"/><path fill="#35c6ad" d="M30 22H13v6L2 19h28z"/><path fill="#143abb" d="M19 4v6l11 3z"/><path fill="#087d75" d="m2 19 11 3v6z"/>',
-  pay: '<path d="m3 11 13-8 13 8v16H3z"/><path fill="#143abb" d="M16 3v24H3V11z"/><path fill="#ffb079" d="m18 6-9 12h6l-1 8 10-13h-7z"/><path fill="#fff" d="M18 6 9 18l8-5z"/>',
-  credit: '<path fill="#35c6ad" d="m2 10 24-7 4 15-24 7z"/><rect x="3" y="9" rx="3" width="27" height="18"/><path fill="#163dbd" d="M12 27 30 13v11q0 3-3 3z"/><path fill="#ffbc89" d="M7 14h6v5H7z"/><path stroke="white" stroke-width="2" d="M19 22h7"/>',
-  more: '<path d="m3 3 11 1v10H3zM18 3h11v11H18zM3 18h11v11H3z"/><path fill="#659aff" d="M3 3h11v11zM18 3h11v11zM3 18h11v11z"/><path fill="#1eb59f" d="M22 17h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>',
-}
-export const shortcut = key => shortcuts[key]
-  ? '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="#2456eb">' + shortcuts[key] + '</svg>'
-  : icon(key, 24)
 
 export const chip = '<svg width="43" height="22" viewBox="0 0 43 22" aria-hidden="true"><rect x="1" y="1" width="26" height="20" rx="4" fill="#ffe2a9"/><path d="M1 7h7l3-6m-3 6v8l3 6m-3-6H1M27 7h-7l-3-6m3 6v8l-3 6m3-6h7" stroke="#ae7b46" fill="none"/><path stroke="white" stroke-linecap="round" fill="none" stroke-width="1.5" d="M32 9q2 2 0 4m3-6q3 4 0 8m3-10q4 6 0 12"/></svg>'
-export const cardSails = '<svg class="lw-card-sails" viewBox="0 0 174 140" aria-hidden="true"><path fill="#ffffff30" d="m5 101 86-97-25 99zM75 104l22-84 69 80z"/><path fill="#ffffff2a" d="m5 101 86-97-33 73zM97 20l69 80-44-20z"/><path fill="#ffffff40" d="m10 109 156-4-42 31H45z"/><path fill="#65ead969" d="m10 109 156-4-87 20z"/></svg>'
 
 // Small merchant illustrations for the benefits directory.
 const merchants = {
@@ -55,7 +44,6 @@ const merchants = {
 export const merchant = key => '<svg class="lw-merchant" viewBox="0 0 68 68" aria-hidden="true">' + merchants[key] + '</svg>'
 
 export const mark = '<svg class="lw-mark" aria-hidden="true" viewBox="0 0 34 34"><path fill="#2456eb" d="M2 24 19 1l-4 23zM17 24l4-17 11 17z"/><path fill="#35c6ad" d="m1 26 31-1-9 7H8z"/><path fill="#112842" d="m1 26 31-1-16 5z"/></svg>'
-export const gull = '<svg class="lw-gull" aria-hidden="true" viewBox="0 0 66 58"><path fill="#88efe1" d="m1 9 34 13 28-18-14 33-25 13z"/><path fill="#ffffff" d="m1 9 45 20 17-25-31 15z"/><path fill="#c1d7ff" d="M1 9l36 31-13 10z"/><path fill="#fff" d="m24 50 22-21-14-10z"/><path fill="#ff8154" d="m46 29 15 8-16-1z"/><circle fill="#112842" cx="40" cy="29" r="2.1"/></svg>'
 export const status = '<svg viewBox="0 0 72 15" width="69" height="15" aria-hidden="true" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx=".7"/><rect x="4.5" y="7" width="3" height="7" rx=".7"/><rect x="9" y="4" width="3" height="10" rx=".7"/><rect x="13.5" y="1" width="3" height="13" rx=".7"/><path d="M22 5Q30-2 38 5L36 7Q30 2 24 7ZM25 8Q30 4 35 8L33 10Q30 8 27 10ZM28 11Q30 9 32 11L30 14Z"/><rect x="44" y="2" width="24" height="11" rx="3" stroke="currentColor" fill="none"/><rect x="46" y="4" width="20" height="7" rx="1.5"/><path d="M70 5q3 2 0 5z"/></svg>'
 
 // Keep the lighthouse and sun at the right edge. Wider canvases reveal more coast

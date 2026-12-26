@@ -1,16 +1,8 @@
-import { icon } from './icons.js';
-import { esc } from './template.js';
-import { cover, demoThumbnail } from './cover.js';
+import { plays } from './football/scenes.js';
 import { footballLane, groundedReply, initialReplyText } from '../runtime/agent/grounded-replies.mjs';
+export { conversationHeading, textDemoView } from './football/view.js';
 
-const footballChoices = [
-  ['先回防', '就地反抢', '和队友沟通'],
-  ['传给队友', '自己射门'],
-  ['先稳住防线', '向前突破', '冷静控制节奏'],
-  ['主动进攻', '稳住比分'],
-  ['保持冷静', '和队友配合', '继续寻找射门机会'],
-];
-const situations = ['丢掉球权', '反击机会', '对手逼抢', '领先一球', '错失良机'];
+const footballChoices = plays.map(play => play.moves.map(move => move.action));
 
 export function startTextDemo(scenario) {
   if (scenario !== 'football') throw new RangeError('Unknown demo');
@@ -88,7 +80,7 @@ export function submitTextTurn(scenario, session, input) {
   if (!lane) {
     const note = question ? '你是在问我怎么选，这题还没有计分。你最先会做什么？'
       : '这题还没有计分。你最先会做什么？点一个选项就行。';
-    return { ...session, note };
+    return { ...session, retry: true, note };
   }
   const match = action.length > 20 ? action.match(lane.matches)?.[0] || action : action;
   const answer = { text, action, label: lane.label, ordinal: Boolean(ordinal),
@@ -98,7 +90,7 @@ export function submitTextTurn(scenario, session, input) {
   answers[index] = answer;
   const turns = answers.map(item => item.action);
   const reply = groundedReply({ scenario: 'football', language: 'zh', turns });
-  if (!reply || reply.id === 'football.declined') return { ...session, note: '这题还没有计分，请选一个动作。' };
+  if (!reply || reply.id === 'football.declined') return { ...session, retry: true, note: '这题还没有计分，请选一个动作。' };
   const done = reply.id === 'football.result';
   const evidence = scoringNote(answer, index + 1);
   return {
@@ -120,101 +112,10 @@ export function reviseFootballAnswer(session, round = session.answers.length) {
   const choice = removed.ordinal ? removed.action : removed.fragment;
   const change = complete ? `第 ${round} 题原选「${choice}」。` : `已撤回第 ${round} 题的「${choice}」。`;
   return {
-    ...previous, answers, choices: footballChoices[round - 1], revising: true,
+    ...previous, answers, choices: footballChoices[round - 1], revising: true, former: removed,
     report: complete ? session : undefined,
     text: change + context + previous.text,
     note: complete ? '只改这一题，其他四题保留。选好后直接更新报告。'
       : `第 ${round} 题原来的 1 分已撤回，只计新答案。`,
   };
-}
-
-export function conversationHeading(scenario, writing) {
-  const route = '#/apps/voice?scenario=' + scenario.id;
-  const help = writing ? '回答教练 Leo 的五道题，测测球风。' : '接听教练 Leo 的来电，回答五道题。';
-  return `<header class="demo-heading">
-    ${demoThumbnail(scenario.id)}
-    <div><h1 class="portfolio-page-title">${esc(scenario.title)}</h1><p>${help}</p></div>
-  </header>
-  <nav class="tab-links conversation-tabs" aria-label="选择体验方式">
-    <a href="${route}&amp;mode=text"${writing ? ' aria-current="page"' : ''}>${icon('chat')}文字体验</a>
-    <a href="${route}" data-voice-return${writing ? '' : ' aria-current="page"'}>${icon('call')}语音通话</a>
-  </nav>`;
-}
-
-function footballReport(answers) {
-  const rounds = new Map();
-  answers.forEach(({ label }, i) => {
-    if (!rounds.has(label)) rounds.set(label, []);
-    rounds.get(label).push(i + 1);
-  });
-  const most = Math.max(...Array.from(rounds.values(), items => items.length));
-  const leaders = [...rounds].filter(([, items]) => items.length === most);
-  return `<h2>球风报告${leaders.length > 1 ? ' · 混合风格' : ''}</h2>
-    <dl class="football-leaders">${leaders.map(([label, items]) =>
-      `<div><dt>${esc(label)}</dt><dd><b>${items.length} 次</b> <span>第 ${items.join('、')} 题</span></dd></div>`
-    ).join('')}</dl>`;
-}
-
-export function textDemoView({ scenario, session, notice, messages }) {
-  const complete = session.id === 'football.result';
-  const count = session.answers.length;
-  const label = session.done ? '测试已结束' : `${session.revising ? '改选' : ''}第 ${count + 1} 题`;
-  const progress = session.report ? '其余 4 题已保留' : `已答 ${count} / ${footballChoices.length} 题`;
-  const choices = session.choices.map(choice =>
-    `<button type="button" data-voice-sample="${esc(choice)}">${esc(choice)}</button>`).join('');
-  const results = session.report ? '' : session.answers.map(({ action, label, ordinal, fragment }, i) =>
-    `<li><span><small>第 ${i + 1} 题 · ${situations[i]}</small>${esc(ordinal ? action : fragment)}</span><b>${esc(label)}</b>
-      ${complete ? `<button type="button" data-voice-revise="${i + 1}" aria-label="改这题，第 ${i + 1} 题，${situations[i]}">改这题</button>` : ''}
-    </li>`).join('');
-  // The host moves keyboard focus and scrolls to the single current response.
-  const target = ' role="status" aria-live="polite" tabindex="-1"';
-  const history = messages.map((message, i) => {
-    const user = message.role === 'user';
-    const latest = !complete && i === messages.length - 1;
-    return `<div class="turn${user ? ' user' : ''}${latest ? ' demo-reply' : ''}"${latest ? target : ''}>
-      <span>${user ? '你' : esc(scenario.agentName.split(' · ')[0])}<time>${esc(message.time)}</time></span>
-      <p>${esc(message.text)}</p>
-    </div>`;
-  }).join('');
-  const bars = `<div class="question-progress" aria-hidden="true">${footballChoices.map((_, i) =>
-    `<i${(session.report ? i !== count : i < count) ? ' class="answered"' : ''}></i>`).join('')}</div>`;
-  const reviseLabel = session.revising ? `改选第 ${count} 题` : '改选上一题';
-  const revise = count && !session.done && !session.report
-    ? `<button type="button" data-voice-revise="${count}">${reviseLabel}<span class="sr-only">，撤回第 ${count} 题的答案</span></button>`
-    : '';
-  const tools = `<div class="demo-tools">
-    ${revise}
-    ${session.report ? '<button type="button" data-voice-cancel-revision>取消改选</button>'
-      : !session.done ? '<button type="button" data-voice-exit>退出测试</button>' : ''}
-    ${globalThis.speechSynthesis ? `<button type="button" data-voice-read aria-pressed="false">${icon('speaker',16)}<span>朗读这段文字</span></button>` : ''}
-  </div>`;
-  const fallback = notice && !notice.startsWith('文字体验');
-  return `${fallback ? `<p class="demo-alert" role="status" tabindex="-1">${esc(notice)}</p>` : ''}<div class="text-demo-grid" data-text-scenario="${scenario.id}">
-    <section class="demo-rationale" aria-label="${complete ? '球风报告和计分明细' : '当前进度和提示'}">
-      <div class="demo-poster">
-        <div class="demo-poster-copy${complete ? ' demo-reply' : ''}"${complete ? target : ''}>
-          <div class="text-demo-status"><span>足球教练</span><span>${progress}</span></div>
-          ${complete ? footballReport(session.answers) : `${bars}<h2>${label}</h2>`}
-          <p${complete ? '' : ' role="status"'}>${esc(session.note)}</p>
-        </div>
-        ${complete ? '' : cover(scenario.id, 'poster')}
-      </div>
-      ${complete ? tools : ''}
-      ${results ? `<details class="demo-breakdown" data-detail-key="${complete ? 'report' : 'breakdown'}"${complete ? ' open' : ''}>
-        <summary>${complete ? '五道题的计分明细' : '查看选择记录'}</summary><ol class="demo-answers">${results}</ol></details>` : ''}
-    </section>
-    <section class="dialogue-stage" aria-label="模拟文字对话">
-      <div class="chat-heading"><h2>${esc(scenario.agentName)}</h2>
-        <button type="button" data-voice-restart>${icon('refresh',16)}重新开始</button>
-      </div>
-      <div class="chat-scroll" tabindex="0" role="region" aria-label="对话记录">${history}</div>
-      ${session.done ? '' : `<div class="demo-choices" role="group" aria-label="${label}，选择最先做的动作">${choices}</div>
-        <form class="demo-input">
-          <input id="voice-input" type="text" enterkeyhint="send" autocomplete="off" maxlength="360" aria-label="${label}，你的回答" placeholder="也可以写下你会怎么做" required>
-          <button type="submit" data-voice-send>发送 ${icon('arrow',16)}</button>
-        </form>`}
-      ${complete ? '' : tools}
-      <p class="demo-scope">${fallback ? '' : esc(notice)}</p>
-    </section>
-  </div>`;
 }

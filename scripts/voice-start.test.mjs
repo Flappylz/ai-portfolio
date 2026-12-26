@@ -346,3 +346,148 @@ test('签发服务已识别手选模型时不用二次确认。拒绝、取消�
     await assert.rejects(handshake.wait(), /MODEL_CONFIRMATION_FAILED/);
   }
 });
+
+import { readFile } from 'node:fs/promises';
+import { coachTrack, coachVoice, coachTts, createCoachReader } from '../src/coach-audio.js';
+import { voiceScenarios } from '../src/data/projects.js';
+import { startTextDemo, submitTextTurn, reviseFootballAnswer } from '../src/text-demo.js';
+
+test('Leo 初次进入即使用场景普通话男声，五个场景、改选、报告匹配随站点发布的音频', async () => {
+  const football = voiceScenarios.find(item => item.id === 'football');
+  assert.equal(football.defaultVoiceId, coachVoice.id);
+  assert.equal(football.defaultVoiceName, coachVoice.name);
+  assert.equal(coachVoice.language, 'zh');
+  assert.equal(football.voiceGender, 'male');
+  assert.equal(coachTts, 'eleven_v4_turbo');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /voiceId: voiceScenarios\.find\(item => item\.id === state\.voiceScenario\)\.defaultVoiceId/);
+  assert.doesNotMatch(main, /speechSynthesis|SpeechSynthesisUtterance|EXAVITQu4vr4xnSDxMaL/);
+  const names = new Set();
+  for (const [action, track] of [['回防','defense'], ['射门','attack'], ['配合','team'], ['冷静','pressure']]) {
+    let session = startTextDemo('football');
+    for (let i = 1; i <= 5; i++) {
+      assert.equal(coachTrack(session), 'play-' + i);
+      names.add(coachTrack(session));
+      session = submitTextTurn('football', session, action);
+    }
+    assert.equal(coachTrack(session), track);
+    names.add(track);
+    assert.equal(coachTrack(reviseFootballAnswer(session, 2)), 'play-2');
+  }
+  const tied = ['回防', '射门', '回防', '进攻', '和队友配合'].reduce(
+    (state, action) => submitTextTurn('football', state, action), startTextDemo('football'));
+  assert.equal(coachTrack(tied), 'mixed');
+  names.add('mixed');
+  assert.equal(coachTrack({ id: 'football.declined', done: true }), null);
+  assert.equal(names.size, 10);
+  for (const name of names) {
+    const audio = await readFile(new URL('../public/assets/leo/' + name + '.mp3', import.meta.url));
+    assert.ok(audio.length > 20000 && (audio.readUInt16BE(0) >> 5 === 2047 || audio.toString('ascii',0,3) === 'ID3'), name);
+  }
+});
+
+test('改题、离开和快速连点停止旧音频，旧事件不会覆盖下一段', async () => {
+  const plays = [];
+  const reader = createCoachReader(url => {
+    const audio = { url, play() {}, pause() { audio.paused = true; }, removeAttribute() {}, load() {} };
+    plays.push(audio);
+    return audio;
+  });
+  const btn = () => ({
+    label: {}, querySelector() { return this.label; },
+    addEventListener(key, fn) { this[key] = fn; }, setAttribute(key,val) { this[key] = val; },
+  });
+  const first = btn(), second = btn(), initial = startTextDemo('football');
+  reader.bind(first, initial);
+  await first.click();
+  assert.equal(first['aria-pressed'], 'true');
+  reader.bind(second, submitTextTurn('football', initial, '回防'));
+  assert.equal(plays[0].paused, true);
+  await second.click();
+  assert.match(plays[1].url, /play-2.mp3$/);
+  plays[0].onended();
+  assert.equal(second['aria-pressed'], 'true');
+  await second.click();
+  assert.equal(second['aria-pressed'], 'false');
+  assert.equal(plays[1].paused, true);
+  await second.click();
+  plays[2].onerror();
+  assert.equal(second.label.textContent, '重试播放');
+  await second.click();
+  reader.stop();
+  assert.equal(plays[3].paused, true);
+});
+
+test('Leo 的语音通话随教练的问题切换球场，重复识别、打断、用户引用题号不会跳题', async () => {
+  const { nextCoachRound, coachMatch } = await import('../src/coach-match.js');
+  let round = 0;
+  const hear = event => { round = nextCoachRound(round, event); return round; };
+  assert.equal(hear({ type: 'agent_joined' }), 0);
+  assert.equal(hear({ type: 'knowledge_hit', code: 'football.declined' }), 0);
+  assert.equal(coachMatch(0), null);
+  assert.equal(hear({ type: 'final_transcript', text: '第五题，怎么选？' }), 0);
+  const shots = ['turnover', 'counter', 'press', 'lead', 'miss', 'whistle'];
+  for (let i = 0; i < shots.length; i++) {
+    const code = i === 0 ? 'consent' : i === 5 ? 'result' : 'round_' + i;
+    const event = { type: 'knowledge_hit', code: 'football.' + code };
+    assert.equal(hear(event), i + 1);
+    assert.equal(hear(event), i + 1);
+    assert.equal(hear({ type: 'tts_text', role: 'user', text: '第五题，上一题' }), i + 1);
+    assert.equal(hear({ type: 'tts_text', interrupted: true, text: '第五题，等下' }), i + 1);
+    assert.equal(hear({ type: 'knowledge_hit', code: 'football.consent' }), i + 1);
+    const pitch = coachMatch(round);
+    assert.ok(pitch.image.includes('/football/' + shots[i] + '.webp'));
+    assert.ok(pitch.title && pitch.cue && pitch.scores.includes('蓝队'));
+  }
+  assert.equal(nextCoachRound(1, { type: 'tts_text', text: '你会自己射门。第三题，对手压上来逼抢。' }), 3);
+  assert.equal(nextCoachRound(2, { type: 'tts_text', text: '第 4 题，比赛还剩几分钟。' }), 4);
+  assert.equal(nextCoachRound(4, { type: 'tts_text', text: '五道题里，你有两次选择突破。你的球风偏主动进攻型。' }), 6);
+});
+
+test('来电或切走网页暂停 Leo 时，恢复读题按钮，旧音频不会自己续播', async () => {
+  let clip;
+  const reader = createCoachReader(() => {
+    clip = { play() {}, paused: false, pause() { this.paused = true; },
+      removeAttribute(key) { this.cleared = key; }, load() {} };
+    return clip;
+  });
+  const button = { label: {}, querySelector() { return this.label; },
+    addEventListener(k, fn) { this[k] = fn; }, setAttribute(k, value) { this[k] = value; } };
+  reader.bind(button, startTextDemo('football'));
+  await button.click();
+  const previous = clip;
+  previous.pause();
+  previous.onpause();
+  assert.equal(button.label.textContent, '听教练读题');
+  assert.equal(button['aria-pressed'], 'false');
+  assert.equal(previous.cleared, 'src');
+  await button.click();
+  previous.onerror();
+  previous.onpause();
+  assert.equal(button['aria-pressed'], 'true');
+  reader.stop();
+  assert.ok(clip.paused);
+});
+
+test('公开的通话样本从同意开场到报告按五个不同场景推进', async () => {
+  const record = JSON.parse(await readFile(new URL('../public/evidence/football/observations.json', import.meta.url)));
+  const current = record.runs[0];
+  const { nextCoachRound } = await import('../src/coach-match.js');
+  const { plays, fullTime } = await import('../src/football/scenes.js');
+  assert.equal(current.speaker, coachVoice.name);
+  assert.equal(current.tts, coachTts);
+  assert.equal(current.turns.length, 6);
+  let round = 0;
+  const scenes = [...plays, fullTime];
+  for (const turn of current.turns) {
+    round = nextCoachRound(round, { type: 'knowledge_hit', code: turn.event });
+    assert.equal(scenes[round - 1].shot, turn.shot);
+    assert.equal(nextCoachRound(round, { type: 'tts_text', text: turn.reply }), round);
+  }
+  assert.equal(round, 6);
+  assert.ok(current.cleanup.sessionEnded);
+  const bytes = await readFile(new URL('../public/evidence/football/leo-result.wav', import.meta.url));
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+  assert.equal(bytes.readUInt32LE(24), 16000);
+});

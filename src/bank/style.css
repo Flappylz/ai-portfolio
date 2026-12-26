@@ -72,10 +72,10 @@
   display: flex; flex-direction: column; overflow: hidden; container: bank-screen / size;
 }
 @media not all and (pointer: coarse) {
-  @container bank (min-width: 871px) {
-    .lw-bank .lw-device { max-width: 580px; box-shadow: 0 0 36px #11284212; }
-  }
   @container bank (min-width: 871px) and (min-height: 576px) {
+    /* Limit the user-expanded desktop preview only. A bare landscape screen
+       must keep its full width, even when the host reports a fine pointer. */
+    .lw-bank[data-expanded] .lw-device { max-width: 580px; box-shadow: 0 0 36px #11284212; }
     .lw-bank .lw-coast, .lw-bank .lw-intro { display: block; }
     .lw-bank .lw-layout { gap: clamp(42px, 9cqw, 164px); }
     .lw-bank .lw-intro { padding-bottom: min(5cqh, 44px); }
@@ -127,7 +127,6 @@
 .lw-bank .lw-top { padding: 2px 12px; display: flex; align-items: center; justify-content: space-between; flex: none; font-size: 17px; }
 .lw-bank .lw-round { border-radius: 50%; width: 40px; min-height: 40px; }
 .lw-bank .lw-orb { display: grid; place-items: center; flex: none; color: white; background: var(--lw-blue); width: 34px; min-height: 34px; border-radius: 50%; }
-.lw-bank .lw-gull { width: 76%; }
 .lw-bank .lw-bell { position: relative; }
 .lw-bank .lw-bell i {
   position: absolute; top: 1px; right: 0; background: #cb421d; color: white;
@@ -135,11 +134,9 @@
   font-size: 12px; line-height: 16px; font-style: normal; font-weight: 600;
 }
 .lw-bank .lw-dot { width: 7px; height: 7px; background: var(--lw-mint); display: inline-block; border-radius: 50%; margin-right: 7px; vertical-align: 2px; }
-.lw-bank .lw-demo { margin: 0 4px 0 auto; white-space: nowrap; color: #264469; background: #ffffff9c; border: 1px solid #c3d9ed; padding: 2px 7px; border-radius: 7px; font-size: 12px; font-weight: 550; }
 .lw-bank .lw-tabs { display: grid; grid-template-columns: repeat(5,1fr); padding: 3px 7px var(--lw-safe-bottom); border-top: 1px solid var(--lw-line); background: white; z-index: 1; flex: none; }
 .lw-bank .lw-tabs button { flex-direction: column; min-height: 55px; font-size: 12px; color: var(--lw-dim); gap: 3px; font-weight: 550; }
-.lw-bank .lw-tabs [aria-current], .lw-bank .lw-tabs .lw-btn:nth-child(3) { color: var(--lw-blue); font-weight: 650; }
-.lw-bank .lw-tabs .lw-orb { box-shadow: 0 0 0 4px white; width: 42px; min-height: 42px; margin-top: -20px; }
+.lw-bank .lw-tabs [aria-current] { color: var(--lw-blue); font-weight: 650; }
 
 .lw-bank .lw-pad { padding: 8px var(--lw-gap) 26px; }
 .lw-bank .lw-head { display: flex; gap: 9px; align-items: center; min-height: 40px; margin-top: 10px; }
@@ -175,28 +172,9 @@
 .lw-bank .lw-lines dt { min-width: max-content; color: var(--lw-dim); }
 .lw-bank .lw-lines dd { text-align: right; overflow-wrap: anywhere; font-weight: 550; }
 
-.lw-bank [data-page="home"] :is(.lw-status,.lw-top) { background: #e5f4fc; }
 .lw-bank [data-page="home"] .lw-top { padding-left: var(--lw-gap); }
-.lw-bank .lw-hero { height: 188px; height: clamp(130px, 48cqw, 225px); position: relative; background: #e5f4fc; isolation: isolate; }
-.lw-bank .lw-bay { width: 100%; height: 100%; position: absolute; inset: 0; z-index: -1; }
-.lw-bank .lw-assets { padding: 6px var(--lw-gap) 0; width: fit-content; }
-.lw-bank .lw-assets > div { display: flex; align-items: center; color: #304d6b; font-size: 13px; font-weight: 500; }
-.lw-bank .lw-eye { min-width: 34px; min-height: 32px; }
-.lw-bank .lw-sum { display: flex; font-size: 32px; font-size: clamp(26px, 8.65cqw, 42px); font-weight: 650; letter-spacing: -.046em; line-height: 1.18; }
-.lw-bank .lw-sum svg { margin-left: 4px; }
-.lw-bank .lw-caption { min-height: 32px; font-size: 13px; color: #344f6c; }
-.lw-bank .lw-homebody { padding-top: 0; position: relative; }
-.lw-bank .lw-call { width: 100%; gap: 9px; margin-top: -15px; display: flex; border-radius: 17px; padding: 13px 16px 13px 13px; color: white; background: var(--lw-blue); text-align: left; box-shadow: 0 7px 14px -7px #2456eb55; position: relative; isolation: isolate; overflow: hidden; }
-.lw-bank .lw-call::before, .lw-bank .lw-call::after {
-  content: ""; position: absolute; inset: 0 0 0 57%; z-index: -1; pointer-events: none;
-  background: #ffffff14; clip-path: polygon(0 100%, 100% 0, 72% 100%);
-}
-.lw-bank .lw-call::after { background: #9ceee924; clip-path: polygon(42% 100%, 100% 25%, 100% 100%); }
-.lw-bank .lw-call span { flex: 1; }
-.lw-bank .lw-call strong { font-size: 18px; }
-.lw-bank .lw-call em { font-weight: 550; font-size: 12px; font-style: normal; margin-left: 3px; vertical-align: 2px; border: 1px solid #fff7; padding: 1px 5px; border-radius: 6px; }
-.lw-bank .lw-call small { color: #ecf5ff; margin-top: 3px; font-size: 13px; }
-.lw-bank .lw-call i { display: grid; place-items: center; background: #ffffff19; border-radius: 50%; width: 46px; height: 46px; }
+.lw-bank .lw-assets { padding: 6px var(--lw-gap) 0; }
+.lw-bank .lw-eye { min-width: 34px; min-height: 34px; }
 .lw-bank .lw-tiles { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px 0; margin-block: 17px 8px; }
 .lw-bank .lw-tile { flex-direction: column; font-size: 14px; font-weight: 550; min-height: 60px; gap: 6px; }
 .lw-bank .lw-tile svg { color: #174ce1; stroke-width: 1.9; }
@@ -277,24 +255,54 @@
 .lw-bank .lw-modal .lw-paytotal { padding-top: 13px; }
 .lw-bank .lw-receipt + .lw-pair + .lw-secondary { margin-top: 8px; }
 .lw-bank .lw-offer { flex-wrap: wrap; gap: 8px; }
-.lw-bank .lw-merchant { width: clamp(44px, 16cqw, 68px); aspect-ratio: 1; border-radius: 12px; }
-.lw-bank [data-page="offers"] .lw-offer { padding-block: 17px; }
-.lw-bank [data-page="offers"] .lw-offer b { font-size: 16px; }
 .lw-bank .lw-offer p { width: 100%; color: var(--lw-dim); font-size: 12px; }
 .lw-bank .lw-voucher { padding: 16px; background: #fff0e6; display: flex; gap: 16px; align-items: center; margin-bottom: 14px; border-radius: 14px; }
 .lw-bank .lw-voucher strong { font-size: 24px; color: #a24217; }
 .lw-bank .lw-voucher span { border-left: 1px dashed #e9ba9e; padding-left: 13px; font-weight: 600; }
-.lw-bank .lw-plastic { display: flex; flex-direction: column; width: 100%; padding: 17px 19px; margin-bottom: 14px; gap: 12px; color: white; background: var(--lw-blue); border-radius: 18px; overflow: hidden; position: relative; isolation: isolate; }
-.lw-bank .lw-card-sails { position: absolute; z-index: -1; right: -3%; bottom: -13%; width: 55%; max-height: 105%; opacity: .65; }
-.lw-bank .lw-plastic.lw-save { background: #087874; }
-.lw-bank .lw-plastic.lw-credit { background: #112842; }
-.lw-bank .lw-plastic .lw-mark { padding: 2px; border-radius: 50%; background: white; width: 24px; height: 24px; }
-.lw-bank .lw-plastic > span { display: flex; width: 100%; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; }
-.lw-bank .lw-plastic em { font-size: 12px; font-style: normal; margin-left: auto; }
-.lw-bank .lw-plastic small { display: flex; align-items: center; gap: 12px; color: white; width: 100%; text-align: left; font-size: 16px; letter-spacing: .04em; }
-.lw-bank .lw-plastic b { font-size: 22px; margin-right: auto; }
-.lw-bank .lw-profile { display: flex; align-items: center; gap: 14px; padding: 15px 0; }
-.lw-bank .lw-profile i { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 22px; background: #c6f4e9; }
+/* Account pages use card artwork from the same harbour as the main brand. */
+.lw-bank .lw-portfolio-total { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-block: 3px 14px; }
+.lw-bank .lw-portfolio-total strong { font-size: clamp(21px, 6.8cqw, 31px); letter-spacing: -.025em; line-height: 1.3; }
+.lw-bank .lw-plastic {
+  display: flex; flex-direction: column; width: 100%; padding: clamp(16px, 5cqw, 25px);
+  margin-bottom: 14px; gap: clamp(12px, 3.6cqw, 22px); color: white; text-align: left;
+  background: linear-gradient(118deg,#09347e,#164ed1 65%,#3677e1); border-radius: 17px;
+  overflow: hidden; position: relative; isolation: isolate;
+  box-shadow: inset 0 1px 1px #ffffff52, 0 5px 10px -6px #1338773d;
+}
+.lw-bank .lw-card-art { position: absolute; z-index: -1; right: 0; bottom: 0; width: 53%; height: 100%; mask-image: linear-gradient(90deg, transparent, #000 21%); }
+.lw-bank .lw-plastic.lw-save { background: linear-gradient(113deg,#074a51 6%,#097d78 64%,#1aa8a0); }
+.lw-bank .lw-plastic.lw-credit { background: linear-gradient(106deg,#101a35,#172d64 71%,#224991); }
+.lw-bank .lw-plastic .lw-mark { padding: 2px; border-radius: 50%; background: white; width: 23px; height: 23px; }
+.lw-bank .lw-plastic > span { display: flex; width: 100%; align-items: center; gap: 6px; font-size: 15px; font-weight: 560; }
+.lw-bank .lw-plastic em { font-size: 12px; font-weight: 500; font-style: normal; margin-left: auto; color: #fff; background: #06193242; padding: 2px 7px; border-radius: 8px; }
+.lw-bank .lw-plastic small { display: flex; align-items: center; gap: 11px; color: white; width: 100%; font-size: 16px; letter-spacing: .04em; text-shadow: 0 1px 3px #0d265c99; }
+.lw-bank .lw-plastic .lw-card-value { flex-direction: column; align-items: start; gap: 1px; }
+.lw-bank .lw-card-value > span { display: flex; align-items: center; font-size: 13px; font-weight: 460; }
+.lw-bank .lw-plastic b { font-size: clamp(21px, 6.2cqw, 28px); line-height: 1.25; letter-spacing: -.02em; text-shadow: 0 1px 3px #0d265c55; }
+.lw-bank .lw-profile {
+  display: flex; align-items: flex-start; position: relative; isolation: isolate;
+  height: clamp(117px, 37cqw, 171px); padding: clamp(16px, 5cqw, 24px);
+  background: #e5f4fc; border-radius: 18px; overflow: hidden;
+}
+.lw-bank .lw-profile h3 { font-size: clamp(20px, 6cqw, 26px); margin-bottom: 4px; }
+.lw-bank .lw-profile small { color: #26446c; font-size: 13px; }
+.lw-bank .lw-bay { width: 100%; height: 100%; position: absolute; inset: 0; z-index: -1; }
+.lw-bank .lw-profile-actions { display: flex; align-items: center; width: 100%; padding-block: 16px 6px; }
+.lw-bank .lw-profile-actions button { flex: 1; flex-direction: column; font-weight: 480; color: var(--lw-dim); gap: 1px; }
+.lw-bank .lw-profile-actions button + button { border-left: 1px solid var(--lw-line); }
+.lw-bank .lw-profile-actions b { font-size: 19px; color: var(--lw-ink); }
+.lw-bank .lw-voucher { position: relative; }
+.lw-bank .lw-voucher::before, .lw-bank .lw-voucher::after { content: ''; width: 8px; height: 16px; background: white; border-radius: 0 9px 9px 0; position: absolute; left: 0; }
+.lw-bank .lw-voucher::after { left: auto; right: 0; border-radius: 9px 0 0 9px; }
+.lw-bank .lw-topics { display: flex; align-items: center; gap: 4px; margin-top: 9px; color: var(--lw-dim); font-size: 13px; }
+.lw-bank .lw-topics .lw-link { flex: 1; color: #213e68; background: #f1f5fc; border-radius: 12px; }
+.lw-bank .lw-topics span { margin-right: 3px; }
+.lw-bank .lw-utility .lw-gas { background: #ffece3; color: #c54c22; }
+.lw-bank .lw-utility .lw-power { background: #fff2d6; color: #a75c02; }
+.lw-bank .lw-utility .lw-phone { background: #e3f7f3; color: #06796f; }
+.lw-bank .lw-utility .lw-water { background: #e1ecff; color: var(--lw-blue); }
+.lw-bank .lw-merchant { width: 42px; height: 42px; border-radius: 12px; }
+.lw-bank .lw-answerbody .lw-utility i { display: none; }
 
 /* Conversation and editable business messages */
 .lw-bank [data-page="chat"] .lw-scroll { background: #f2f6fc; }
@@ -302,7 +310,6 @@
 .lw-bank .lw-remind { background: #e0ebff; border-radius: 14px; padding: 0 14px; }
 .lw-bank .lw-remind svg { color: var(--lw-blue); }
 .lw-bank .lw-remind + .lw-head h3 { font-size: 14px; }
-.lw-bank .lw-welcome > i { width: 56px; height: 56px; margin-bottom: 14px; }
 .lw-bank .lw-welcome h3 { font-size: 23px; }
 .lw-bank .lw-welcome p { font-size: 14px; line-height: 1.7; color: var(--lw-dim); margin: 6px 0 18px; }
 .lw-bank .lw-prompts { background: #fff; border-radius: 16px; padding: 3px 15px; }
@@ -377,16 +384,12 @@
 @media (hover: hover) {
   .lw-bank :is(.lw-examples button,.lw-row,.lw-prompts button,.lw-tile,.lw-link):hover:not(:disabled) { color: var(--lw-blue); }
   .lw-bank .lw-examples button:hover svg { transform: translateX(4px); }
-  .lw-bank :is(.lw-call,.lw-mini,.lw-primary):hover:not(:disabled) { background: #1646da; }
+  .lw-bank :is(.lw-mini,.lw-primary):hover:not(:disabled) { background: #1646da; }
   .lw-bank .lw-chip:hover { background: var(--lw-light); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lw-bank .lw-boat { animation: lw-float 4.5s ease-in-out infinite; }
   .lw-bank .lw-modal { animation: lw-show .14s ease-out; }
-  .lw-bank .lw-call:hover .lw-gull { transform: translate(2px,-2px); }
-  .lw-bank .lw-gull { transition: transform .2s; }
 }
-@keyframes lw-float { 50% { transform: translate(-4px,-2px); } }
 @keyframes lw-show { from { opacity: .3; } }
 /* App density follows the actual screen, not the surrounding desktop. */
 .lw-bank .lw-status svg { width: min(18cqw, 72px); }
@@ -406,17 +409,12 @@
   .lw-bank .lw-status { font-size: 13px; }
   .lw-bank .lw-status i::after { width: 9px; height: 9px; }
   .lw-bank .lw-top { padding: 0 10px 3px; }
-  .lw-bank .lw-top .lw-logotype { font-size: 17px; }
-  .lw-bank .lw-caption { min-height: 26px; }
-  .lw-bank .lw-call { padding: 10px 12px; }
-  .lw-bank .lw-call strong { font-size: 17px; }
-  .lw-bank .lw-call i { width: 40px; height: 40px; }
   .lw-bank .lw-tiles { margin-block: 10px 6px; }
   .lw-bank .lw-head { margin-top: 5px; }
   .lw-bank .lw-month { gap: 6px; }
   .lw-bank .lw-report { padding: 10px 12px; }
   .lw-bank .lw-tile { font-size: 13px; }
-  .lw-bank .lw-call small, .lw-bank .lw-task span { font-size: 12px; }
+  .lw-bank .lw-task span { font-size: 12px; }
   .lw-bank .lw-task b { font-size: 16px; }
   .lw-bank .lw-tasks { padding-block: 8px; }
   .lw-bank .lw-month span + span { padding-left: 9px; }
@@ -441,8 +439,6 @@
   .lw-bank .lw-month b { font-size: 15px; }
   .lw-bank .lw-month span + span { padding-left: 7px; }
   .lw-bank .lw-badge { width: 30px; height: 30px; }
-  .lw-bank .lw-call { gap: 6px; padding: 9px; }
-  .lw-bank .lw-call i { width: 35px; height: 35px; }
   .lw-bank .lw-answerbody .lw-lines dt { min-width: 0; flex: 0 0 auto; max-width: 45%; }
   .lw-bank .lw-head h3 { font-size: 16px; }
   .lw-bank .lw-plastic { padding: 14px; }
@@ -456,18 +452,12 @@
   .lw-bank .lw-modal .lw-lines > div { gap: 6px; font-size: 13px; }
 }
 @container bank-screen (max-width: 275px) {
-  .lw-bank .lw-call > svg, .lw-bank .lw-answerbody .lw-badge { display: none; }
-  .lw-bank .lw-call strong { font-size: 16px; }
-  .lw-bank .lw-hero { height: 130px; }
-  .lw-bank .lw-sum { font-size: 24px; min-height: 30px; }
+  .lw-bank .lw-answerbody .lw-badge { display: none; }
   .lw-bank .lw-month { flex-wrap: wrap; }
   .lw-bank .lw-net .lw-link { min-height: 30px; }
   .lw-bank .lw-top .lw-round { width: 34px; }
-  .lw-bank .lw-top .lw-logotype { gap: 4px; font-size: 16px; }
-  .lw-bank .lw-demo { margin-right: 0; padding-inline: 4px; }
   .lw-bank .lw-tile { font-size: 12px; }
   .lw-bank .lw-task:first-child span::before { display: none; }
-  .lw-bank .lw-merchant { width: 38px; }
   .lw-bank .lw-offer .lw-mini { padding-inline: 9px; }
   .lw-bank .lw-plastic small { font-size: 14px; }
   .lw-bank [data-options="contact"] button small { font-size: 12px; }
@@ -478,7 +468,6 @@
 }
 @container bank-screen (max-height: 670px) {
   .lw-bank .lw-welcome { padding-top: 14px; }
-  .lw-bank .lw-welcome > i { width: 42px; height: 42px; margin-bottom: 8px; }
   .lw-bank .lw-welcome h3 { font-size: 21px; }
   .lw-bank .lw-welcome p { margin-bottom: 12px; }
   .lw-bank .lw-tabs button { min-height: 50px; }
@@ -490,7 +479,6 @@
   .lw-bank .lw-compose .lw-chips { padding-bottom: 5px; }
 }
 @container bank-screen (min-width: 500px) {
-  .lw-bank .lw-hero { height: 214px; }
   .lw-bank .lw-assets { width: 100%; max-width: 680px; margin-inline: auto; }
   .lw-bank .lw-pad, .lw-bank .lw-feed, .lw-bank .lw-welcome,
   .lw-bank .lw-top, .lw-bank .lw-modal {
@@ -502,19 +490,12 @@
   .lw-bank .lw-compose { padding-inline: max(20px, (100% - 640px) / 2); }
   .lw-bank .lw-welcome .lw-prompts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 24px; }
   .lw-bank .lw-welcome .lw-prompts button:nth-child(2) { border-top: 0; }
-  .lw-bank [data-page="home"] .lw-scene { background: #e5f4fc; }
-  .lw-bank [data-page="home"] .lw-scroll { background: #fff; }
 }
 @container bank-screen (max-height: 460px) {
   .lw-bank .lw-top { padding-block: 0; }
-  .lw-bank .lw-hero { height: 136px; }
-  .lw-bank .lw-sum { font-size: 28px; min-height: 32px; }
   .lw-bank .lw-assets { padding-top: 0; }
-  .lw-bank .lw-call { padding-block: 8px; }
   .lw-bank .lw-tabs button { min-height: 45px; }
-  .lw-bank .lw-tabs .lw-orb { width: 34px; min-height: 34px; margin-top: -12px; }
   .lw-bank .lw-compose .lw-chips { display: none; }
-  .lw-bank .lw-welcome > .lw-orb { display: none; }
   .lw-bank .lw-modal-content { padding-top: 12px; }
   .lw-bank .lw-modal .lw-lines { margin-block: 5px; }
   .lw-bank .lw-modal .lw-lines > div { padding-block: 4px; }
@@ -540,7 +521,6 @@
 @media (pointer: coarse) {
   .lw-bank .lw-options button, .lw-bank .lw-chip, .lw-bank .lw-mini, .lw-bank .lw-filters select { min-height: 40px; }
   .lw-bank .lw-top .lw-round, .lw-bank .lw-link { min-height: 44px; }
-  .lw-bank .lw-top .lw-orb { width: 44px; }
   .lw-bank .lw-compose form button { width: 40px; height: 40px; }
 }
 /* A landscape keyboard can leave less than 180px. Keep the controls beside
@@ -549,7 +529,7 @@
   .lw-bank [data-page="chat"] .lw-scene {
     display: grid; grid-template-columns: auto minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto;
   }
-  .lw-bank [data-page="chat"] .lw-scroll { grid-row: 1; grid-column: 1 / -1; }
+  .lw-bank [data-page="chat"] .lw-region { grid-row: 1; grid-column: 1 / -1; }
   .lw-bank [data-page="chat"] .lw-top { grid-row: 2; grid-column: 1; padding: 0 2px; border-top: 1px solid var(--lw-line); }
   .lw-bank [data-page="chat"] .lw-top strong { display: none; }
   .lw-bank .lw-compose { grid-row: 2; grid-column: 2; padding: 3px 8px 3px 0; }

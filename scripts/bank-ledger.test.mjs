@@ -216,3 +216,24 @@ test('calendar weeks start on Monday and differ from the trailing seven days',()
   assert.equal(totals(s.rows.filter(tx=>tx.card==='credit' && tx.date<=s.statement)).expenses,s.due)
   assert.equal(totals(s.rows.filter(tx=>tx.card==='credit' && tx.date>s.statement)).expenses,s.pending)
 })
+
+test('morning transactions never display a future time or move after a new payment on refresh', () => {
+  const noon = newLedger()
+  for (const [hours, minutes] of [[0, 0], [0, 1], [1, 26], [8, 43], [8, 45], [12, 0]]) {
+    const early = new Date(2026, 11, 26, hours, minutes)
+    const time = early.toTimeString().slice(0, 5)
+    const s = createLedger(early)
+    assert.ok(s.rows[0].time <= time && s.rows[1].time <= s.rows[0].time)
+    if (time >= '08:45') assert.equal(s.rows[0].time, '08:42')
+    assert.deepEqual(totals(s.rows), totals(noon.rows))
+    assert.equal(commit(s, command(s, transfer), time).error, undefined)
+    let state
+    const storage = { setItem: (_, data) => { state = data }, getItem: () => state }
+    persist(s, storage)
+    assert.deepEqual(restore(storage, now).rows, s.rows)
+    const legacy = JSON.parse(state)
+    delete legacy.openedAt
+    state = JSON.stringify(legacy)
+    assert.deepEqual(restore(storage, now).rows, s.rows)
+  }
+})

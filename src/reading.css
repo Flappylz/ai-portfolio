@@ -130,6 +130,7 @@
 .record-stats > div + div { border-left: 1px solid #c6d5f7; }
 .record-stats dt { font-size: 15px; color: var(--portfolio-copy); }
 .record-stats dd { font-size: clamp(23px,2.2vw,32px); color: #173fba; font-weight: 660; font-variant-numeric: tabular-nums; }
+.record-speech { display: block; margin-block: 14px; width: min(100%, 460px); }
 .record-notes section { padding-block: 28px; border-bottom: 1px solid var(--line); }
 .record-notes .record-caption { color: var(--muted); font-size: 15px; }
 .record-page > .text-link, .record-page > .case-card-actions { margin-top: 16px; }
@@ -176,7 +177,8 @@
   .record-stats > div { padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .record-stats > div + div { border: 0; border-top: 1px solid #c6d5f7; }
   .record-stats dd { text-align: right; font-size: 20px; }
-  .record-notes section { padding-block: 20px; }
+  .record-speech { display: block; margin-block: 14px; width: min(100%, 460px); }
+.record-notes section { padding-block: 20px; }
   .record-page .case-nav { gap: 4px 12px; font-size: 13px; }
 }
 @media (max-width: 600px) {

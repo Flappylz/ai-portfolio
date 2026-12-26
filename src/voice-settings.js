@@ -1,3 +1,4 @@
+import { coachTts, coachVoice } from './coach-audio.js';
 import { astra, dialogueModels, dialogueName, speechModel } from '../runtime/agent/voice-profile.mjs';
 import { defaultSystemPrompt } from './voice-defaults.js';
 import { settingsDialog } from './settings-dialog.js';
@@ -17,6 +18,11 @@ const fallbackModels = {
   llmModels: dialogueModels.map(id => ({ id, name: dialogueName(id) })),
   asrModels: [{ id: speechModel, name: 'Deepgram Nova-3', capabilities: { keyterms: true } }],
   ttsModels: [{
+    id: coachTts, name: 'Eleven v4 Turbo', live: true, transport: 'dialogue-websocket',
+    languages: fallbackLanguages, outputFormats: ['pcm_16000', 'pcm_22050', 'pcm_44100'],
+    capabilities: { stability: true, similarity: false, style: false, speed: false, speakerBoost: false,
+      chunkSchedule: false, autoMode: false, ssml: false, pronunciationDictionaries: false }
+  }, {
     id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5', live: true, transport: 'websocket',
     languages: fallbackLanguages, outputFormats: ['pcm_16000', 'pcm_22050', 'pcm_44100', 'mp3_22050_32', 'mp3_44100_64', 'mp3_44100_128', 'mp3_44100_192'],
     capabilities: { stability: true, similarity: true, style: false, speed: true, speakerBoost: true, chunkSchedule: true, autoMode: true, ssml: true, pronunciationDictionaries: true }
@@ -26,6 +32,7 @@ const fallbackModels = {
 // These are public ElevenLabs voice IDs. They make the selector immediately
 // usable while the live catalog is loading or temporarily unavailable.
 const fallbackVoices = [
+  coachVoice,
   { id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George · Warm storyteller', language: 'en', accent: 'british', category: 'premade', selectable: true, previewUrl: null },
   { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah · Reassuring support', language: 'en', accent: 'american', category: 'premade', selectable: true, previewUrl: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/EXAVITQu4vr4xnSDxMaL/01a3e33c-6e99-4ee7-8543-ff2216a32186.mp3' },
   { id: 'CwhRBWXzGAHq8TQ4Fs17', name: 'Roger · Casual and resonant', language: 'en', accent: 'american', category: 'premade', selectable: true, previewUrl: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/CwhRBWXzGAHq8TQ4Fs17/58ee3ff5-f6f2-4628-93b8-e38eb31806b0.mp3' },
@@ -46,6 +53,7 @@ const localeName = (language) => {
 };
 
 export function createVoiceSettings({ endpoint, read, change, scenario, defaultVoiceId = () => 'default' }) {
+  const defaultVoiceName = () => defaultVoiceId() === coachVoice.id ? coachVoice.name : '默认音色';
   let catalog = fallbackModels;
   let loaded = false;
   let catalogStatus = '';
@@ -174,7 +182,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
       modelLanguageOptions.map(([id, name]) => '<option value="' + escape(id) + '"' + (id === voiceLanguage ? ' selected' : '') + '>' + escape(name) + '</option>').join('') +
       '</select></label>';
     const voiceModelPanel = '<div class="model-voice-panel"><div class="model-voice-panel-head"><div><span class="field-kicker">当前合成模型</span><strong>' + escape(model?.name || current.ttsModel) + '</strong><small>选择语音合成模型后，可以筛选音色并试听。</small></div><span class="model-voice-badge">' + escape(languages.length ? languages.length + ' 种语言' : '模型目录') + '</span></div>' +
-      '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === defaultVoiceId() ? '默认音色' : selectedVoiceName || current.voiceId) + '</span></strong>' +
+      '<div class="voice-catalog-controls"><strong>当前音色 <span data-current-voice>' + escape(current.voiceId === defaultVoiceId() ? defaultVoiceName() : selectedVoiceName || current.voiceId) + '</span></strong>' +
       '<button type="button" data-pick-default>恢复默认音色</button>' +
       '<label>音色库<select data-voice-scope><option value="available"' + (scope === 'available' ? ' selected' : '') + '>可用音色</option><option value="shared"' + (scope === 'shared' ? ' selected' : '') + '>共享音色库</option></select></label>' +
       '<label>搜索音色<input type="search" data-voice-search value="' + escape(query) + '" placeholder="按名称或描述搜索"></label>' + voiceLanguageFilter +
@@ -191,7 +199,7 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
         '<p class="voice-model-hint" role="status">' + escape(modelHint) + '</p>' +
         textarea('对话模型的系统提示词', 'config.systemPrompt', config.systemPrompt || defaultSystemPrompt, 8000) +
         slider('播放音量', 'config.volume', config.volume, 0, 1, .05) +
-        '<div class="settings-selection-summary"><span>语音合成</span><b>' + escape(model?.name || current.ttsModel) + ' → <span data-selected-voice>' + escape(current.voiceId === defaultVoiceId() ? '默认音色' : selectedVoiceName || current.voiceId) + '</span></b><small>打开「声音合成」可以更换音色并试听。</small></div>') +
+        '<div class="settings-selection-summary"><span>语音合成</span><b>' + escape(model?.name || current.ttsModel) + ' → <span data-selected-voice>' + escape(current.voiceId === defaultVoiceId() ? defaultVoiceName() : selectedVoiceName || current.voiceId) + '</span></b><small>打开「声音合成」可以更换音色并试听。</small></div>') +
       group('llm', '对话与核验', '核验模型与回复长度',
         lane('对话模型', 'fast', current.fastModel, false) + lane('核验模型', 'slow', current.slowModel) +
         number('核验超时（毫秒）', 'config.deepTimeoutMs', config.deepTimeoutMs, 500, 12000, 100)) +
@@ -261,9 +269,9 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     }
     updatePreviewControls();
     const summary = dialog?.querySelector('[data-selected-voice]');
-    if (summary) summary.textContent = read().voiceId === defaultVoiceId() ? '默认音色' : selectedVoiceName || read().voiceId;
+    if (summary) summary.textContent = read().voiceId === defaultVoiceId() ? defaultVoiceName() : selectedVoiceName || read().voiceId;
     const status = dialog?.querySelector('[data-current-voice]');
-    if (status) status.textContent = read().voiceId === defaultVoiceId() ? '默认音色' : selectedVoiceName || read().voiceId;
+    if (status) status.textContent = read().voiceId === defaultVoiceId() ? defaultVoiceName() : selectedVoiceName || read().voiceId;
   }
 
   async function loadVoices(append = false) {
@@ -523,6 +531,6 @@ export function createVoiceSettings({ endpoint, read, change, scenario, defaultV
     // Route changes give focus to the new page instead of the old dialog trigger.
     close: () => panel?.close(false),
     modelName: (id) => englishModelName(catalog.llmModels, id),
-    voiceName: (id) => id === defaultVoiceId() ? '默认音色' : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
+    voiceName: (id) => id === defaultVoiceId() ? defaultVoiceName() : voices.find((item) => item.id === id)?.name || (id === read().voiceId ? selectedVoiceName : '') || id
   };
 }

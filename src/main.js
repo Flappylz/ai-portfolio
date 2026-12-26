@@ -3,11 +3,16 @@ import './styles.css';
 import './cover.css';
 import './demo-frame.css';
 import './portfolio.css';
+import './coach-match.css';
+import './field-view.css';
+import { bindFieldView } from './field-view.js';
+import { coachMatch, focusMatch, nextCoachRound, warmNextPlay } from './coach-match.js';
 import { watchNavigation, restoreCollection } from './navigation.js';
 import { icon } from './icons.js';
 import { asset, esc } from './template.js';
 import { appLauncher, directoryFallback, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
+import { coachTts, createCoachReader } from './coach-audio.js';
 import { newVoiceSettings } from './voice-defaults.js';
 import { eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
 import { voiceDetails } from './voice-details.js';
@@ -24,6 +29,7 @@ import { confirmVoiceModels, effectiveModels, modelChoices } from './voice-model
 import { speechModel, astra, dialogueName } from '../runtime/agent/voice-profile.mjs';
 
 const app = document.querySelector('#app');
+const mountFieldView = bindFieldView(app);
 const githubUrl = 'https://github.com/Flappylz';
 const email = '760871196@qq.com';
 
@@ -32,11 +38,12 @@ const state = { modeId: 'discovery', status: 'draft', score: 0, input: '', respo
   { time: '09:41:11', label: 'agent schema loaded', tone: 'cyan' }
 ] };
 
+const coachReader = createCoachReader();
 const demoPreferences = {
-  language: 'zh', voiceId: 'EXAVITQu4vr4xnSDxMaL', fastModel: astra, slowModel: astra,
-  asrModel: speechModel, ttsModel: 'eleven_flash_v2_5',
+  language: 'zh', voiceId: voiceScenarios.find(item => item.id === state.voiceScenario).defaultVoiceId, fastModel: astra, slowModel: astra,
+  asrModel: speechModel, ttsModel: coachTts,
   voiceConfig: {
-    ...newVoiceSettings, groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
+    ...newVoiceSettings, ttsLanguage: 'zh', groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
     tone: 'neutral', emotion: 'neutral', noiseReduction: true,
     outputFormat: 'pcm_22050', chunkSchedule: '50,120,160,290'
   }
@@ -166,6 +173,7 @@ function resetDemoCall() {
   state.voiceTraceStatus = 'not loaded';
   state.voiceTraceWriteQueue = Promise.resolve();
   state.voiceStep = 0;
+  state.coachRound = 0;
   state.voicePartial = '';
   state.voiceTtsPartial = '';
   state.voiceTtsText = '';
@@ -556,9 +564,10 @@ function voiceScenarioView(id) {
     <p class="archive-meta">「等到 Leo 开口」从你说完算到服务端开始播报，不含声音传到设备的时间。横线表示暂无数据。</p>
   </details>`;
   const incoming = scenario.direction === 'outbound';
-  const hint = '教练会先问你是否方便。说「可以」开始答题，说「不方便」结束测试。';
+  const match = incoming && callActive && coachMatch(state.coachRound);
+  const hint = match ? match.cue : '教练会先问你是否方便。说「可以」开始答题，说「不方便」结束测试。';
   const observation = `<section class="voice-observe-panel" aria-label="对话进度与详情">
-    <div class="call-guide"><h2>${callActive ? '答题提示' : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
+    <div class="call-guide"><h2>${callActive ? (match ? match.title : '答题提示') : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
       <p>${state.voiceCallStatus === 'ended' ? (state.voiceConversation.length ? '打开「完整对话」核对双方说了什么，也可以在「会话日志」里搜索关键词。' : '这次没有对话记录。你可以再试一次，或切换到文字体验。') : hint}</p>
       <div class="voice-workflow" role="list" aria-label="${incoming ? '五轮测试' : '来电处理流程'}">${steps}</div>
     </div>
@@ -574,7 +583,8 @@ function voiceScenarioView(id) {
     ${demoReturn(scenario.id, scenario.title, '', 'call')}${conversationHeading(scenario, false)}
     <div class="voice-console">
       <section class="voice-stage" aria-label="通话区">
-        <div class="call-visual">
+        <div class="call-visual${match ? ' call-play' : ''}">
+          ${match ? match.image + match.scores : ''}
           <div class="call-session-strip">
             <strong class="voice-state" role="status" aria-live="polite"><span class="avatar-state-dot" aria-hidden="true"></span>${esc(headline)}</strong>${sessionReadout}
           </div>
@@ -631,22 +641,7 @@ function addConversationMessage(role, text, source = 'live', meta = {}) {
   state.voiceConversation.push(message);
   state.voiceMessages.push({ role, text: value });
 }
-function browserSpeak(text) {
-  if (!('speechSynthesis' in window)) { state.voiceStatus = 'connected'; render(true); return; }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  const attempt = callAttempt;
-  if (!textSession) state.voiceStatus = 'speaking';
-  utterance.onend = utterance.onerror = () => {
-    if (attempt !== callAttempt || textSession) return;
-    state.voiceStatus = 'connected';
-    render(true);
-  };
-  utterance.lang = state.voiceLanguage === 'en' ? 'en-US' : state.voiceLanguage === 'ar' ? 'ar-SA' : 'zh-CN';
-  utterance.rate = Number(state.voiceSpeed);
-  window.speechSynthesis.speak(utterance);
-  return utterance;
-}
+
 function recordDemoEvent(event, persist = false) {
   const session = state.voiceSession;
   if (!session || (event.sessionId && event.sessionId !== session.sessionId)) return;
@@ -720,7 +715,7 @@ async function finishVoiceCall(reason, update = true) {
   void room?.disconnect();
   state.voiceEventSocket?.close();
   state.voiceEventSocket = null;
-  if (state.runtimeMode === 'sandbox') window.speechSynthesis?.cancel();
+  coachReader.stop();
   stopVoiceAnalyser();
   if (update) render(true);
   if (session) {
@@ -820,6 +815,7 @@ function applyRuntimeEvent(event, source = 'runtime') {
       state.voiceQualityPath = '准备回复时同步核验';
     }
     state.voiceStep = nextVoiceStep(state.voiceScenario, state.voiceStep, event);
+    if (state.voiceScenario === 'football') state.coachRound = nextCoachRound(state.coachRound, event);
     if (event.type === 'knowledge_hit') {
       if (Number.isFinite(event.latencyMs)) state.voiceLatency.kb = event.latencyMs;
       if (event.source === 'grounded_fast_path') state.voiceQualityPath = '按已有规则回答';
@@ -1172,7 +1168,7 @@ async function createRuntimeSession(mode, attempt = callAttempt) {
 function processVoiceInput(text, source) {
   const value = text.trim();
   if (!value || !textSession || textSession.done) return;
-  window.speechSynthesis?.cancel();
+  coachReader.stop();
   const prior = textSession;
   textSession = submitTextTurn(state.voiceScenario, textSession, value);
   if (source !== 'control') addConversationMessage('user', value, 'text');
@@ -1277,6 +1273,7 @@ async function startDemoCall() {
 }
 
 function bindTextDemo() {
+  warmNextPlay(Number(app.querySelector('[data-round]')?.dataset.round), app.querySelector('.match-still'));
   const input = app.querySelector('#voice-input');
   const chat = app.querySelector('.chat-scroll');
   if (chat) chat.scrollTop = chat.scrollHeight;
@@ -1292,10 +1289,7 @@ function bindTextDemo() {
       return;
     }
     processVoiceInput(value, source);
-    const reply = app.querySelector('.demo-reply');
-    const focus = source === 'input' && !textSession.done ? app.querySelector('#voice-input') : reply;
-    focus?.focus({ preventScroll: true });
-    reply?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    focusMatch(app, source === 'input' && textSession.retry);
   };
   app.querySelectorAll('[data-voice-sample]').forEach(button => {
     button.addEventListener('click', () => send(button.dataset.voiceSample, 'choice'));
@@ -1310,44 +1304,22 @@ function bindTextDemo() {
     button.addEventListener('click', () => {
       const revised = reviseFootballAnswer(textSession, Number(button.dataset.voiceRevise));
       if (revised === textSession) return;
-      window.speechSynthesis?.cancel();
+      coachReader.stop();
       textSession = revised;
       addConversationMessage('assistant', textSession.text, 'text');
       render(true);
-      app.querySelector('.demo-reply')?.focus();
+      focusMatch(app);
     });
   });
   app.querySelector('[data-voice-restart]')?.addEventListener('click', () => {
     enterTextSandbox('文字体验按预设规则回复，无需开启麦克风。');
-    app.querySelector('.demo-reply')?.focus();
+    focusMatch(app);
   });
-  const read = app.querySelector('[data-voice-read]');
-  const readLabel = read?.querySelector('span').textContent;
-  read?.addEventListener('click', () => {
-    if (read.getAttribute('aria-pressed') === 'true') {
-      window.speechSynthesis.cancel();
-      read.setAttribute('aria-pressed', 'false');
-      read.querySelector('span').textContent = readLabel;
-      return;
-    }
-    const text = textSession.done ? textSession.text : state.voiceConversation.at(-1)?.text || textSession.text;
-    read.setAttribute('aria-pressed', 'true');
-    read.querySelector('span').textContent = '停止朗读';
-    const speech = browserSpeak(text);
-    const reset = event => {
-      if (!read.isConnected) return;
-      read.setAttribute('aria-pressed', 'false');
-      read.querySelector('span').textContent = readLabel;
-      if (event.error && !['interrupted', 'canceled'].includes(event.error)) {
-        app.querySelector('.demo-scope').textContent = '当前浏览器无法朗读，仍可继续文字体验。';
-      }
-    };
-    speech?.addEventListener('end', reset);
-    speech?.addEventListener('error', reset);
-  });
+  coachReader.bind(app.querySelector('[data-voice-read]'), textSession);
 }
 
 function bindVoiceEvents() {
+  warmNextPlay(state.coachRound, app.querySelector('.live-match img'));
   document.querySelectorAll('[data-open-voice-settings]').forEach((button) => {
     button.addEventListener('click', () => openVoiceSettings(button));
   });
@@ -1613,6 +1585,7 @@ function render(preserveScroll = false) {
   }
   else if (segments[0] === 'contact' && segments.length === 1) app.innerHTML = contactView();
   else app.innerHTML = notFoundView();
+  mountFieldView();
   bindEpisode(app);
   app.querySelector('[data-copy-email]')?.addEventListener('click', copyEmail);
   app.querySelector('[data-copy-portfolio]')?.addEventListener('click', copyPortfolio);

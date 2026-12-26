@@ -1,7 +1,7 @@
 import { bankBoundary } from '../bank-policy.js'
 import {
-  actions, cards, storageKey, utilities, commit, problem, has, createLedger,
-  persist, restore, moneyAction, searchRows, totals, periods, cash, isDebit, cardName,
+  actions, cards, storageKey, utilities, offers, until, commit, problem, has, createLedger,
+  persist, restore, moneyAction, searchRows, totals, periods, cycleNames, cash, isDebit, cardName,
 } from './ledger.js'
 import { classify, parseIntent, cents } from './intent.js'
 
@@ -93,6 +93,10 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
       a.context = { intent: 'credit', card: 'credit' }
       return reply('本期账单已经还清了。', 'credit')
     }
+    if (intent === 'pay' && s.paid.includes(d.item)) {
+      a.context = { intent: 'utilities', item: d.item }
+      return reply('本期' + utilities[d.item].title + '已缴清，无需重复缴费。可点下方查看回单。', 'utilities', { item: d.item })
+    }
     if (intent === 'pay' && s.paid.length === Object.keys(utilities).length) {
       a.context = { intent: 'utilities' }
       return reply('本期费用已全部缴清。', 'utilities')
@@ -136,6 +140,8 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
       return
     }
     persist(a.ledger, storage)
+    const form = [...a.messages].reverse().find(m => m.kind === 'draft' && m.nonce === nonce)
+    if (form) form.confirmed = true
     const { card, contact, item, intent } = draft
     a.context = { card, contact, item, intent }
     if (moneyAction(intent)) a.context.ids = [result.receipt.id]
@@ -175,7 +181,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
       case 'cards': return reply('你有两张储蓄卡和一张信用卡。点选卡片可以管理状态。', 'cards', { card })
       case 'credit':
         a.context.card = 'credit'
-        return reply('本期最后还款日是 ' + s.dueDate + '，可以全额或部分还款。', 'credit')
+        return reply(s.due ? '本期最后还款日是 ' + s.dueDate + '，可以全额或部分还款。' : '本期信用卡账单已还清。', 'credit')
       case 'limits': return reply('每日限额按储蓄卡分别计算，缴费和还款不占转账额度。', 'limits', { card })
       case 'compare': {
         const filter = { ...slots, period: 'month' }
@@ -199,7 +205,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
         const ids = rows.map(r => r.id)
         const { income, expenses } = totals(rows)
         const text = !ids.length ? '这个范围里没有匹配的交易。可以换个时间或清除筛选。' :
-          [periods[f.period], f.category, f.keyword].filter(Boolean).join(' · ') + '共 ' + ids.length + ' 笔。' +
+          [cycleNames[f.cycle] || periods[f.period], f.category, f.keyword].filter(Boolean).join(' · ') + '共 ' + ids.length + ' 笔。' +
           (f.flow !== 'out' ? '收入 ' + cash(income) + '。' : '') + (f.flow !== 'in' ? '支出 ' + cash(expenses) + '。' : '')
         a.context = { intent, filter: f, ids, card, suspended }
         return reply(text, intent, { filter: f, ids })
@@ -219,10 +225,23 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
         return reply('第 ' + index + ' 笔来自尾号 ' + source.number + ' 的' + source.title + '，' +
           direction + ' ' + cash(Math.abs(tx.amount)) + '，归在「' + tx.category + '」。' + status, 'detail', { txId: tx.id, ids })
       }
-      case 'offers': return reply('报名可以赚积分，领券后可在券包查看使用条件。', 'offers', { item })
+      case 'offers': {
+        if (!has(offers, item)) return reply('这三项活动都能赚积分。先报名，再领取喜欢的券。', 'offers')
+        const offer = offers[item]
+        const claimed = s.claimed.includes(item)
+        const how = claimed ? '你已领券，可在券包查看。' : s.joined.includes(item) ? '你已经报过名，点下方「领券」即可。' :
+          '先报名得 50 积分，再点「继续领券」。'
+        const rule = offer.rule.replace('可用', '') + ' 减 ' + offer.value + ' 元'
+        return reply(rule + '，有效至 ' + until(s, offer) + '。' + how, 'offers', { item })
+      }
       case 'coupons': return reply('已领取和已兑换的券都在这里，仅作展示。', 'coupons', { item })
       case 'points': return reply('报名一次得 50 积分，每份礼品限兑一次。', 'points')
-      case 'utilities': return reply('这是演示户号的本期费用。', 'utilities', { item })
+      case 'utilities': {
+        if (!has(utilities, item)) return reply('这是演示户号的本期费用。', 'utilities')
+        const bill = utilities[item]
+        const status = s.paid.includes(item) ? '已缴清，点「已缴清」可以查看回单。' : '待缴 ' + cash(bill.amount) + '。'
+        return reply('本期' + bill.title + status, 'utilities', { item })
+      }
       case 'notices': return reply('点开通知可以查看关联业务。', 'notices')
       case 'receipts': return reply('这里是最近的模拟回执。', 'receipts')
       case 'human': return reply('这里没有真人坐席。你可以模拟提交服务工单，或先查相关明细。', 'human')

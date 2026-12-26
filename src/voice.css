@@ -1,54 +1,9 @@
-/* Text and call modes use the same two-column conversation space. */
-.text-demo-grid, .voice-console {
+@import './football/match.css';
+
+.voice-console {
   display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start;
   gap: clamp(24px,3.6vw,48px);
 }
-.demo-rationale { min-width: 0; }
-.demo-poster { overflow: hidden; border-radius: 18px; background: #ffcfb3; }
-[data-text-scenario="football"] .demo-poster, [data-direction="outbound"] .call-visual {
-  background: #d9efe1 url(./pitch.svg) center / 100% 100%; border-radius: var(--portfolio-radius);
-}
-.demo-poster-copy { padding: clamp(20px,2.45vw,32px) clamp(20px,2.45vw,32px) 0; }
-.text-demo-status, .chat-heading, .demo-answers li {
-  display: flex; gap: 10px; justify-content: space-between; align-items: center;
-}
-.text-demo-status { font-size: 14px; color: var(--ink); font-weight: 560; }
-.demo-poster-copy h2 { font-size: clamp(26px,2.42vw,34px); margin: 22px 0 8px; }
-.demo-poster-copy p { line-height: 1.65; min-height: 3.3em; color: var(--ink); overflow-wrap: anywhere; }
-.demo-poster .project-scene { aspect-ratio: 1.5; height: auto; mask-image: linear-gradient(0deg,black 90%,transparent); }
-.question-progress { margin: 12px 0 0; display: flex; gap: 4px; }
-.question-progress i { height: 4px; flex: 1; background: #11284240; border-radius: 4px; }
-.question-progress i.answered { background: #196145; }
-.demo-poster-copy.demo-reply { padding-bottom: 18px; }
-.football-leaders { width: 100%; order: 3; margin-block: 5px 8px; }
-.football-leaders > div, .football-leaders dd {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px;
-}
-.football-leaders > div { padding-block: 6px; border-top: 1px solid #11284233; }
-.football-leaders dt { font-size: 18px; font-weight: 650; }
-.football-leaders dd { flex: 1 1 12.5em; min-width: 0; font-size: 14px; }
-.football-leaders b { font-size: 16px; white-space: nowrap; }
-.demo-rationale .demo-tools + .demo-breakdown { margin-top: 0; }
-.demo-breakdown { margin-top: 10px; }
-.demo-breakdown summary { font-weight: 600; padding-block: 10px; }
-.demo-answers { list-style: none; padding: 0; font-size: 15px; }
-.demo-answers li { padding-block: 8px; border-top: 1px solid var(--line); }
-.demo-answers small { display: block; color: var(--muted); font-size: 13px; }
-.demo-answers span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.demo-answers b { flex: none; color: var(--portfolio-success); font-weight: 550; }
-.demo-answers [data-voice-revise] {
-  flex: none; min-width: 50px; min-height: 44px; color: var(--accent); font-size: 14px; font-weight: 600;
-  text-decoration: underline; text-underline-offset: 4px;
-}
-.demo-answers [data-voice-revise]:hover { color: var(--ink); }
-.dialogue-stage { display: flex; flex-direction: column; min-width: 0; }
-.chat-heading { gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-.chat-heading h2 { font-size: 19px; }
-.chat-heading button, .demo-tools button {
-  display: inline-flex; align-items: center; gap: 6px; color: var(--portfolio-copy);
-  min-height: 44px; white-space: nowrap; font-size: 14px;
-}
-.chat-heading button:hover, .demo-tools button:hover, .demo-tools button[aria-pressed="true"] { color: var(--accent); }
 .chat-scroll, .conversation-thread {
   display: flex; flex-direction: column; gap: 16px;
   min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: 18px 6px 20px 0; scrollbar-width: thin;
@@ -67,19 +22,6 @@
 .turn.user p, .companion-message.user p, .voice-message.user p {
   background: #e2ebff; border-radius: 14px 4px 14px 14px;
 }
-.demo-reply:focus { outline: 0; }
-.turn.demo-reply:focus-visible p { outline: 2px solid var(--accent); outline-offset: 2px; }
-.demo-poster-copy.demo-reply:focus-visible { outline: 3px solid var(--portfolio-focus); outline-offset: -4px; border-radius: inherit; }
-.demo-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.demo-choices button {
-  display: inline-flex; justify-content: center; align-items: center; gap: 6px;
-  min-height: 44px; padding: 8px 13px; font-size: 15px; font-weight: 550;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--white);
-  transition: background-color .14s, border-color .14s;
-}
-.demo-choices button:hover {
-  border-color: #b1c4ff; background: var(--portfolio-selected); color: var(--accent);
-}
 .demo-input, .companion-input-row {
   display: flex; align-items: center; gap: 8px; border: 1px solid #b7bfcb;
   border-radius: 13px; margin: 14px 0 4px; padding: 6px;
@@ -93,50 +35,15 @@
   padding: 8px 16px; font-size: 15px; font-weight: 560; display: flex; align-items: center; gap: 7px;
 }
 .demo-input button:hover, .companion-input-row button:hover { background: #153ecc; }
-.demo-tools { display: flex; gap: 0 18px; flex-wrap: wrap; }
-.demo-tools [data-voice-revise], .demo-tools [data-voice-cancel-revision] { color: var(--accent); }
-.demo-tools [data-voice-read] { margin-left: auto; }
 .demo-alert { margin-top: 16px; border-radius: 10px; padding: 12px 16px; background: var(--portfolio-hover); color: var(--portfolio-ink); font-size: 15px; }
 .call-action:disabled { opacity: .55; cursor: wait; }
-.demo-scope { font-size: 14px; color: var(--muted); margin-top: 8px; }
-.demo-scope:empty { display: none; }
 
-@media (max-width: 900px) {
-  .text-demo-grid { gap: 24px; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); }
-  .demo-choices button { font-size: 14px; padding-inline: 11px; }
-  .demo-poster-copy { padding: 20px 20px 0; }
-}
 @media (max-width: 740px) {
-  .text-demo-grid { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
-  .demo-poster { border-radius: 13px; }
-  .demo-poster-copy { padding: 14px 16px; display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
-  .text-demo-status { margin-left: auto; order: 2; }
-  .text-demo-status span:first-child { display: none; }
-  .demo-poster-copy h2 { font-size: 18px; margin: 0; order: 1; }
-  .demo-poster-copy p { min-height: 0; order: 4; font-size: 14px; width: 100%; }
-  .question-progress { width: 100%; margin-block: 6px 3px; order: 3; }
-  .demo-poster .project-scene { display: none; }
-  .demo-breakdown { margin-top: 2px; }
-  .demo-breakdown summary { min-height: 44px; font-size: 15px; }
-  .chat-heading { padding: 0; }
-  .chat-heading h2 { font-size: 17px; }
   .chat-scroll { min-height: 0; height: auto; max-height: clamp(176px,30svh,330px); gap: 12px; padding: 14px 4px; }
   .turn p, .companion-message p, .voice-message p { font-size: 15px; max-width: 96%; padding: 10px 12px; }
   .turn span { font-size: 13px; }
-  .demo-tools { gap: 0 14px; }
-  .demo-tools button { font-size: 14px; min-height: 44px; }
-  .demo-choices { margin-top: 5px; }
   .demo-input, .companion-input-row { margin-block: 10px 0; padding: 4px; }
   .demo-input button, .companion-input-row button { padding-inline: 13px; }
-  .demo-scope { margin-top: 4px; }
-}
-@media (max-width: 374px) {
-  .demo-tools { gap: 0 10px; }
-  .demo-tools button { font-size: 13px; }
-  .demo-choices { gap: 6px; }
-  .demo-choices button { padding-inline: 9px; }
-  .demo-answers li { gap: 6px; font-size: 14px; }
-  .demo-answers small { font-size: 12px; }
 }
 
 /* Voice. Leave the call, microphone status, and live captions in one place. */

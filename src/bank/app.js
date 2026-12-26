@@ -1,11 +1,19 @@
 import { createSession } from './session.js'
-import { clock, cards, actions, categories, contacts, utilities, offers, rewards, services, problem, has, searchRows, creditCycle } from './ledger.js'
+import { clock, cards, actions, categories, contacts, utilities, offers, rewards, services, problem, has, searchRows, capitalAmount } from './ledger.js'
 import { isPrivate } from './intent.js'
 import { status } from './art.js'
-import { frame, renderApp, issueText } from './views.js'
+import { frame, renderApp, issueText, displayAmount } from './views.js'
+import { samples } from './mobile.js'
+import { initialDock, pageTopic, pointerControls, watchDock, statementScope } from './assistant.js'
 
-export const initialUI = () => ({ page: 'home', key: '', query: '', panel: '', filter: { period: 'month' }, text: '', mask: false })
-const destinations = ['home', 'bills', 'chat', 'offers', 'me', 'more', 'notices', 'receipts', 'points', 'coupons', 'utilities', 'credit', 'cards']
+const newPage = () => ({
+  page: 'home', key: '', query: '', panel: '', searchDraft: undefined, filter: { period: 'month' },
+  scroll: 0, atEnd: false, sample: 'friend', topic: null,
+})
+export const initialUI = () => ({
+  ...newPage(), text: '', mask: false, dock: initialDock(), promo: 'coffee',
+})
+const destinations = ['home', 'bills', 'chat', 'offers', 'me', 'more', 'notices', 'receipts', 'points', 'coupons', 'utilities', 'credit', 'cards', 'scan', 'safety']
 
 // The controller also runs headlessly in the Node interaction tests.
 export function controller(options = {}, paint = () => {}) {
@@ -20,25 +28,30 @@ export function controller(options = {}, paint = () => {}) {
     if (tab) stack.length = 0
     else if (ui.page !== page || key !== ui.key) {
       if (stack.length >= 25) stack.shift()
-      stack.push({ page: ui.page, key: ui.key, query: ui.query, panel: ui.panel, filter: { ...ui.filter }, scroll: ui.scroll || 0, atEnd: ui.atEnd })
+      const { query, panel, searchDraft, scroll, atEnd, sample, topic } = ui
+      stack.push({ page: ui.page, key: ui.key, query, panel, searchDraft, scroll, atEnd, sample, topic, filter: { ...ui.filter } })
     }
-    ui.key = key
-    ui.page = page
-    ui.panel = ''
-    ui.query = ''
-    ui.scroll = 0
-    ui.atEnd = false
-    if (page === 'bills') ui.filter = { period: 'month' }
+    Object.assign(ui, newPage(), { page, key })
   }
   function back() {
     a.interrupt()
-    Object.assign(ui, stack.pop() || { page: 'home', key: '', query: '', panel: '', scroll: 0 })
+    Object.assign(ui, stack.pop() || newPage())
+  }
+  function useTopic() {
+    const seed = ui.topic?.seed
+    if (seed) a.context = { ...seed, suspended: a.context.draft || a.context.suspended }
+    ui.topic = null
   }
   function ask(text, refocus = false) {
     if (closed || !text.trim() || a.dialog) return
     a.interrupt()
     navigate('chat')
-    ui.text = ''
+    if (ui.topic && !isPrivate(text)) {
+      // A naked amount, correction or confirmation belongs to the open form.
+      if (!a.context.draft || /这笔|这些|这项|这张卡(?:的|有|还|余额|状态|怎样|怎么)|哪一?笔|第.+笔|活动|最大|分析/.test(text)) useTopic()
+      else ui.topic = null
+    }
+    if (refocus || text === ui.text) ui.text = ''
     const response = a.ask(text)
     paint('end', refocus)
     if (a.pending) response.then(() => {
@@ -48,6 +61,7 @@ export function controller(options = {}, paint = () => {}) {
   }
   function show(result, label) {
     navigate('chat')
+    ui.topic = null
     a.show(result, label)
   }
   function follow(id, ids, filter) {
@@ -66,7 +80,8 @@ export function controller(options = {}, paint = () => {}) {
     if (has(cards, key)) fields.card = key
     if (key && !fields.card) fields.item = key
     if (has(actions, intent)) a.context = {}
-    show({ intent, ...fields })
+    const label = intent === 'offers' && has(offers, key) ? '介绍一下' + offers[key].title : undefined
+    show({ intent, ...fields }, label)
   }
   function dispatch(action, value = '', tab = false) {
     if (closed) return
@@ -78,10 +93,53 @@ export function controller(options = {}, paint = () => {}) {
     if (!a.dialog && ['dismiss', 'confirm'].includes(action)) return
     switch (action) {
       case 'back': back(); mode = 'keep'; break
-      case 'go':
+      case 'go': {
         if (!destinations.includes(key)) return
+        const topic = key === 'chat' ? pageTopic(a, ui, stack.at(-1)) : null
         navigate(key, '', tab && key !== 'chat')
+        ui.topic = topic
         break
+      }
+      case 'fold':
+        ui.dock.folded = !ui.dock.folded
+        mode = 'keep'
+        break
+      case 'askTopic': {
+        if (ui.page !== 'chat' || !ui.topic) return
+        const { result, question } = ui.topic
+        useTopic()
+        show(result, question)
+        break
+      }
+      case 'dropTopic': ui.topic = null; mode = 'keep'; break
+      case 'slide':
+        if (ui.page !== 'home' || !has(offers, key)) return
+        ui.promo = key
+        mode = 'keep'
+        break
+      case 'offer':
+        if (!has(offers, key)) return
+        navigate('offer', key)
+        break
+      case 'sample':
+        if (ui.page !== 'scan' || !has(samples, key)) return
+        ui.sample = key
+        ui.panel = ''
+        mode = 'keep'
+        break
+      case 'useSample': {
+        if (ui.page !== 'scan' || ui.panel !== 'scanned' || ui.sample !== key) return
+        if (key === 'coffee') navigate('offer', key)
+        else if (key === 'power') {
+          const paid = s.receipts.find(r => r.intent === 'pay' && r.item === key)
+          if (paid) navigate('receipt', paid.id)
+          else talk('pay', key)
+        } else if (key === 'friend') {
+          a.context = {}
+          show({ intent: 'transfer', contact: samples[key][1] }, '向林晓转账')
+        }
+        break
+      }
       case 'cloud': a.toggleCloud(); mode = 'keep'; break
       case 'ask': return ask(value)
       case 'talk': talk(key, arg); break
@@ -100,6 +158,7 @@ export function controller(options = {}, paint = () => {}) {
         break
       case 'openSearch': navigate('more'); break
       case 'lookup': {
+        ui.searchDraft = undefined
         const term = value.trim().slice(0, 30)
         if (isPrivate(term)) { show({ intent: 'private' }, ''); break }
         ui.query = term
@@ -121,13 +180,9 @@ export function controller(options = {}, paint = () => {}) {
       case 'tx': navigate('detail', key); break
       case 'record': navigate('receipt', key); break
       case 'follow': {
-        const last = stack.at(-1)
-        const cycle = (last?.page === 'credit' || (last?.page === 'card' && last.key === 'credit')) && last.panel
-        const filter = last?.page === 'bills' ? last.filter : { period: 'all' }
-        if (last?.page === 'more' && last.query) filter.keyword = last.query
-        if (cycle) filter.card = 'credit'
-        const list = cycle ? creditCycle(s, cycle) : searchRows(s, filter)
-        follow(key, list.map(t => t.id), filter)
+        const list = statementScope(s, stack.at(-1))
+        const filter = list?.filter || { period: 'all' }
+        follow(key, list?.ids || searchRows(s, filter).map(t => t.id), filter)
         break
       }
       case 'compareBills': {
@@ -159,17 +214,19 @@ export function controller(options = {}, paint = () => {}) {
       case 'sort': ui.filter.sort = ui.filter.sort ? '' : 'largest'; break
       case 'filter':
         if (!['card', 'period', 'flow', 'category'].includes(key)) return
+        if (key === 'period' || key === 'card') delete ui.filter.cycle
         ui.filter[key] = arg
         ui.panel = ''
         break
       case 'search': {
+        ui.searchDraft = undefined
         const term = value.trim().slice(0, 30)
         if (isPrivate(term)) { show({ intent: 'private' }, ''); break }
         ui.filter.keyword = term
         delete ui.filter.amount
         break
       }
-      case 'resetFilter': ui.filter = { period: 'all' }; ui.panel = ''; break
+      case 'resetFilter': ui.searchDraft = undefined; ui.filter = { period: 'all' }; ui.panel = ''; break
       case 'analyse': show({ intent: 'stats', ...ui.filter }, '分析这些交易'); break
       case 'read': a.markRead(); mode = 'keep'; break
       case 'notice': {
@@ -213,6 +270,7 @@ export function controller(options = {}, paint = () => {}) {
           Object.assign(ui, initialUI())
         } else {
           a.clear()
+          ui.topic = null
           ui.text = ''
         }
         break
@@ -236,7 +294,9 @@ export function trackScroll(scroll, chat) {
       const box = scroll.getBoundingClientRect()
       const input = field.getBoundingClientRect()
       const gap = Math.min(12, Math.max(0, (box.height - input.height) / 2))
-      if (input.bottom > box.bottom - gap) scroll.scrollTop += input.bottom - box.bottom + gap
+      const actions = field.closest?.('.lw-form')?.querySelector('.lw-pair')?.getBoundingClientRect()
+      const bottom = actions && actions.bottom - input.top <= box.height - gap * 2 ? actions.bottom : input.bottom
+      if (bottom > box.bottom - gap) scroll.scrollTop += bottom - box.bottom + gap
       else if (input.top < box.top + gap) scroll.scrollTop -= box.top + gap - input.top
     } else if (pinned) scroll.scrollTop = scroll.scrollHeight
   })
@@ -313,6 +373,11 @@ export function mount(host, options) {
   const { a, ui, dispatch, ask, close } = controller({ storage, ...options }, paint)
   let disposed = false
   let untrack
+  const gestures = pointerControls(root, ui, (action, value) => {
+    remember()
+    dispatch(action, value)
+    if (action === 'fold') app.querySelector('.lw-tab-handle')?.focus({ preventScroll: true })
+  })
   function toggleDisplay() {
     if (a.dialog) return
     // Keep the same DOM, navigation stack, scroll owner and live form.
@@ -335,7 +400,12 @@ export function mount(host, options) {
     const pin = mode === 'end' || (mode === 'keep' && ui.page === 'chat' && ui.atEnd)
     scroll.scrollTop = pin ? scroll.scrollHeight : mode === 'keep' ? ui.scroll : 0
     ui.scroll = scroll.scrollTop
-    untrack = trackScroll(scroll, ui.page === 'chat')
+    const stopTracking = trackScroll(scroll, ui.page === 'chat')
+    const releaseDock = watchDock(scroll)
+    untrack = () => {
+      stopTracking()
+      releaseDock()
+    }
     if (a.dialog) {
       app.querySelector('.lw-modal button')?.focus({ preventScroll: true })
     } else if (ui.page === 'chat' && (refocus || typing)) {
@@ -358,24 +428,57 @@ export function mount(host, options) {
     ui.atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - ui.scroll <= 3
   }
   function click(e) {
+    if (gestures.consumeClick(e)) return
     const btn = e.target.closest('[data-lw]')
     if (!btn || !root.contains(btn) || btn.disabled) return
     if (btn === expand) return toggleDisplay()
+    const viaKeyboard = e.detail === 0 && document.activeElement === btn
+    const fromChat = ui.page === 'chat'
+    const fromDock = viaKeyboard && btn.closest('.lw-floating')
     remember()
     dispatch(btn.dataset.lw, btn.dataset.v, Boolean(btn.closest('.lw-tabs')))
+    if (fromDock && ui.page === 'chat') {
+      const focus = app.querySelector('.lw-cue-question') || app.querySelector('[data-chat] input')
+      focus?.focus({ preventScroll: true })
+    }
+    if (viaKeyboard && fromChat && btn.dataset.lw === 'back') focusDock()
+    if (viaKeyboard && ['choose','cloud','panel','mask','sample'].includes(btn.dataset.lw)) {
+      const next = [...app.querySelectorAll('[data-lw]')].find(el => el.dataset.lw === btn.dataset.lw && el.dataset.v === btn.dataset.v)
+      next?.focus({ preventScroll: true })
+    }
+    if (btn.dataset.lw === 'fold' && e.detail === 0) app.querySelector(ui.dock.folded ? '.lw-tab-handle' : '.lw-fab')?.focus({ preventScroll: true })
+    if (btn.dataset.lw === 'slide' && e.detail === 0) app.querySelector('.lw-indicators [aria-pressed="true"]')?.focus({ preventScroll: true })
     if (btn.dataset.lw === 'openSearch') app.querySelector('[data-lookup] input')?.focus({ preventScroll: true })
   }
+  function focusDock() {
+    const dock = app.querySelector('.lw-fab, .lw-tab-handle')
+    dock?.focus({ preventScroll: true })
+  }
   function input(e) {
-    if (e.target.closest('[data-chat]')) ui.text = e.target.value
+    if (e.target.closest('[data-chat]')) ui.text = isPrivate(e.target.value) ? '' : e.target.value
+    if (e.target.form?.matches('[data-search], [data-lookup]')) {
+      ui.searchDraft = isPrivate(e.target.value) ? undefined : e.target.value
+    }
     if (e.target.matches('[data-amount]')) {
       a.inputAmount(e.target.value)
       const form = e.target.closest('.lw-form')
-      form.querySelector('.lw-error').textContent = issueText(a.ledger, a.context.draft)
+      const issue = issueText(a.ledger, a.context.draft)
+      form.querySelector('.lw-error').textContent = issue
+      e.target.setAttribute?.('aria-invalid', String(Boolean(issue)))
+      const words = form.querySelector('.lw-words')
+      const amount = a.context.draft.amount
+      if (words) words.textContent = amount && !problem(a.ledger, a.context.draft) ? capitalAmount(amount) : ''
       const reviewButton = form.querySelector('[data-lw="review"]')
       reviewButton.dataset.v = a.context.draft.nonce
       reviewButton.disabled = Boolean(problem(a.ledger, a.context.draft))
       form.querySelectorAll('[data-v^="amount|"]').forEach(b => b.setAttribute('aria-pressed', 'false'))
     }
+  }
+  function formatInput(e) {
+    const draft = a.context.draft
+    if (!draft || !e.target.matches('[data-amount]')) return
+    const value = displayAmount(a.ledger, draft, e.type === 'focusin')
+    if (value !== e.target.value) e.target.value = value
   }
   function change(e) {
     if (e.target.dataset.filter) {
@@ -392,10 +495,23 @@ export function mount(host, options) {
     else if (!a.pending) ask(value, true)
   }
   function keydown(e) {
+    if (e.isComposing) return
     if (!a.dialog) {
+      if (e.key === 'Enter' && e.target?.matches?.('[data-amount]')) {
+        e.preventDefault()
+        const review = e.target.closest('.lw-form')?.querySelector('[data-lw="review"]')
+        if (!e.repeat && review && !review.disabled) review.click()
+        return
+      }
+      if (e.target?.closest && gestures.keyboard(e)) return
       if (e.key === 'Escape' && root.hasAttribute('data-expanded')) {
         e.preventDefault()
         toggleDisplay()
+      } else if (e.key === 'Escape' && ui.page === 'chat') {
+        e.preventDefault()
+        remember()
+        dispatch('back')
+        focusDock()
       }
       return
     }
@@ -412,7 +528,7 @@ export function mount(host, options) {
       }
     }
   }
-  const handlers = { click, input, change, submit, keydown }
+  const handlers = { click, input, change, submit, keydown, focusin: formatInput, focusout: formatInput, ...gestures.handlers }
   for (const [event, handler] of Object.entries(handlers)) root.addEventListener(event, handler)
   if (options?.scenario === 'transfer') ask('给林晓转 200 元')
   else paint()

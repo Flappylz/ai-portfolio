@@ -1,3 +1,4 @@
+import { coachVoice } from '../coach-audio.js';
 import { podcastName, productNames } from './product-names.js';
 
 const footballAvatar = {
@@ -68,10 +69,10 @@ export const apps = [
   },
   {
     id: 'football',
-    invitation: '回答教练的五道题，看看你的球风。',
+    invitation: '穿上蓝队 8 号球衣，测测你的球风。',
     capability: '多轮对话设计',
     context: '教练用五个比赛场景提问，最后结合你的选择解读踢球风格。',
-    responsibility: '我设计了五道题和计分规则。遇到含糊的回答，教练会追问。想换答案时，文字版可以改选。',
+    responsibility: '我把五个临场决定做成一场比赛。用文字答题时，可以先看跑位、再选动作。用语音答题时，球场会随教练的问题切换。',
     question: '球迷一口气说了两种踢法，教练该记哪一种？',
     access: 'call',
     productTitle: productNames.football,
@@ -92,7 +93,7 @@ export const apps = [
       problem: '教练问丢球后会先做什么，球迷说「我会先回防，也会跟队友商量」。如果两个动作都计分，这一题对结果的影响就比其他题大。',
       decision: '文字版只记球迷先做的动作。「先回防，再找队友配合」算回防。「回防还是跟队友商量？」没有明确选择，教练会再问一次。选错了可以改，不会重复计分。',
       tradeoff: '只选一个动作会丢掉一些细节。为了让球迷看懂结果，报告会说明哪些选择影响了判断。同分时可以同时保留几种倾向。',
-      result: '2026 年 12 月 12 日的一次语音测试中，教练听出了球迷喜欢配合队友，随后问了第二题。五题的计分、改选和提前退出，我另外在文字版里做了测试。',
+      result: '五道题共有 108 种选法。我把每种结果的五道题轮流改了一遍，核对改选后的得分，并检查其余四题有没有被误改。',
     },
   },
   {
@@ -131,9 +132,9 @@ export const voiceScenarios = [
     id: 'football',
     title: productNames.football,
     direction: 'outbound',
-    defaultVoice: 'Roger · casual and resonant',
-    defaultVoiceId: 'CwhRBWXzGAHq8TQ4Fs17',
-    defaultVoiceName: 'Roger · Laid-Back, Casual, Resonant',
+    defaultVoice: coachVoice.name,
+    defaultVoiceId: coachVoice.id,
+    defaultVoiceName: coachVoice.name,
     voiceGender: 'male',
     subtitle: '五个比赛场景，一份球风报告',
     agentName: 'Leo · 足球教练',

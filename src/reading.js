@@ -66,7 +66,7 @@ function caseStudyView(item, flow) {
 function bankCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
     <h2 id="case-proof-title">从一杯咖啡查起</h2>
-    <p>在岚湾银行点「问小岚」，试试下面几句话。只用演示数据，不要输入真实卡号或密码。</p>
+    <p>在岚湾银行点右侧的「AI 客服」气泡，试试下面几句话。只用演示数据，不要输入真实卡号或密码。</p>
     <dl class="case-dialogue">
       <div><dt>查一笔消费</dt><dd>问「近七天的餐饮支出」，再问「第一笔呢」。对照明细里的商户和金额，看看客服找的是哪笔消费。</dd></div>
       <div><dt>查优惠</dt><dd>问「有哪些活动」，找找海风咖啡日。只看活动详情，报名状态会变吗？</dd></div>
@@ -82,15 +82,16 @@ function bankCaseView(sections) {
 function footballCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
     <h2 id="case-proof-title">语音测试摘录</h2>
-    <p>2026 年 12 月 12 日，我用一段合成的普通话录音测试了语音服务。下面摘录了当时的语音识别结果和助手回复。</p>
+    <p>我用六段普通话合成录音接听了 Leo 的电话。第一段只说「没问题」，教练接着问了五道题。下面是反击那一回合的对话。</p>
     <dl class="case-dialogue">
-      <div><dt>录音节选</dt><dd>我更喜欢在球场上协作。</dd></div>
-      <div><dt>教练</dt><dd>你倾向先用沟通和配合创造机会。第二题，反击时队友位置更好，你会传球还是自己射门？</dd></div>
+      <div><dt>教练</dt><dd>第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？</dd></div>
+      <div><dt>球迷</dt><dd>我会传给队友。</dd></div>
+      <div><dt>教练</dt><dd>你把球传给了队友。第三题，对手压上来逼抢。你会先稳住防线、向前突破，还是控制节奏？</dd></div>
     </dl>
   </section>
   ${sections}
   <details class="case-technical"><summary>自己试一次</summary>
-    <p>接听后，告诉教练你会怎么踢。听听他有没有理解你的选择，接下来问的是不是第二题。再接一次电话，试着说「现在不方便」。</p>
+    <p>接听时试着说「可以，丢球了我会先回防」。看看教练能不能记住你的选择，接着问你反击时会怎么踢。再接一次电话，试试说「现在不方便」。</p>
     <p>在通话页展开字幕和通话记录，可以对照你说的话和助手的答复。没有麦克风时，可以用文字体验问答。</p>
   </details>`;
 }
