@@ -1,4 +1,4 @@
-import { footballAction, footballLane, footballLanes, rounds } from './football-rounds.mjs';
+import { backPass, footballAction, footballLane, footballLanes, rounds, shielding, withoutRejectedMoves } from './football-rounds.mjs';
 
 // These are public demonstration rules. They never disclose account, fare, or live flight data.
 const carrierRules = [
@@ -34,16 +34,22 @@ function consents(word) {
   return false;
 }
 
-const refusal = /不方便|没(?:有)?时间|没空|不想答|不参加|不愿意|先挂了|下次再说|改天再|不测了|不想测|不玩了|结束测试|退出测试|先到这里|先不(?:测|玩|答|参加)|别问了|^不了[吧啊]?[，。!！,]*$/;
+const refusal = /不方便|没(?:有)?时间|没(?:有)?空(?!间|当|档|位|隙)|不想答|不参加|不愿意|先挂了|下次再说|改天再|不测了|不想测|不玩了|结束测试|退出测试|先到这里|先不(?:测|玩|答|参加)|别问了|^不了[吧啊]?[，。!！,]*$/;
 
 // Respond to the move the player chose. Save generalisations for the final result.
-function footballRecap(text, lane) {
+function footballRecap(text, lane, round) {
   if (lane.id === 'team') {
-    if (/传球|传给|分球/.test(text)) return '你把球传给了队友。';
+    if (/传|分球|把球给|给他/.test(text)) return '你把球传给了队友。';
     if (/沟通|商量/.test(text)) return '你会先跟队友商量。';
     return '你选择和队友配合。';
   }
   if (lane.id === 'defense') {
+    if (backPass.test(text)) {
+      const teammate = text.match(/给(?:了|身后的?)?(队友|后卫|门将|后腰)/)?.[1]
+        || text.match(/队友|后卫|门将|后腰/)?.[0] || '后卫';
+      return '你把球回传给了' + teammate + '。';
+    }
+    if (round === 3) return '你想先保住球权。';
     if (/稳住比分/.test(text)) return '你想守住领先优势。';
     if (/回防|回房/.test(text)) return '你会马上回防。';
     return '你会先稳住防线。';
@@ -51,9 +57,10 @@ function footballRecap(text, lane) {
   if (lane.id === 'attack') {
     if (/反抢/.test(text)) return '你想马上把球抢回来。';
     if (/射门|直接打/.test(text)) return '你会自己射门。';
-    if (/突破/.test(text)) return '你选择带球突破。';
+    if (/突破|[往向]前突/.test(text)) return '你选择带球突破。';
     return '你会主动进攻。';
   }
+  if (shielding.test(text)) return '你护住球，等对手先动。';
   return '你会先冷静下来，控制节奏。';
 }
 
@@ -68,7 +75,8 @@ function footballReply(turns) {
     const word = text.replace(/[。,.!?、\s]/g, '');
     moved = false;
     agreed = consents(word);
-    if (refusal.test(text)) {
+    // “不愿意回传” rejects a move. “不愿意参加” ends the test.
+    if (refusal.test(withoutRejectedMoves(text))) {
       declined = true;
       continue;
     }
@@ -97,7 +105,7 @@ function footballReply(turns) {
     }
     const lane = answers.at(-1);
     const recap = lane.id === 'defense' && /回[防房].{0,6}[和跟]队友(?:沟通|商量)/.test(turns.at(-1))
-      ? '你会先回防，再跟队友沟通。' : footballRecap(latestMove, lane);
+      ? '你会先回防，再跟队友沟通。' : footballRecap(latestMove, lane, answers.length);
     return { id: 'football.round_' + answers.length, text: recap + next };
   }
   // The generative coach can discuss the result, but never award a sixth point.

@@ -79,7 +79,7 @@ function football(item) {
   const first = answer(startTextDemo(item.id), '先回防，再传球');
   const shot = answer(first, '自己射门');
   const pass = answer(reviseFootballAnswer(shot), '传给队友');
-  const finished = ['冷静控制节奏', '稳住比分', '和队友配合'].reduce(answer, pass);
+  const finished = ['护球等机会', '稳住比分', '和队友配合'].reduce(answer, pass);
   return {
     intro: '在五个比赛回合里，你扮演蓝队 8 号。文字和语音共用一套球场画面。比赛的比分按剧情变化，球风只看你怎么选。',
     paths: [
@@ -89,7 +89,7 @@ function football(item) {
           ['判断先后', `第一题输入「${first.answers[0].text}」。程序按顺序找第一个明确动作，给「${first.answers[0].label}」加 1 分。`],
           ['按题记录', '浏览器按题保存原话、识别出的动作和得分类别。只回答「选第二个」时，就查这一题的选项。含糊的回答不计分。'],
           ['撤回再算', `第二题把「${shot.answers[1].text}」改为「${pass.answers[1].text}」。程序移除旧答案并重新计分，这题只给团队协作加 1 分。`],
-          ['比较四类得分', '后三题依次选择控制节奏、稳住比分、和队友配合。程序统计协作、防守、进攻、冷静四类动作出现的次数。'],
+          ['比较四类得分', '后三题依次选择护球等机会、稳住比分、和队友配合。程序统计协作、防守、进攻、冷静四类动作出现的次数。'],
         ],
         result: '这五个选择会得到什么结果？',
         note: finished.text,

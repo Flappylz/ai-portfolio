@@ -9,6 +9,10 @@ export const coachVoice = Object.freeze({
   selectable: true, previewUrl: null,
 });
 
+// Only these recordings changed. Repeat visitors may still have the
+// earlier question in their HTTP cache when they switch back to text.
+const revisions = { 'play-3': '690ecb88', 'play-5': 'd7e96387' };
+
 const reports = new Map([
   ['主动进攻型', 'attack'], ['稳健防守型', 'defense'],
   ['团队协作型', 'team'], ['冷静决策型', 'pressure'],
@@ -56,7 +60,8 @@ export function createCoachReader(makeAudio = url => new Audio(url)) {
     button.addEventListener('click', async () => {
       if (current?.button === button) { stop(); return; }
       stop();
-      const audio = makeAudio(asset('assets/leo/' + track + '.mp3'));
+      const version = revisions[track];
+      const audio = makeAudio(asset('assets/leo/' + track + '.mp3') + (version ? '?v=' + version : ''));
       const finish = (failed = false) => {
         if (current?.audio !== audio) return;
         current = null;

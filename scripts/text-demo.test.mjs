@@ -278,6 +278,33 @@ test('全部 108 份报告可直改任一题，重算与完整作答一致', () 
   assert.equal(checked, 540);
 });
 
+test('第三题改选从回传改为护球，只重算这一票，记录和读题使用当前回合', async () => {
+  const { coachTrack } = await import('../src/coach-audio.js');
+  const submit = (state, input) => submitTextTurn('football', state, input);
+  const inputs = ['先回防', '传给队友', '我把球回传给后卫', '主动进攻', '保持冷静'];
+  const left = inputs.reduce(submit, startTextDemo('football'));
+  assert.equal(left.answers[2].fragment, inputs[2]);
+  assert.equal(coachTrack(left), 'defense');
+  assert.match(render(left), /稳健防守型.*第 1、3 题/);
+  const edit = reviseFootballAnswer(left, 3);
+  assert.equal(coachTrack(edit), 'play-3');
+  const pitch = render(edit);
+  assert.match(pitch, /原选我把球回传给后卫，其余 4 题已保留/);
+  assert.match(pitch, /data-voice-sample="先回传"[\s\S]*回传给身后的队友/);
+  assert.match(pitch, /data-voice-sample="护球等机会"[\s\S]*侧身护住球/);
+  assert.doesNotMatch(pitch, /回撤保护身后空间|先稳住防线/);
+  const retry = submit(edit, '我该回传还是护球？');
+  assert.equal(coachTrack(retry), 'play-3');
+  assert.equal(submit(retry, '取消改选'), left);
+  const next = submit(retry, '先护球再传');
+  assert.equal(coachTrack(next), 'pressure');
+  assert.match(render(next), /冷静决策型.*第 3、5 题/);
+  assert.doesNotMatch(render(next), /我把球回传给后卫/);
+  assert.equal(next.answers[2].fragment, '先护球');
+  assert.equal(next.answers[2].text, '先护球再传');
+  for (const i of [0, 1, 3, 4]) assert.equal(next.answers[i], left.answers[i]);
+});
+
 test('文字答案只能以文本出现在选择记录、改选提示和报告里', () => {
   const first = submitTextTurn('football', startTextDemo('football'), '射门<img>');
   const final = Array.from({ length: 4 }).reduce(state => submitTextTurn('football', state, '射门'), first);

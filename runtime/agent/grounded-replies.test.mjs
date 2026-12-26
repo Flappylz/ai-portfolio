@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { groundedReply, isChineseLeadIn } from './grounded-replies.mjs';
+import { rounds } from './football-rounds.mjs';
 
 const reply = (scenario, ...turns) => groundedReply({ scenario, language: 'zh', turns });
 
@@ -59,5 +60,60 @@ test('教练能听懂回防的语音同音词、否定和有顺序的回答', ()
   assert.match(reply('football', '好的', '先回防，再和队友沟通').text, /先回防.*第二题/);
   assert.match(reply('football', '好', 'B', '我不传球，自己射门').text, /自己射门。第三题/);
   assert.match(reply('football', '没有问题', '就地反抢', '传').text, /传给了队友。第三题/);
-  assert.match(reply('football', '好', '先回防', '第一项', 'C').text, /控制节奏。第四题/);
+  assert.match(reply('football', '好', '先回防', '第一项', 'C').text, /护住球，等对手先动。第四题/);
+});
+
+test('夹抢时教练确认持球人的第一步，回传的方向和接球队员不丢失', () => {
+  const history = ['没有问题。', '先回防', '传'];
+  assert.equal(reply('football', ...history).text, '你把球传给了队友。' + rounds[2].question);
+  assert.equal(rounds[2].question, '第三题，两名后卫同时上抢。你会先回传、向前突破，还是护住球等机会？');
+  for (const [inputs, recap] of [
+    [['先回传', '第一个', '我把球回传给后卫', '先向后传', '我身后有队友接应我会先回传给后卫', '回船。'], '你把球回传给了后卫。'],
+    [['给队友回传', '回传给队友', '我把球回给队友', '我会先回传给身后的队友，再跑位'], '你把球回传给了队友。'],
+    [['回传给门将'], '你把球回传给了门将。'],
+    [['先稳住防线'], '你想先保住球权。'],
+    [['向前突破', 'B', '不回传，我要突破', '不想给队友回传，我想突破', '我会往前突'], '你选择带球突破。'],
+    [['护住球等机会', '第三项', '先护球再传', '我把球护住，等队友跑位', '护一下球再传',
+      '我先把球护起来', '我以前喜欢射门，现在会先护球', '互助球等机会。'], '你护住球，等对手先动。'],
+    [['我会冷静控制节奏', '我先冷静一下，控制比赛节奏。'], '你会先冷静下来，控制节奏。'],
+  ]) {
+    for (const input of inputs) {
+      const next = reply('football', ...history, input);
+      assert.equal(next.id, 'football.round_3', input);
+      assert.equal(next.text, recap + rounds[3].question, input);
+    }
+  }
+});
+
+test('夹抢追问不跳题，原通话六次输入仍得到两次团队协作', () => {
+  const history = ['没有问题。', '我选择稳住防线。', '我会传给队友。'];
+  for (const input of ['不回传', '不护球也不回传', '队友让我回传', '先回传还是突破？', '我该护球吗？', '没听清，请再说一遍']) {
+    history.push(input);
+    const retry = reply('football', ...history);
+    assert.equal(retry.id, 'football.retry_3', input);
+    assert.ok(retry.text.endsWith(rounds[2].question));
+  }
+  const turns = [...history, '我会冷静控制节奏。', '我选择主动进攻。', '我会寻找队友配合。'];
+  assert.ok(reply('football', ...turns.slice(0, -1)).text.endsWith(rounds[4].question));
+  const result = reply('football', ...turns);
+  assert.equal(result.id, 'football.result');
+  assert.match(result.text, /2 次选择和队友配合.*团队协作型/);
+  assert.equal(reply('football', ...turns, '我还想回传'), null);
+});
+
+test('不愿意回传或场上没空间不会挂断，明确退出仍结束测试', () => {
+  const before = ['没问题', '先回防', '传'];
+  for (const input of ['回船', '互助球']) {
+    assert.equal(reply('football', '好', '先回防', input).id, 'football.retry_2', input);
+  }
+  for (const input of ['回传已经没空间了', '我不愿意回传', '我不方便回传', '没时间回传']) {
+    const retry = reply('football', ...before, input);
+    assert.equal(retry.id, 'football.retry_3', input);
+    assert.ok(retry.text.endsWith(rounds[2].question));
+    const next = reply('football', ...before, input, '先护球再传');
+    assert.equal(next.text, '你护住球，等对手先动。' + rounds[3].question);
+  }
+  for (const input of ['我不愿意', '不愿意参加', '没空', '我没有空', '我不方便', '没时间了', '不回传，退出测试']) {
+    assert.equal(reply('football', ...before, input).id, 'football.declined', input);
+  }
 });

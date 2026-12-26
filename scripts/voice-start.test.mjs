@@ -348,6 +348,8 @@ test('签发服务已识别手选模型时不用二次确认。拒绝、取消�
 });
 
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { rounds } from '../runtime/agent/football-rounds.mjs';
 import { coachTrack, coachVoice, coachTts, createCoachReader } from '../src/coach-audio.js';
 import { voiceScenarios } from '../src/data/projects.js';
 import { startTextDemo, submitTextTurn, reviseFootballAnswer } from '../src/text-demo.js';
@@ -383,6 +385,29 @@ test('Leo 初次进入即使用场景普通话男声，五个场景、改选、�
   for (const name of names) {
     const audio = await readFile(new URL('../public/assets/leo/' + name + '.mp3', import.meta.url));
     assert.ok(audio.length > 20000 && (audio.readUInt16BE(0) >> 5 === 2047 || audio.toString('ascii',0,3) === 'ID3'), name);
+  }
+});
+
+test('Leo 五道题绑定已核对的实况题干、声线和随站录音', async () => {
+  // Update a digest only after checking the new spoken prompt against its live question.
+  const verified = [
+    '161d3076a2addd22639c31e57cfe035e5c998211014ca1c0f22c6be4d628542e',
+    '9f3424d435b934864c31463c6cc59f6f38e3556e2220d96671ef399899a88e6b',
+    '98e68ddef545ed5f8877a91ddfc66cfa79b590dc1890461e7d55df842a00b9c4',
+    '1beb35abf8b396e933bfe117585593c82e57386ec6514de6c557d842ce9d1504',
+    '4b964221bc30b1d00ddcfa032eca6724fba0f6ce81cc112175f798edf12df003',
+  ];
+  assert.equal(rounds.length, verified.length);
+  let session = startTextDemo('football');
+  for (const [index, { question }] of rounds.entries()) {
+    const name = coachTrack(session);
+    assert.equal(name, 'play-' + (index + 1));
+    assert.ok(session.text.endsWith(question));
+    const mp3 = await readFile(new URL('../public/assets/leo/' + name + '.mp3', import.meta.url));
+    const prompt = JSON.stringify([coachVoice.id, coachTts, question]);
+    const digest = createHash('sha256').update(prompt).update(mp3).digest('hex');
+    assert.equal(digest, verified[index], name + ' 的题干、声线或录音已变更，请重新核听');
+    session = submitTextTurn('football', session, session.choices[0]);
   }
 });
 
@@ -439,7 +464,8 @@ test('Leo 的语音通话随教练的问题切换球场，重复识别、打断�
     assert.ok(pitch.image.includes('/football/' + shots[i] + '.webp'));
     assert.ok(pitch.title && pitch.cue && pitch.scores.includes('蓝队'));
   }
-  assert.equal(nextCoachRound(1, { type: 'tts_text', text: '你会自己射门。第三题，对手压上来逼抢。' }), 3);
+  assert.equal(nextCoachRound(1, { type: 'tts_text', text: '你会自己射门。' + rounds[2].question }), 3);
+  assert.equal(nextCoachRound(3, { type: 'tts_text', text: '你想守住领先优势。' + rounds[4].question }), 5);
   assert.equal(nextCoachRound(2, { type: 'tts_text', text: '第 4 题，比赛还剩几分钟。' }), 4);
   assert.equal(nextCoachRound(4, { type: 'tts_text', text: '五道题里，你有两次选择突破。你的球风偏主动进攻型。' }), 6);
 });
@@ -490,4 +516,32 @@ test('公开的通话样本从同意开场到报告按五个不同场景推进',
   assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
   assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
   assert.equal(bytes.readUInt32LE(24), 16000);
+});
+
+test('用新录音的内容指纹更新缓存，回访者能听到第三题和第五题的新台词', async () => {
+  const urls = [];
+  const reader = createCoachReader(url => {
+    urls.push(url);
+    return { play() {}, pause() {}, removeAttribute() {}, load() {} };
+  });
+  let session = startTextDemo('football');
+  for (const n of [1, 2, 3, 4, 5]) {
+    if (n === 3 || n === 5) {
+      const button = {
+        querySelector() { return {}; },
+        addEventListener(key, fn) { this[key] = fn; },
+        setAttribute() {},
+      };
+      reader.bind(button, session);
+      await button.click();
+      const url = new URL(urls.at(-1), 'https://test.invalid/');
+      const relative = 'assets/leo/play-' + n + '.mp3';
+      assert.ok(url.pathname.endsWith('/' + relative));
+      const mp3 = await readFile(new URL('../public/' + relative, import.meta.url));
+      assert.equal(url.searchParams.get('v'), createHash('sha256').update(mp3).digest('hex').slice(0, 8));
+    }
+    session = submitTextTurn('football', session, session.choices[0]);
+  }
+  assert.equal(urls.length, 2);
+  reader.stop();
 });

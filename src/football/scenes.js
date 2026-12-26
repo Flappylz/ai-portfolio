@@ -28,12 +28,12 @@ export const plays = [
   {
     shot: 'press', minute: '58′', phase: '下半场', score: [1, 1],
     title: '两人逼抢', question: '两人夹上来，怎么破局？',
-    cue: '两名后卫同时上抢。你护住了球，右前方的空当正一点点缩小。',
+    cue: '球在你脚下。身后有队友接应，右侧的空当快要合上了。',
     alt: '蓝队 8 号护住脚下的球，两名橙队球员从左右合围，右前方有一名蓝队队友。',
     moves: [
-      { action: rounds[2].choices[0], hint: '回撤保护身后空间', path: 'M407 460 Q308 448 274 390', x: 274, y: 390 },
+      { action: rounds[2].choices[0], hint: '回传给身后的队友', path: 'M411 476 Q356 488 298 506', x: 298, y: 506 },
       { action: rounds[2].choices[1], hint: '从右侧空当带球突围', path: 'M494 489 Q661 535 679 422', x: 679, y: 422 },
-      { action: rounds[2].choices[2], hint: '扛住压力，等对手先动', x: 460, y: 412 },
+      { action: rounds[2].choices[2], hint: '侧身护住球，等对手先动', x: 460, y: 412 },
     ],
   },
   {

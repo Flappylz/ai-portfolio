@@ -5,6 +5,7 @@
   min-width: 44px; min-height: 44px; gap: 6px; font-size: 14px;
   color: var(--portfolio-copy); font-weight: 550; margin-right: auto;
 }
+.football-header [data-expand-field] .field-short { display: none; }
 .football-header [data-expand-field]:hover { color: var(--accent); }
 #app[data-field-view="wide"] > :is(.portfolio-header,.portfolio-footer),
 [data-field-view="wide"] .voice-screen > .demo-crumbs { display: none; }
@@ -25,8 +26,12 @@
   [data-field-view="wide"] .match-prompt h2 { text-wrap: balance; }
 }
 @media (max-width: 860px) {
-  .football-header [data-expand-field] span { display: none; }
-  .football-header [data-expand-field] { margin-left: -4px; }
+  .football-header [data-expand-field] .field-long { display: none; }
+  .football-header [data-expand-field] .field-short { display: inline; }
+  .football-header [data-expand-field] {
+    margin-left: -2px; gap: 3px; font-size: 13px; line-height: 1.25; white-space: nowrap;
+  }
+  .football-header [data-expand-field] svg { width: 17px; height: 17px; flex: none; }
   [data-field-view="wide"] .voice-screen { padding-top: 0; }
   [data-field-view="wide"] .football-header { border-bottom: 0; margin-bottom: 0; }
   [data-field-view="wide"] .match-frame {

@@ -21,7 +21,8 @@ export function bindFieldView(root) {
     if (active) button.setAttribute('aria-keyshortcuts', 'Escape');
     else button.removeAttribute('aria-keyshortcuts');
     button.title = active ? description + '（Esc）' : description;
-    button.innerHTML = pitchIcon(active) + '<span>' + description + '</span>';
+    button.innerHTML = pitchIcon(active) + '<span class="field-long">' + description + '</span>' +
+      '<span class="field-short">' + (active ? '还原' : '沉浸') + '</span>';
   }
 
   function toggle() {

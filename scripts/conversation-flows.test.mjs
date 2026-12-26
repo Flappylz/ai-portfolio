@@ -120,6 +120,95 @@ test('前四题改选后按新动作点评并继续，原答案的标签不带�
   }
 });
 
+test('夹抢场景区分动作、背景和被否定的备选，文字和语音都只计第一步', () => {
+  const before = ['先回防', '传给队友'];
+  const third = football(...before);
+  assert.deepEqual(third.choices, ['先回传', '向前突破', '护球等机会']);
+  for (const [label, phrases] of [
+    ['稳健防守型', [
+      '给队友回传', '回传给队友', '我把球回传给后卫', '回传给门将后再跑位',
+      '先回传给身后的队友，再向前跑', '不突破，先把球传回去', '先回传再突破',
+      '两名防守球员同时上抢，我会先回传', '队友在跑位，我把球传给后卫',
+      '我带球的时候，俩人夹上来，我先回传', '没法突破，我先回传', '反击途中，我选择回传',
+    ]],
+    ['主动进攻型', [
+      '不回传，我要突破', '我不想给队友回传，向前突破', '我不回传给队友，我自己突破',
+      '我不会先把球回传给后卫，选择向前突破', '队友让我回传，我想突破',
+      '回传的路线被封死了，我就向前突破', '我会先突破，之后再回传',
+      '回传已经没空间了，试试突破', '我不愿意先回传，决定突破', '我不想选回传，想直接突破',
+    ]],
+    ['冷静决策型', [
+      '护住球等机会', '我先护球再传', '先护住球再回传给后卫', '我把球护住，等队友先跑位',
+      '我带球遇到两人夹击，先护球', '我看到队友前插，还是先护住球',
+      '队友在后面接应，我先护球', '不回传给队友，先护球', '控制节奏', '先冷静控制节奏',
+      '我的队友在前插，我先护球', '我带球时先护球', '防守的人逼得很紧，我护住球',
+    ]],
+  ]) {
+    for (const input of phrases) {
+      const state = submitTextTurn('football', third, input);
+      const live = groundedReply({ scenario: 'football', language: 'zh', turns: ['好', ...before, input] });
+      assert.equal(state.answers.length, 3, input);
+      const answer = state.answers[2];
+      assert.equal(answer.label, label, input);
+      assert.equal(answer.text, input);
+      assert.ok(answer.fragment && input.includes(answer.fragment), input);
+      assert.equal(live.id, 'football.round_3', input);
+      assert.equal(live.text, state.text, input);
+    }
+  }
+  for (const input of [
+    '不回传', '不想给队友回传', '我不护住球', '回传还是护球', '队友已经前插', '回传路线被封死了',
+    '什么叫回传', '我没有想好要传还是突破', '我不愿意先回传', '我没法向前突破', '回船', '互助球等机会',
+  ]) {
+    const retry = submitTextTurn('football', third, input);
+    assert.equal(retry.answers, third.answers, input);
+    assert.equal(retry.retry, true, input);
+  }
+});
+
+test('补时只计下一步，错过的射门和放弃的动作不写入报告', () => {
+  const before = ['先回防', '自己射门', '先护球', '稳住比分'];
+  const fifth = football(...before);
+  assert.match(fifth.text, /第五题，补时阶段，你刚错过一次扳平的机会。你会保持冷静、找队友配合，还是继续寻找射门机会？$/);
+  for (const [input, choice] of [
+    ['我刚刚射门踢偏了，我先保持冷静', 0],
+    ['刚错过一次射门，我会找队友配合', 1],
+    ['我错过了射门的机会，这次和队友配合', 1],
+    ['我不想自己带球突破，我会主动找队友接应', 1],
+    ['刚才那次射门没进，继续寻找射门机会', 2],
+  ]) {
+    const result = submitTextTurn('football', fifth, input);
+    const clicked = submitTextTurn('football', fifth, fifth.choices[choice]);
+    const voice = groundedReply({ scenario: 'football', language: 'zh', turns: ['好', ...before, input] });
+    assert.equal(result.answers[4].text, input);
+    assert.equal(result.answers[4].label, clicked.answers[4].label, input);
+    assert.ok(input.includes(result.answers[4].fragment));
+    assert.equal(result.text, clicked.text, input);
+    assert.equal(voice.id, 'football.result', input);
+    assert.equal(voice.text, result.text, input);
+  }
+  const background = '我刚错过了一次射门机会';
+  assert.equal(submitTextTurn('football', fifth, background).answers, fifth.answers);
+  assert.equal(groundedReply({ scenario: 'football', language: 'zh', turns: ['好', ...before, background] }).id, 'football.retry_5');
+});
+
+test('反击时可以只说或只写一个“传”，提问、否定和非足球用语不计分', () => {
+  const second = football('反抢');
+  for (const input of ['传', '传。', '我选传', '传吧', '我先传再跑位', '我有射门的机会，我选择传球']) {
+    const typed = submitTextTurn('football', second, input);
+    const voice = groundedReply({ scenario: 'football', language: 'zh', turns: ['好', '反抢', input] });
+    assert.equal(typed.answers[1].label, '团队协作型', input);
+    assert.ok(input.includes(typed.answers[1].fragment));
+    assert.match(typed.text, /传给了队友。第三题/);
+    assert.equal(voice.text, typed.text);
+  }
+  for (const input of ['传？', '不传', '传还是射门', '传言', '宣传', '传说']) {
+    assert.equal(submitTextTurn('football', second, input).answers, second.answers, input);
+    const voice = groundedReply({ scenario: 'football', language: 'zh', turns: ['好', '反抢', input] });
+    assert.equal(voice.id, 'football.retry_2', input);
+  }
+});
+
 test('追问、撤回、改报告与退出都按有效答案展示当前球场，对话原文留在折叠区', () => {
   const messages = [
     { role: 'user', text: '我先回防然后射门', time: '10:30' },
@@ -350,6 +439,13 @@ test('五个镜头的 108 种选项顺序在按键、语音动作、口述序号
   const { startTextDemo, submitTextTurn } = await import('../src/text-demo.js');
   assert.equal(plays.length, 5);
   assert.equal(new Set(plays.map(p => p.shot)).size, 5);
+  const expected = [
+    ['稳健防守型', '主动进攻型', '团队协作型'],
+    ['团队协作型', '主动进攻型'],
+    ['稳健防守型', '主动进攻型', '冷静决策型'],
+    ['主动进攻型', '稳健防守型'],
+    ['冷静决策型', '团队协作型', '主动进攻型'],
+  ];
   let count = 0;
   function run(state, words, numbers, shown) {
     if (shown === 6) { count++; return; }
@@ -357,6 +453,7 @@ test('五个镜头的 108 种选项顺序在按键、语音动作、口述序号
     assert.deepEqual(state.choices, rounds[i].choices);
     for (const [index, { action }] of plays[i].moves.entries()) {
       const typed = submitTextTurn('football', state, action);
+      assert.equal(typed.answers[i].label, expected[i][index], action);
       const said = [...words, action];
       const ordinal = [...numbers, '我选第' + '一二三'[index] + '个。'];
       for (const turns of [said, ordinal]) {
