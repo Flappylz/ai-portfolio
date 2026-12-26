@@ -1,6 +1,6 @@
 {
   "date": "2026-12-27",
-  "scope": "接收端打断计时来自 12 月 26 日单次语音测试。旧版画面采样单独存档，不能代表当前表现。",
+  "scope": "两次网页实测使用真实公网语音服务，未接入用户麦克风。12 月 26 日的接收音轨计时与这两次测试分开记录。",
   "interrupt": {
     "date": "2026-12-26",
     "model": "deepseek-ai/deepseek-v4.1-flash",
@@ -1835,5 +1835,181 @@
         14
       ]
     }
+  },
+  "browserCalls": {
+    "date": "2026-12-27",
+    "release": "c3b5b3d",
+    "method": "每帧在眼部和肩部分别取像素，两个区域都至少有 12 个采样点的亮度变化超过 4、各自哈希不同，且动作片段切换或同段画面的显示时间戳前进，才算一帧。rollingMin 取所有完整滚动 1 秒窗口中的最低值。按接听或发送开始，时间单位为毫秒，seconds 除外。",
+    "limit": "仅代表这两次前台测试，不是设备刷新率或唇音准确率。语音处理使用浏览器收到的回复，打断测试使用页面静音控制，未测扬声器实际停止时刻。",
+    "samples": [
+      {
+        "viewport": [
+          1510,
+          678
+        ],
+        "viewportType": "Mac 上的浏览器窗口",
+        "interaction": "用合成麦克风请小关出一道产品经理面试题",
+        "input": "合成录音",
+        "source": "WebCodecs",
+        "receivedSpeechMs": 3316,
+        "fromStart": {
+          "avg": 44.66,
+          "seconds": 27.026,
+          "min": 43,
+          "rollingMin": 42,
+          "worstStartMs": 355.3,
+          "maxGap": 55.3,
+          "maxGapAt": 6771.8,
+          "perSec": [
+            43,
+            44,
+            45,
+            44,
+            45,
+            45,
+            43,
+            45,
+            43,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            44,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45
+          ],
+          "frames": 1207
+        },
+        "fromFirstVoice": {
+          "avg": 44.75,
+          "seconds": 23.71,
+          "min": 44,
+          "rollingMin": 42,
+          "worstStartMs": 5810.9,
+          "maxGap": 55.3,
+          "maxGapAt": 6771.8,
+          "perSec": [
+            44,
+            45,
+            44,
+            44,
+            45,
+            44,
+            45,
+            44,
+            45,
+            46,
+            44,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            44,
+            46,
+            44,
+            45,
+            45,
+            45
+          ],
+          "frames": 1061
+        },
+        "articulatedFrames": 565,
+        "sessionStatus": 201,
+        "endStatus": 200,
+        "microphone": "ended",
+        "question": "假设你负责一款外卖 App，最近一周的订单量下降了百分之二十，你会怎么排查原因？",
+        "recording": {
+          "file": "interview.mp4",
+          "sha256": "dbc7a55381797f411a50b5fa3b68c9781c57f7dc7ecfb44e825e8775f42c0c6a",
+          "decodedFrames": 1210,
+          "sourceMatches": 1210,
+          "audioCopied": true,
+          "maxPtsDifferenceMs": 0.0,
+          "note": "完整保留开头接通前的等待。录制器在写入繁忙时跳过一帧，结尾停止时少一帧。帧率按现场画布记录，视频另作回看。"
+        }
+      },
+      {
+        "viewport": [
+          390,
+          844
+        ],
+        "viewportType": "同一台电脑里模拟的手机宽度",
+        "interaction": "用文字发起面试练习，点击打断，改问橘猫取名",
+        "input": "文字",
+        "source": "WebCodecs",
+        "receivedSpeechMs": 4909,
+        "fromStart": {
+          "avg": 45.88,
+          "seconds": 12.51,
+          "min": 44,
+          "rollingMin": 44,
+          "worstStartMs": 402.2,
+          "maxGap": 36.1,
+          "maxGapAt": 5861.5,
+          "perSec": [
+            57,
+            45,
+            45,
+            45,
+            45,
+            45,
+            44,
+            45,
+            45,
+            45,
+            45,
+            45
+          ],
+          "frames": 574
+        },
+        "fromFirstVoice": {
+          "avg": 44.99,
+          "seconds": 7.601,
+          "min": 45,
+          "rollingMin": 44,
+          "worstStartMs": 4912.2,
+          "maxGap": 36.1,
+          "maxGapAt": 5861.5,
+          "perSec": [
+            45,
+            45,
+            45,
+            45,
+            45,
+            45,
+            45
+          ],
+          "frames": 342
+        },
+        "articulatedFrames": 205,
+        "sessionStatus": 201,
+        "endStatus": 200,
+        "interruption": {
+          "stop": 5869,
+          "gain": 0,
+          "gainCheckAfter": 473,
+          "lastSoundRelativeToStop": -9,
+          "nextSubmit": 6343,
+          "stoppedCaptionAfter": 3,
+          "nextCaptionAfter": 1760,
+          "nextSpeakingAfter": 1630,
+          "lastLipAfterStop": 107.6
+        },
+        "reply": "我投“柿子”一票，橘乎乎的，叫起来也顺口。"
+      }
+    ]
   }
 }

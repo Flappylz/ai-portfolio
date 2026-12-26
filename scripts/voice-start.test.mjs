@@ -545,3 +545,72 @@ test('用新录音的内容指纹更新缓存，回访者能听到第三题和�
   assert.equal(urls.length, 2);
   reader.stop();
 });
+
+test('Leo 邀请时只预取首图，省流量模式和失效的上一题不额外下载', async t => {
+  const { warmNextPlay, coachMatch } = await import('../src/coach-match.js');
+  const images = [];
+  const connection = { saveData: true };
+  for (const [key, value] of Object.entries({
+    navigator: { connection },
+    Image: class {
+      dataset = {};
+      constructor() { images.push(this); }
+      async decode() { this.decoded = true; }
+    },
+  })) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  warmNextPlay(0, null);
+  assert.equal(images.length, 0);
+  connection.saveData = false;
+  warmNextPlay(0, null);
+  warmNextPlay(0, null);
+  warmNextPlay(1, null);
+  assert.equal(images.length, 1);
+  const opening = images[0];
+  assert.equal(opening.fetchPriority, 'low');
+  assert.ok(opening.decoded);
+  assert.match(opening.src, /turnover\.webp$/);
+  assert.ok(coachMatch(1).image.includes('sizes="' + opening.sizes + '"'));
+  assert.ok(coachMatch(1).image.includes('srcset="' + opening.srcset + '"'));
+  opening.onerror();
+  warmNextPlay(0, null);
+  assert.equal(images.length, 2);
+  let loaded;
+  const view = { sizes: '96vw', isConnected: true, addEventListener(type, f) { loaded = f; } };
+  warmNextPlay(1, view);
+  assert.equal(images.length, 2);
+  view.isConnected = false;
+  loaded();
+  assert.equal(images.length, 2);
+  warmNextPlay(1, { sizes: '96vw', isConnected: true, complete: true });
+  assert.equal(images.length, 3);
+  assert.equal(images[2].sizes, '96vw');
+  assert.match(images[2].src, /counter\.webp$/);
+});
+
+test('实测录音、公开逐轮记录和五个场景仍与教练当前的问法对应', async () => {
+  const { browserRun } = JSON.parse(await readFile('public/evidence/football/observations.json', 'utf8'));
+  const { plays, fullTime } = await import('../src/football/scenes.js');
+  assert.equal(browserRun.inputCount, 6);
+  assert.equal(browserRun.speechSegments, 7);
+  assert.equal(browserRun.speaker, coachVoice.name);
+  assert.equal(browserRun.tts, coachTts);
+  assert.equal(browserRun.cleanup.track, 'ended');
+  assert.equal(browserRun.cleanup.endStatus, 200);
+  assert.equal(browserRun.turns.length, 6);
+  for (const [index, { reply, shot }] of browserRun.turns.entries()) {
+    assert.equal(shot, [...plays, fullTime][index].shot);
+    if (index < rounds.length) assert.ok(reply.endsWith(rounds[index].question), '请重新核对已更新的球场问法');
+  }
+  const { excerpt } = browserRun;
+  const bytes = await readFile('public/evidence/football/' + excerpt.file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), excerpt.sha256);
+  assert.equal(bytes.readUInt32LE(24), excerpt.sampleRate);
+  const { projectsView } = await import('../src/reading.js');
+  const html = projectsView('football');
+  assert.ok(html.includes(browserRun.turns[2].reply));
+  assert.ok(html.includes(excerpt.file));
+});

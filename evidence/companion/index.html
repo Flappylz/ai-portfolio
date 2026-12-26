@@ -25,14 +25,22 @@
           </dl>
           <div class="record-notes">
             <section>
-              <h2>声音停了，还会接着说上一句吗？</h2>
-              <p>我通过文字发出新问题，DeepSeek V4.1 Flash 接着聊起了猫。前两项用时来自这一次通话接收端的音轨，不包括扬声器延迟。网页还会在按下「打断」时立即静音，以免听见缓冲区里的旧声音。</p>
+              <h2>换个话题后，她还会继续说上一句吗？</h2>
+              <p>12 月 26 日这次测试里，接收端在我打断后仍收到了 325 毫秒的旧语音。所以网页先把声音静音，再通知服务端停止。上面的两项用时都从接收端音轨测得，未计入扬声器延迟。</p>
+              <p>第二天，我在 390 像素宽的页面上再试了一次，点「打断小关」，告诉她新来的猫是橘色的。这次她给了个名字，叫「柿子」。</p>
             </section>
-            <section>
-              <h2>小关开口时，嘴角还会突然抽动吗？</h2>
-              <p>我用同一句话反复测试。以前，短暂闭唇会把整张嘴拉回微笑的位置。现在我把双唇闭合和下巴张开分开处理，保留嘴角和脸颊原来的运动。</p>
-              <p>判断画面是否流畅，我会查看上脸和肩部有没有一起变化。只动嘴或重绘同一帧，都不算一张新画面。是否对得上每一个字，还要结合声音来看。</p>
-              <a class="text-link" href="../../#/apps/companion">试着打断小关 →</a>
+            <section class="record-film" id="interview">
+              <div>
+                <h2>看一次完整的面试陪练</h2>
+                <p>我用合成语音请小关扮演面试官。她出了一道外卖订单下降的分析题。视频保留了接通时的等待、提问和回答，全程约 27 秒。</p>
+                <p>以前，小关每次闭嘴都会突然回到微笑的表情。我把闭唇和下巴的动作分开处理，让嘴角和脸颊继续原来的动作。</p>
+                <p class="record-caption">这次在 Mac 浏览器上实测，平均每秒更新 44.66 帧，最慢的一秒更新了 42 帧。我对照了视频时间戳，还检查眼睛和肩膀周围的画面。只动嘴、底图没变，就不计入新的一帧。手机上的表现随设备而异。</p>
+                <a class="text-link" href="../../#/apps/companion">试着打断小关 →</a>
+              </div>
+              <video width="768" height="1024" controls playsinline preload="none" poster="../../assets/xiaoguan/poster.webp?v=hd1" src="./interview.mp4" aria-label="合成麦克风向小关请求一场产品经理面试练习">
+                <track default kind="captions" srclang="zh-CN" label="简体中文" src="./interview.zh.vtt">
+                <a href="./interview.mp4">下载通话实录</a>
+              </video>
             </section>
           </div>
           <a class="text-link" href="./observations.json" download>下载核验数据（JSON） ↓</a>

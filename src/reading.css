@@ -132,6 +132,12 @@
 .record-stats dd { font-size: clamp(23px,2.2vw,32px); color: #173fba; font-weight: 660; font-variant-numeric: tabular-nums; }
 .record-speech { display: block; margin-block: 14px; width: min(100%, 460px); }
 .record-notes section { padding-block: 28px; border-bottom: 1px solid var(--line); }
+.record-film { display: grid; grid-template-columns: minmax(0,1fr) minmax(230px,35%); gap: 32px; align-items: start; }
+.record-film video { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; border-radius: 14px; background: var(--ink); }
+@media (max-width: 690px) {
+  .record-film { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .record-film video { width: min(100%, 356px); margin-inline: auto; }
+}
 .record-notes .record-caption { color: var(--muted); font-size: 15px; }
 .record-page > .text-link, .record-page > .case-card-actions { margin-top: 16px; }
 .record-page a { overflow-wrap: anywhere; }

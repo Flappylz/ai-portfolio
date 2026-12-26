@@ -22,6 +22,8 @@ export function nextCoachRound(current = 0, event) {
   return Math.max(current, candidate);
 }
 
+const liveSizes = '(max-width: 790px) 94vw, 48vw';
+
 export function coachMatch(round) {
   const complete = round === plays.length + 1;
   const play = complete ? fullTime : plays[round - 1];
@@ -38,7 +40,7 @@ export function coachMatch(round) {
     image: '<div class="live-match" data-live-play="' + shot + '">' +
       '<div class="live-ribbon"><span>' + esc(when) + '</span><span>' + index + '</span></div>' +
       '<img width="1672" height="941" src="' + url + '.webp" srcset="' + url + '-sm.webp 836w, ' +
-      url + '.webp 1672w" sizes="(max-width: 790px) 94vw, 48vw" fetchpriority="high" alt="' + esc(alt) + '"></div>',
+      url + '.webp 1672w" sizes="' + liveSizes + '" fetchpriority="high" alt="' + esc(alt) + '"></div>',
     scores: '<span class="live-score" aria-label="模拟比分，蓝队对橙队"><span>蓝队</span><b>' + score + '</b>橙队</span>',
   };
 }
@@ -48,19 +50,24 @@ export function coachMatch(round) {
 let pending;
 export function warmNextPlay(round, image) {
   const next = round === plays.length ? fullTime : plays[round];
-  if (!next || !image || navigator.connection?.saveData) return;
+  // During the invitation there's no pitch element yet. Use the same
+  // responsive source as the first live play while Leo asks for consent.
+  if (!next || (!image && round !== 0) || navigator.connection?.saveData) return;
   const base = asset('assets/football/' + next.shot);
   if (pending?.dataset.shot === next.shot) return;
   const load = () => {
-    if (!image.isConnected || pending?.dataset.shot === next.shot) return;
-    pending = new Image();
-    pending.dataset.shot = next.shot;
-    pending.fetchPriority = 'low';
-    pending.sizes = image.sizes;
-    pending.srcset = base + '-sm.webp 836w, ' + base + '.webp 1672w';
-    pending.src = base + '.webp';
+    if ((image && !image.isConnected) || pending?.dataset.shot === next.shot) return;
+    const preview = new Image();
+    pending = preview;
+    preview.dataset.shot = next.shot;
+    preview.fetchPriority = 'low';
+    preview.sizes = image?.sizes || liveSizes;
+    preview.onerror = () => { if (pending === preview) pending = null; };
+    preview.srcset = base + '-sm.webp 836w, ' + base + '.webp 1672w';
+    preview.src = base + '.webp';
+    preview.decode?.().catch(() => {});
   };
-  if (image.complete) load();
+  if (!image || image.complete) load();
   else image.addEventListener('load', load, { once: true });
 }
 

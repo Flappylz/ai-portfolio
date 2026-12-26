@@ -1319,7 +1319,6 @@ function bindTextDemo() {
 }
 
 function bindVoiceEvents() {
-  warmNextPlay(state.coachRound, app.querySelector('.live-match img'));
   document.querySelectorAll('[data-open-voice-settings]').forEach((button) => {
     button.addEventListener('click', () => openVoiceSettings(button));
   });
@@ -1327,6 +1326,7 @@ function bindVoiceEvents() {
     bindTextDemo();
     return;
   }
+  if (state.voiceScenario === 'football') warmNextPlay(state.coachRound ?? 0, app.querySelector('.live-match img'));
   app.querySelector('[data-voice-call]')?.addEventListener('click', startDemoCall);
   app.querySelector('[data-voice-answer]')?.addEventListener('click', startDemoCall);
   app.querySelector('[data-voice-reject]')?.addEventListener('click', () => {

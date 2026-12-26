@@ -17,7 +17,7 @@ export const plays = [
   },
   {
     shot: 'counter', minute: '34′', phase: '上半场', score: [0, 0],
-    title: '反击机会', question: '反击到了禁区前，这一脚怎么处理？',
+    title: '反击机会', question: '反击到禁区前，传球还是射门？',
     cue: '你有射门的角度，但后卫正面封堵。右侧队友举手要球，身边没人盯防。',
     alt: '蓝队 8 号带球逼近禁区，橙队后卫挡在球门前，远端空位的蓝队队友正举手。',
     moves: [

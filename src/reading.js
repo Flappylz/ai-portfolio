@@ -82,12 +82,14 @@ function bankCaseView(sections) {
 function footballCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
     <h2 id="case-proof-title">语音测试摘录</h2>
-    <p>我用六段普通话合成录音接听了 Leo 的电话。第一段只说「没问题」，教练接着问了五道题。下面是反击那一回合的对话。</p>
+    <p>Leo 问「现在方便吗」，球迷答「没问题」。如果把这句也计入球风，后面就少了一题。我用六段合成语音接听来电，确认 Leo 只给后五次回答计分。</p>
     <dl class="case-dialogue">
       <div><dt>教练</dt><dd>第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？</dd></div>
       <div><dt>球迷</dt><dd>我会传给队友。</dd></div>
-      <div><dt>教练</dt><dd>你把球传给了队友。第三题，对手压上来逼抢。你会先稳住防线、向前突破，还是控制节奏？</dd></div>
+      <div><dt>教练</dt><dd>你把球传给了队友。第三题，两名后卫同时上抢。你会先回传、向前突破，还是护住球等机会？</dd></div>
     </dl>
+    <p>这段 9 秒的录音从 Leo 确认传球的那一刻开始。</p>
+    <audio controls preload="none" class="record-speech" src="${asset('evidence/football/leo-press.wav')}" aria-label="播放 Leo 从反击转到两人逼抢的通话片段"></audio>
   </section>
   ${sections}
   <details class="case-technical"><summary>自己试一次</summary>
@@ -119,6 +121,7 @@ export function projectsView(id, flow) {
 function companionCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
     <h2 id="case-proof-title">试着打断一次模拟面试</h2>
+    <p>暂时不方便开麦？先看<a class="text-link" href="${asset('evidence/companion/#interview')}">27 秒面试陪练实录</a>。录屏里由合成语音提问，小关实时回答。</p>
     <dl class="case-dialogue">
       <div><dt>先打字</dt><dd>发一句「请当我的面试官，问我一个产品设计问题」。不用开麦，也能听到小关提问。</dd></div>
       <div><dt>中途插话</dt><dd>打开麦克风，趁她还在说话时插一句「换个问题，问我怎么做用户访谈」。也可以直接把这句话发给她。</dd></div>

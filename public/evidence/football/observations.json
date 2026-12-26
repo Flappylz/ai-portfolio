@@ -86,5 +86,84 @@
       },
       "date": "2026-12-12"
     }
-  ]
+  ],
+  "browserRun": {
+    "date": "2026-12-27",
+    "release": "b277bc0",
+    "transport": "浏览器通过 LiveKit 接听，球迷用合成普通话录音回答。只录制教练的声音。",
+    "speaker": "Anzhao · 普通话男声",
+    "tts": "eleven_v4_turbo",
+    "firstSoundMs": 3133,
+    "opening": "你好，我是足球教练 Leo。我想用五道题测测你的球风，现在方便吗？",
+    "inputCount": 6,
+    "speechSegments": 7,
+    "turns": [
+      {
+        "input": "没问题。",
+        "event": "football.consent",
+        "reply": "第一题，球刚被对手抢走，你会先回防、就地反抢，还是和队友沟通？",
+        "shot": "turnover",
+        "eventMs": 11748,
+        "captionMs": 11767,
+        "pictureReadyMs": 12386
+      },
+      {
+        "input": "我选择稳住防线,",
+        "event": "football.round_1",
+        "reply": "你会先稳住防线。第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？",
+        "shot": "counter",
+        "eventMs": 22088,
+        "captionMs": 22124,
+        "pictureReadyMs": 22095
+      },
+      {
+        "input": "我会传给队友,",
+        "event": "football.round_2",
+        "reply": "你把球传给了队友。第三题，两名后卫同时上抢。你会先回传、向前突破，还是护住球等机会？",
+        "shot": "press",
+        "eventMs": 34698,
+        "captionMs": 34727,
+        "pictureReadyMs": 34704
+      },
+      {
+        "input": "我会冷静控制节奏,",
+        "event": "football.round_3",
+        "reply": "你会先冷静下来，控制节奏。第四题，比赛还剩几分钟，你们领先一球。你会继续进攻，还是稳住比分？",
+        "shot": "lead",
+        "eventMs": 47635,
+        "captionMs": 47671,
+        "pictureReadyMs": 47645
+      },
+      {
+        "input": "我选择主动进攻。",
+        "event": "football.round_4",
+        "reply": "你会主动进攻。第五题，补时阶段，你刚错过一次扳平的机会。你会保持冷静、找队友配合，还是继续寻找射门机会？",
+        "shot": "miss",
+        "eventMs": 60934,
+        "captionMs": 60968,
+        "pictureReadyMs": 60944
+      },
+      {
+        "input": "我会寻找队友配合,",
+        "event": "football.result",
+        "reply": "五道题里，你有 2 次选择和队友配合。从这几次选择看，你的球风偏「团队协作型」。",
+        "shot": "whistle",
+        "eventMs": 75557,
+        "captionMs": 75594,
+        "pictureReadyMs": 75565
+      }
+    ],
+    "cleanup": {
+      "track": "ended",
+      "endStatus": 200
+    },
+    "excerpt": {
+      "file": "leo-press.wav",
+      "fromSeconds": 31.75,
+      "toSeconds": 40.96,
+      "sampleRate": 48000,
+      "sha256": "f91e75f347660455b1a3b3e54301aaf37a8932e0128955268bf40dedb90736d0"
+    },
+    "timing": "时间从点击接听起算。eventMs 是游戏事件到达时刻，captionMs 是教练字幕首次出现的时刻，pictureReadyMs 是观察到题图加载完成的时刻。此场用来验证计分和题图顺序，发生在首图预取优化之前。转写标点原样保留。"
+  }
 }

@@ -321,3 +321,31 @@ test('小屏页眉保留职业说明，作品站内入口使用向右箭头', as
     assert.doesNotMatch(source, /icon\(['"]open['"]/);
   }
 });
+
+test('面试实录附带字幕，真实语音服务的两组测试可与画面记录对应', async () => {
+  const directory = 'public/evidence/companion/';
+  const proof = JSON.parse(await readFile(directory + 'observations.json', 'utf8'));
+  const [mic, interruption] = proof.browserCalls.samples;
+  const page = await readFile('evidence/companion/index.html', 'utf8');
+  assert.ok(projectsView('companion').includes('evidence/companion/#interview'));
+  assert.match(page, /id="interview"/);
+  assert.match(page, /<video [^>]*controls[^>]*preload="none"/);
+  assert.match(page, /<track default kind="captions"[^>]*interview\.zh\.vtt/);
+  const captions = await readFile(directory + 'interview.zh.vtt', 'utf8');
+  assert.match(captions, /^WEBVTT/);
+  assert.equal((captions.match(/-->/g) || []).length, 9);
+  assert.ok(page.includes(mic.fromStart.avg + ' 帧'));
+  assert.ok(page.includes(mic.fromStart.rollingMin + ' 帧'));
+  assert.equal(mic.microphone, 'ended');
+  assert.equal(interruption.interruption.gain, 0);
+  assert.equal(mic.recording.decodedFrames, mic.recording.sourceMatches);
+  assert.equal(mic.recording.maxPtsDifferenceMs, 0);
+  assert.ok(mic.recording.audioCopied);
+  const bytes = await readFile(directory + mic.recording.file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), mic.recording.sha256);
+  for (const sample of [mic, interruption]) {
+    assert.ok(sample.fromStart.rollingMin >= 30);
+    assert.ok(sample.fromFirstVoice.rollingMin >= 30);
+    assert.equal(sample.endStatus, 200);
+  }
+});

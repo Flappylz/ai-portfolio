@@ -29,7 +29,7 @@
   .football-header [data-expand-field] .field-long { display: none; }
   .football-header [data-expand-field] .field-short { display: inline; }
   .football-header [data-expand-field] {
-    margin-left: -2px; gap: 3px; font-size: 13px; line-height: 1.25; white-space: nowrap;
+    margin-left: 3px; gap: 3px; font-size: 13px; line-height: 1.25; white-space: nowrap;
   }
   .football-header [data-expand-field] svg { width: 17px; height: 17px; flex: none; }
   [data-field-view="wide"] .voice-screen { padding-top: 0; }
@@ -69,4 +69,16 @@
 }
 @media (max-width: 319px) {
   .football-header { flex-wrap: wrap; }
+}
+
+/* A 320 × 568 pitch has room for the full shot, all three moves and a
+   free-form answer. Use the whitespace before reducing a touch target. */
+@media (max-width: 435px) and (max-height: 660px) {
+  [data-field-view="wide"] .match-play { gap: 8px; }
+  .match-play .match-ribbon { min-height: 32px; }
+  .match-play .match-prompt { margin-block: 1px 7px; }
+  .match-play .match-cue { line-height: 1.48; margin-top: 3px; }
+  .match-play .demo-choices button { gap: 3px; padding-block: 4px; }
+  .match-play .demo-choices b { height: 18px; }
+  .match-play .demo-input { margin-top: 7px; }
 }
