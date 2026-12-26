@@ -24,7 +24,7 @@ export function pageTopic(a, ui, origin) {
   const statement = statementScope(s, ui)
   if (statement) {
     const { ids, filter } = statement
-    const flow = { in: '收入', out: '支出' }[filter.flow]
+    const flow = filter.spending ? '消费' : { in: '收入', out: '支出' }[filter.flow]
     const scope = [cycleNames[filter.cycle] || periods[filter.period], filter.category, filter.keyword, flow,
       filter.amount && cash(filter.amount), cards[filter.card]?.number].filter(Boolean).join(' · ')
     if (ids.length) return {

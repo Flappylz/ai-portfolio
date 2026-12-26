@@ -6,6 +6,8 @@ import {
 import { classify, parseIntent, cents } from './intent.js'
 
 const guide = {
+  spending: '在这份模拟账单里，支出是所有转出的金额。统计消费时会去掉转账和信用卡还款，避免把同一笔刷卡消费算两次。',
+  reversal: '还没确认时，点「放弃转账」即可取消。已经确认的模拟转账会保留在账单中，不能单独撤回。',
   payees: '只能核对本演示账户与林晓、陈宇、周宁的往来。可以说「查我转给林晓的记录」。',
   safety: '可先在卡片管理中冻结模拟卡。这里不能挂失、重置密码或核验身份，请勿发送卡号、证件或验证码。',
   branch: '演示网点「岚湾港支行」在海风路 6 号，模拟营业时间为工作日 9:00–17:00。这里的银行和地址均为虚构。',
@@ -193,7 +195,9 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     const suspended = c.draft || c.suspended
     a.context = { intent, card, item, contact: c.contact, suspended }
     switch (intent) {
-      case 'info': return reply(guide[item], 'info')
+      case 'info':
+        if (item === 'spending' || item === 'reversal') a.context = c
+        return reply(guide[item], 'info')
       case 'balance': return card === 'credit' ? reply('这是云帆信用卡的可用额度和待还金额。', 'credit') :
         reply(card ? '这是' + cardName(card) + ' 的余额。' : '这是两张储蓄卡的余额，信用额度单独列出。', 'balance', { card })
       case 'cards': return reply('你有两张储蓄卡和一张信用卡。点选卡片可以管理状态。', 'cards', { card })
@@ -210,7 +214,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
         const key = income ? 'income' : 'expenses'
         const delta = current[key] - previous[key]
         const diff = delta ? (delta > 0 ? '多 ' : '少 ') + cash(Math.abs(delta)) : '持平'
-        const subject = [filter.category, filter.keyword, income ? '收入' : '支出'].filter(Boolean).join(' · ')
+        const subject = [filter.category, filter.keyword, filter.spending ? '消费' : income ? '收入' : '支出'].filter(Boolean).join(' · ')
         a.context = { intent, filter, ids: rows.map(row => row.id), card, suspended }
         return reply('本月至今的' + subject + '和上月整月相比，' + diff + '。', 'compare', {
           filter, current: current[key], previous: previous[key],
@@ -254,7 +258,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
           : '这个范围里没有匹配的交易。可以换个时间或清除筛选。'
         const text = !ids.length ? noRows :
           [cycleNames[f.cycle] || periods[f.period], f.category, f.keyword].filter(Boolean).join(' · ') + '共 ' + ids.length + ' 笔。' +
-          (f.flow !== 'out' ? '收入 ' + cash(income) + '。' : '') + (f.flow !== 'in' ? '支出 ' + cash(expenses) + '。' : '')
+          (f.flow !== 'out' ? '收入 ' + cash(income) + '。' : '') + (f.flow !== 'in' ? (f.spending ? '消费 ' : '支出 ') + cash(expenses) + '。' : '')
         a.context = { intent, filter: f, ids, card, suspended }
         return reply(text + (f.spending ? '消费不含转账和信用卡还款。' : ''), intent, { filter: f, ids })
       }

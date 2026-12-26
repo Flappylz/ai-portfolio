@@ -141,6 +141,12 @@ export function parseIntent(input, context = {}) {
   const previous = draft?.intent || context.intent
   const just = intent => ({ intent })
   if (!t) return just('unknown')
+  if (/消费|支出/.test(t) && /包括|包含|算不算|计入|区别|有何不同|差在哪|怎么(算|统计)|(?:转账|还款)算|算.{0,4}[吗么]/.test(t)) {
+    return { intent: 'info', item: 'spending' }
+  }
+  if (/转账|转给|汇款|转错/.test(t) && /能否|还能|可以|可不可以|能不能|怎么|[吗么?]/.test(t) && /撤回|撤销|取消/.test(t)) {
+    return { intent: 'info', item: 'reversal' }
+  }
   if (stopsPayment(t)) return just('cancel')
   if (context.suspended && /^(?:请|帮我|我想)?(?:继续|接着|回来办)/.test(t)) return just('resume')
   if (/^(?:我想|我|请|还是|先)?(?:先取消|帮我取消|不办了|别办|先算了|不要转|不要冻结|不想转|先别|不了|不用了|算了|不用办了|不需要了|先不[做办转交缴还]|取消|撤销|停止|退出|放弃|不要了|别转|不转了|取消操作|不[交缴还]了)/.test(t) && !/改[成为]|换[成为]|取消冻结/.test(t)) return just('cancel')
@@ -273,7 +279,14 @@ export function parseIntent(input, context = {}) {
   if (query || compare || exact || period || flow || category || keyword || /查账(?!号|户)|收支|账本|交易|账目|流水|最大|分析|统计|钱去哪|钱都去哪|明细|最近一笔/.test(t) || (filter && (refer || card || change || /所有卡|全部卡/.test(t)))) {
     const follow = filter && !/全部账单|所有账单|不筛选|清空|重新|所有流水|最近的?交易/.test(t)
       && (refer || period || category || flow || change || card || /所有卡|全部卡|最大|分析|统计|明细/.test(t))
-    const f = follow ? { ...filter } : {}
+    // “那上个月呢” varies the date only; “本月消费多少” requests a
+    // new total. A stale recipient, category, exact amount or card must
+    // never silently turn an overall total into a narrow or empty one.
+    const asksSpending = /消费|开销|花费|花销|花了?(?:多[少大]|几[百千万块元])/.test(t)
+    const newScope = !/这些|这几笔|其中|上述|刚才|同样|只看|仅看|限定|还按/.test(t) &&
+      (asksSpending || both || /花了|支出|收入|进账|钱都?去哪/.test(t) ||
+       period && /流水|收支|账单/.test(t) && !category && !keyword)
+    const f = !follow ? {} : newScope ? cleanSlots({ period: filter.period }) : { ...filter }
     if (category || keyword || /所有分类|全部类别/.test(t)) {
       delete f.keyword
       delete f.category
@@ -287,7 +300,14 @@ export function parseIntent(input, context = {}) {
     if (period || compare || billCard && billCard !== 'credit' || !f.card) delete f.cycle
     if (both || /全部类型/.test(t)) delete f.flow
     if (/收支|全部类型|支出|收入|还款|转账|流水|账单/.test(t) || category) delete f.spending
-    if (/消费/.test(t) && !/还款|转账/.test(t)) f.spending = true
+    if (asksSpending && !category && !/还款|转账|汇款|支出/.test(t) && !both && flow !== 'in') {
+      if (['转账','还款','工资'].includes(f.category)) {
+        delete f.category
+        delete f.keyword
+        delete f.amount
+      }
+      f.spending = true
+    }
     if (/最新|时间顺序/.test(t)) delete f.sort
     const rank = /最大|最高|最贵|哪.*笔.*最多|最多.*笔/.test(t)
     const stats = !rank && /分析|统计|占比|最多|去哪|花在哪|汇总|分类/.test(t) || previous === 'stats' && follow && !/明细|流水|账单/.test(t)

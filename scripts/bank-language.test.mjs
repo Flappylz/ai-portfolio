@@ -236,3 +236,67 @@ test('a service search never sends a query, and the local-only switch applies be
   assert.equal(a.cloud, false)
   assert.match(renderApp(a, ui), /仅本机处理/)
 })
+
+test('a fresh spending question after a transfer receipt uses the whole month, not the previous transfer filter', async () => {
+  const s = localSession()
+  await ask(s, '给林晓转200元', 'draft')
+  await ask(s, '查余额', 'balance')
+  await ask(s, '我不想给林晓转钱', 'cancelled')
+  await ask(s, '给林晓转200元', 'draft')
+  await ask(s, '改成二十块五毛七', 'draft')
+  commit(s)
+  await ask(s, '刚才给林晓的20.57元到账了吗', 'receipt')
+  assert.match((await ask(s, '今天转了多少钱', 'bills')).text, /20\.57/)
+  const broad = await ask(s, '本月消费多少', 'bills')
+  assert.deepEqual(broad.filter, { period: 'month', flow: 'out', spending: true })
+  const expected = s.ledger.rows.filter(tx => tx.date.startsWith('2026-12') && tx.amount < 0 &&
+    tx.category !== '转账' && tx.category !== '还款')
+  assert.ok(expected.length > 2)
+  assert.deepEqual(broad.ids, expected.map(tx => tx.id))
+  assert.ok(!broad.ids.includes(s.ledger.receipts[0].id))
+  assert.ok(broad.text.includes((totals(expected).expenses / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })))
+  assert.match(broad.text, /消费不含转账/)
+  assert.deepEqual((await ask(s, '那上个月呢', 'bills')).filter, { ...broad.filter, period: 'lastMonth' })
+  assert.equal(s.ledger.events.length, 1)
+})
+
+test('switching between scopes clears narrow filters without losing an explicit follow-up', async () => {
+  for (const initial of ['尾号6218本月消费', '近七天餐饮花了多少', '昨天林晓转给我多少钱', '那笔32元是什么', '查一下上个月的转账记录']) {
+    for (const query of ['本月消费多少', '本月支出多少', '上月收支', '今天流水', '本月收入呢', '这个月海湾储蓄卡消费多少']) {
+      const s = localSession()
+      const fresh = localSession()
+      await s.ask(initial)
+      assert.ok(s.context.filter, initial)
+      const prior = await ask(s, query, 'bills')
+      const ordinary = await ask(fresh, query, 'bills')
+      assert.deepEqual(prior.filter, ordinary.filter, initial + ' → ' + query)
+      assert.deepEqual(prior.ids, ordinary.ids)
+    }
+  }
+  const s = localSession()
+  await ask(s, '本月餐饮花了多少', 'bills')
+  assert.equal((await ask(s, '那上个月呢', 'bills')).filter.category, '餐饮')
+  assert.equal((await ask(s, '其中只看支出', 'bills')).filter.category, '餐饮')
+  assert.equal((await ask(s, '这几笔里最大的是哪笔', 'detail')).kind, 'detail')
+})
+
+test('questions about totals and reversals explain the demo without completing or cancelling a transfer', async () => {
+  const s = localSession()
+  await ask(s, '今天转了多少钱', 'bills')
+  for (const q of ['这月花多少钱','这个月花了多少','本月消费多少','我本月开销多大']) {
+    const current = await ask(s, q, 'bills')
+    assert.deepEqual(current.filter, { flow: 'out', period: 'month', spending: true })
+    const old = structuredClone(s.context)
+    for (const clarification of ['消费包括转账吗','信用卡还款算消费吗','消费和支出有什么区别']) {
+      assert.match((await ask(s, clarification, 'info')).text, /支出.*去掉转账和信用卡还款/)
+      assert.deepEqual(s.context, old)
+    }
+    await ask(s, '今天转了多少钱', 'bills')
+  }
+  await ask(s, '给林晓转20.57元', 'draft')
+  const draft = structuredClone(s.context.draft)
+  assert.match((await ask(s, '转账可以撤回吗', 'info')).text, /不能单独撤回/)
+  assert.deepEqual(s.context.draft, draft)
+  assert.equal(s.ledger.events.length, 0)
+  await ask(s, '这笔钱不转了', 'cancelled')
+})
