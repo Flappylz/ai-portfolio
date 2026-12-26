@@ -16,7 +16,7 @@ import { CallModels, DialogueLLM } from './dialogue-routing.mjs';
 import { agentFailure, astra, flash, directFlash, inferenceOptions, modelMethod, speechModel } from './voice-profile.mjs';
 import { ReplyAudioCache } from './reply-audio-cache.mjs';
 
-import { companionMethod, companionProfile, companionMetadata, companionControls } from './companion-profile.mjs';
+import { companionMethod, companionProfile, companionMetadata, companionControls, spokenDialogue } from './companion-profile.mjs';
 
 const SCENARIOS = {
   companion: companionProfile,
@@ -221,8 +221,9 @@ function createHandoffTool(publish) {
 }
 
 class StreamingTranscriptAgent extends voice.Agent {
-  constructor(options, publish, ground, language) {
+  constructor(options, publish, ground, language, companion) {
     super(options);
+    this.companion = companion;
     this.publishVoiceEvent = publish;
     this.ground = ground;
     this.language = language;
@@ -257,7 +258,10 @@ class StreamingTranscriptAgent extends voice.Agent {
     const isUserTurn = last?.type === 'message' && last.role === 'user';
     if (this.ground && isUserTurn && isChineseLeadIn(last.textContent || '', this.language)) return null;
     const reply = isUserTurn ? this.replyFromHistory(chatCtx) : null;
-    if (!reply) return super.llmNode(chatCtx, tools, settings);
+    if (!reply) {
+      const stream = await super.llmNode(chatCtx, tools, settings);
+      return this.companion ? spokenDialogue(stream) : stream;
+    }
     // Feed an informative sentence through the usual playout, interruption and
     // transcription pipeline. The default model remains the generative route.
     return new ReadableStream({
@@ -441,7 +445,7 @@ export default defineAgent({
       instructions: baseInstructions,
       tools: isCompanion ? [] : [createKnowledgeTool(scenario, publish, slowLane), createHandoffTool(publish)],
       useTtsAlignedTranscript: voiceConfig.preferredAlignment === 'normalized' && !/^eleven_v[34]/.test(ttsModel),
-    }, publish, ground, language);
+    }, publish, ground, language, isCompanion);
 
     const providerFor = model => model === flash
       ? (deepseekKey ? 'deepseek' : 'livekit') : (openaiKey ? 'openai' : 'livekit');

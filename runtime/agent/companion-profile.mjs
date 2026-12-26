@@ -83,3 +83,52 @@ export function companionControls(sessionId, session, clock = Date.now) {
     return 'accepted';
   };
 }
+
+// A model can stream "（", "点", "头", "）" as separate chunks despite
+// instructions. Hold only a possible direction, never the full answer.
+// Strip a small set of stage directions before both speech and captions.
+const openers = new Map([['（','）'], ['(',')'], ['【','】'], ['[',']'], ['*','*']]);
+const direction = /^(?:小满)?(?:轻轻地?|微微|使劲|缓缓地?|笑着|认真地?)?(?:点(?:了点|点|了|一下)?头|摇(?:了摇|摇|了|一下)?头|微笑|眨(?:了眨|眨|了|一下)?眼(?:睛)?|笑(?:了笑|了一下|着)|凑近(?:镜头)?|靠近(?:镜头)?|停顿|深呼吸)(?:一下|两下|一会儿|示意|中|了)?[。！!]?$/u;
+
+export function spokenDialogue(source) {
+  if (!source) return null;
+  let candidate = '', closing = '', trim = false;
+  function clean(content) {
+    let speech = '';
+    for (const ch of content) {
+      if (closing) {
+        if (ch === closing) {
+          if (direction.test(candidate.slice(1).trim())) trim = true;
+          else speech += candidate + ch;
+          candidate = closing = '';
+        } else if (candidate.length === 22 || /[\r\n]/.test(ch)) {
+          speech += candidate + ch;
+          candidate = closing = '';
+        } else candidate += ch;
+      } else if (openers.has(ch)) {
+        closing = openers.get(ch);
+        candidate = ch;
+      } else {
+        if (trim && /\s/u.test(ch)) continue;
+        trim = false;
+        speech += ch;
+      }
+    }
+    return speech;
+  }
+  return source.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      const value = typeof chunk === 'string' ? chunk : chunk?.delta?.content;
+      if (typeof value !== 'string' || !value) return controller.enqueue(chunk);
+      const content = clean(value);
+      if (typeof chunk === 'string') {
+        if (content) controller.enqueue(content);
+      } else if (content || chunk.usage || chunk.delta.toolCalls?.length) {
+        controller.enqueue({ ...chunk, delta: { ...chunk.delta, content } });
+      }
+    },
+    flush(controller) {
+      if (candidate) controller.enqueue(candidate);
+    },
+  }));
+}

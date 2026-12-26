@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { companionControls, companionMetadata, companionPrompt, companionVoice, companionLimit, maxMessage } from './companion-profile.mjs';
+import { spokenDialogue, companionControls, companionMetadata, companionPrompt, companionVoice, companionLimit, maxMessage } from './companion-profile.mjs';
 
 const sessionId = 'c0ed2f80-1212';
 const inbound = { sessionId, scenario: 'carrier', direction: 'inbound', voiceConfig: { systemPrompt: companionPrompt } };
@@ -67,4 +67,23 @@ test('there is a per-room bound on typed requests, but stop is always available'
   }
   assert.equal(await send('text', 33, '最后一个问题'), 'limit');
   assert.equal(await send('interrupt', 34), 'stopped');
+});
+
+test('a streamed stage direction reaches neither speech nor transcript, while ordinary parentheses survive', async () => {
+  const model = text => ({ id: 'r', delta: { role: 'assistant', content: text } });
+  const usage = { id: 'r', usage: { totalTokens: 9 } };
+  const input = [model('（'), model('点头'), model('） '), model('先说'), model('日活（D'), model('AU）。'),
+    model('我听着。'), usage];
+  const stream = spokenDialogue(ReadableStream.from(input));
+  assert.deepEqual(await Array.fromAsync(stream),
+    [model('先说'), model('日活'), model('（DAU）。'), model('我听着。'), usage]);
+  assert.equal(input[3].delta.content, '先说');
+  for (const [source, expected] of [
+    ['（轻轻点了点头） 说说你的想法。', '说说你的想法。'],
+    ['好呀。*眨眼* 还想聊点什么？','好呀。还想聊点什么？'],
+    ['【微笑】(摇头)你先说。','你先说。'],
+    ['下面用括号（演示一次没有结束的输入', '下面用括号（演示一次没有结束的输入'],
+    ['在面试中（比如讨论点头之交）需要举例。','在面试中（比如讨论点头之交）需要举例。'],
+  ]) assert.equal((await Array.fromAsync(spokenDialogue(ReadableStream.from([...source])))).join(''), expected);
+  assert.equal(spokenDialogue(null), null);
 });
