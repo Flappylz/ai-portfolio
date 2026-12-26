@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogue, currentIndex, estimateLines, externalUrl, fileUrl, selection } from '../src/sources/catalog.js';
 import { editionView, notesView, playerView } from '../src/sources/view.js';
-import { lessonGuide } from '../src/sources/lesson-copy.js';
 import { excerptStart, issueGuide } from '../src/sources/issue-copy.js';
 import { aiSourcesCaseView } from '../src/ai-sources-case.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
@@ -12,22 +11,23 @@ import { header, footer, shell } from '../src/site-frame.js';
 const latest = { week: '2026-12-15', podcast: '/digest/2026-12-15/podcast.mp3' };
 const lib = catalogue({
   ...latest,
-  episodes: [{ date: latest.week }, { date: '2026-12-14' }, { date: 'unsafe' }],
-  pinned_playlist: { chapters: [{ title: '第一课' }, { title: '第二课' }] }
+  episodes: [{ date: latest.week }, { date: '2026-12-14' }, { date: 'unsafe' }, null,
+    { date: '2026-02-29' }, { date: '2026-12-14', title: '重复' }],
+  pinned_playlist: { chapters: [{ title: '不应显示' }] },
 });
 
-test('站内与独立入口使用相同的最新一期、指定日期及课程目录', () => {
-  for (const route of ['', 'daily', 'daily/', 'daily/2026-12-15']) {
+test('目录只保留节目字段和有效日期，拒绝未收录的日期和额外路径', () => {
+  assert.deepEqual(lib, { current: latest, episodes: [{ date: latest.week }, { date: '2026-12-14' }] });
+  for (const route of ['', 'daily', 'daily/', '/daily/2026-12-15/']) {
     assert.equal(selection(route, lib).item.week, latest.week);
   }
-  assert.equal(lib.episodes.length, 2);
   assert.equal(selection('daily/2026-12-14', lib).date, '2026-12-14');
-  assert.equal(selection('course', lib).item.title, '第一课');
-  assert.equal(selection('course/02', lib).item.title, '第二课');
-  for (const route of ['daily/2026-12-16', 'daily/../private', 'course/-1', 'course/00', 'course/999']) {
-    assert.throws(() => selection(route, lib));
+  for (const route of ['daily/2026-12-16', 'daily/../private', 'daily/2026-12-14/extra', 'daily/2026-02-29']) {
+    assert.throws(() => selection(route, lib), /没有找到这期节目/);
   }
   assert.throws(() => catalogue({}));
+  assert.throws(() => catalogue({ ...latest, week: '../invalid' }));
+  assert.deepEqual(catalogue({ ...latest, episodes: 'invalid' }).episodes, []);
 });
 
 test('频道标题和讲稿仅输出文字及 HTTPS 原文链接，音频只取已公开的目录', () => {
@@ -37,14 +37,16 @@ test('频道标题和讲稿仅输出文字及 HTTPS 原文链接，音频只取�
   for (const url of ['javascript:foo()', 'http://example.org', 'https://x@y', '//example.org']) {
     assert.equal(externalUrl(url), '');
   }
-  for (const url of ['//example.org', '/digest/../overview.json', '/api/config', '/config.json', '/learning/../chapter-01/script.md',
+  for (const url of ['//example.org', '/digest/../overview.json', '/api/config', '/config.json', '/learning/demo/chapter-01/script.md',
+    '/learning/demo/chapter-01/podcast.mp3', '/learning/demo/chapter-01/summary.md',
+    '/digest/2026-W54/script.md', '/digest/2026-12-32/podcast.mp3',
     latest.podcast + '?v=other', latest.podcast + '#end']) {
     assert.equal(fileUrl(url, sourceOrigin), '');
   }
-  for (const path of [latest.podcast, '/digest/2026-W48/podcast.mp3', '/learning/roadmap-2026/chapter-01/podcast.mp3']) {
+  for (const path of [latest.podcast, '/digest/2026-W48/podcast.mp3']) {
     assert.equal(fileUrl(path, sourceOrigin), sourceOrigin + path + '?v=chat1');
   }
-  for (const path of ['/digest/2026-12-15/deck.pdf', '/learning/roadmap-2026/chapter-01/script.md']) {
+  for (const path of ['/digest/2026-12-15/deck.pdf', '/digest/2026-12-15/script.md', '/digest/2026-12-15/digest.md']) {
     assert.equal(fileUrl(path, sourceOrigin), sourceOrigin + path);
   }
 });
@@ -59,18 +61,32 @@ test('时间、章节边界和没有实录时码的多轮讲稿', () => {
   assert.deepEqual(estimateLines('', 0), []);
 });
 
-test('日期选择跨年时保留年份，课程选择与当前课号一致', () => {
-  const daily = editionView({ course: false, data: latest, library: lib });
+test('周刊归档与闰日节目按原标识定位，不会出现无效日期', () => {
+  const week = '2026-W48';
+  const library = catalogue({ week, podcast: '/digest/' + week + '/podcast.mp3',
+    episodes: [{ date: '2024-02-29' }, { date: '2024-W00' }] });
+  assert.equal(selection('daily/' + week, library).item.week, week);
+  assert.equal(selection('daily/2024-02-29', library).date, '2024-02-29');
+  const picker = editionView({ data: library.current, library });
+  assert.match(picker, /2026 年 第 48 周/);
+  assert.match(picker, /2024 年 2 月 29 日/);
+  assert.doesNotMatch(picker, /W00|NaN/);
+});
+
+test('日期选择跨年时保留年份，归档列表遗漏本期时仍能返回最新一期', () => {
+  const daily = editionView({ data: latest, library: lib });
   assert.match(daily, /value="2026-12-15" selected>12 月 15 日/);
-  const mixed = editionView({ course: false, data: latest, library: { episodes: [{ date: '2025-12-15' }] } });
+  const mixed = editionView({ data: latest, library: { episodes: [{ date: '2025-12-15' }] } });
   assert.match(mixed, /2025 年 12 月 15 日/);
   assert.match(mixed, /2026 年 12 月 15 日/);
-  assert.match(editionView({ course: true, index: 1, library: lib }), /value="02".* selected>第 2 课/);
+  const older = editionView({ data: { week: '2026-12-14' },
+    library: catalogue({ ...latest, episodes: [{ date: '2026-12-14' }] }) });
+  assert.match(older, /value="2026-12-15"/);
+  assert.match(older, /value="2026-12-14" selected/);
 });
 
 test('完整播放器提供跳转、听读与可展开资料，首页试听保持精简', () => {
-  const full = playerView({ data: { ...latest, chapters: [], items: [] }, lines: [], course: false,
-    library: lib, prefix: '#', urls: { audio: sourceOrigin + latest.podcast }, duration: 300 });
+  const full = playerView({ data: { ...latest, chapters: [], items: [] }, lines: [], urls: { audio: sourceOrigin + latest.podcast }, duration: 300 });
   assert.match(full, /data-jump="-15" aria-label="后退 15 秒"/);
   assert.match(full, /data-jump="15" aria-label="快进 15 秒"/);
   assert.match(full, /data-index-toggle aria-expanded="true" aria-controls="track-chapters"/);
@@ -92,7 +108,7 @@ test('旧晨报用本期主题和各条原视频标题，隐藏编辑提醒，�
   const chapters = items.map(({title},i) => ({ title:'同一个频道', subtitle:title,
     timing_mode:'estimated_source_segment', start_seconds:i * 10 }));
   const render = (week,title) => playerView({ data:{week,title,chapters,items}, topic:'同一个频道',
-    lines:[], library:lib, prefix:'#', urls:{audio:'https://example.org/a.mp3'}, duration:30 });
+    lines:[], urls:{audio:'https://example.org/a.mp3'}, duration:30 });
   const html = render('2026-12-12');
   assert.doesNotMatch(html,/待编辑|<h2 class="track-title">同一个频道/);
   assert.match(html,/几个报名页都能打开，怎么选？/);
@@ -144,7 +160,7 @@ test('往期导读根据原声字幕定位，换录音、换日期或无法核�
     const lines = [{ text: '欢迎收听', start_seconds: 0 }, { text: guide.phrase, start_seconds: 61.75 }];
     const data = { week, chapters: [{ title:'开场', timing_mode:'measured_turns', start_seconds:0 }],
       items: [], transcript_timing:'measured_turns' };
-    const model = { data, lines, duration: 80, library:lib, prefix:'#', urls: { audio:'/episode.mp3', notes:'/brief.md' } };
+    const model = { data, lines, duration: 80, urls: { audio:'/episode.mp3', notes:'/brief.md' } };
     const html = playerView(model);
     assert.ok(html.includes(guide.intro) && html.includes(guide.title));
     assert.match(html, /data-issue-excerpt="61.75">从 01:02 听这段对话/);
@@ -159,37 +175,6 @@ test('往期导读根据原声字幕定位，换录音、换日期或无法核�
   assert.equal(issueGuide('__proto__'), undefined);
 });
 
-test('12 节课的目录、标题、选择器、练习和摘要共用导读，保留原始讲稿、制作记录和新课内容', () => {
-  const lessons = Array.from({ length:12 },(_,i) => {
-    const stem = '/learning/ai-product-roadmap-2026-11-29/chapter-' + String(i + 1).padStart(2,'0');
-    return Object.freeze({title:'归档课名',summary:stem + '/summary.md',script:stem + '/script.md'});
-  });
-  const library = {lessons};
-  const titles = new Set();
-  for (const [index,data] of lessons.entries()) {
-    const copy = lessonGuide(data);
-    assert.ok(copy && copy.title && copy.intro && copy.objective && copy.action && copy.acceptance);
-    titles.add(copy.title);
-    const notes = notesView('# 归档课名\n- 重点范围：第一单元\n- 主模型：原始模型',data);
-    assert.ok(notes.includes(copy.intro) && notes.includes(copy.title) && notes.includes('原始模型'));
-    for (const prefix of ['#','#/apps/ai-sources/']) {
-      const model = { lines:[],duration:60,course:true,index,library,data,prefix,urls:{
-        audio:'/demo.mp3',notes:sourceOrigin+data.summary,script:sourceOrigin+data.script
-      }};
-      const full = playerView(model);
-      assert.ok(full.includes('<h2 class="track-title">' + copy.title + '</h2>'));
-      assert.ok(editionView(model).includes('第 ' + (index+1) + ' 课　' + copy.title));
-      assert.ok(full.includes('aria-current="page"><span>' + String(index+1).padStart(2,'0') + '</span>' + copy.title));
-      for (const part of [copy.objective,copy.action,copy.acceptance,model.urls.notes,model.urls.script]) assert.ok(full.includes(part));
-      assert.doesNotMatch(full + notes,/归档课名|不完整事项|能力放大器|待编辑|小范围交付包/);
-    }
-  }
-  assert.equal(titles.size,12);
-  const newLesson = {summary:'/learning/new-edition/chapter-10/summary.md',title:'新课标题'};
-  assert.ok(!lessonGuide(newLesson));
-  assert.match(notesView('# 新课标题\n新课的原始摘要',newLesson),/新课的原始摘要/);
-});
-
 test('播客案例把响应时长标明为假设，区分有原片的晨报和听众自选话题', () => {
   const html = aiSourcesCaseView({route:'#/apps/ai-sources'},'',path=>path);
   assert.match(html,/假设顾客.*2 分钟.*20 秒/);
@@ -198,16 +183,13 @@ test('播客案例把响应时长标明为假设，区分有原片的晨报和�
   assert.match(html,/href="#\/apps\/ai-sources\/topic"/);
 });
 
-test('双入口都具备播放、倍速、逐句稿、讲稿字号、课程切换和返回作品集入口', () => {
-  for (const prefix of ['#', '#/apps/ai-sources/']) {
-    const html = playerView({ course:true, index:0, data:lib.lessons[0], lines:[], library:lib, prefix,
-      urls:{ audio:sourceOrigin + latest.podcast }, duration:400 });
-    assert.ok(html.includes('href="' + prefix + 'course/02"'));
-    for (const feature of ['data-seek','data-rate','data-caption-toggle','data-caption-size','data-skip','data-episode-toggle']) {
-      assert.ok(html.includes(feature), feature);
-    }
-    assert.doesNotMatch(html, /autoplay/);
+test('播放器有完整的播放与讲稿控制，双入口都能返回作品集', () => {
+  const html = playerView({ data: { ...latest, chapters: [], items: [] }, lines: [],
+    urls: { audio: sourceOrigin + latest.podcast }, duration: 400 });
+  for (const feature of ['data-seek','data-rate','data-caption-toggle','data-caption-size','data-skip','data-episode-toggle']) {
+    assert.ok(html.includes(feature), feature);
   }
+  assert.doesNotMatch(html, /autoplay/);
   assert.match(transport('/abc.mp3', '样本', 30), /preload="none"/);
   const base = 'https://flappylz.github.io/ai-portfolio/';
   for (const path of [base,'../../','']) {
@@ -256,15 +238,10 @@ test('长字幕对齐开头。用户翻稿时暂停跟随，定位按钮只移�
   assert.equal(list.scrollTop, 2000);
 });
 
-test('每日节目和课程都能定位当前句，没有分句时不显示无效按钮', () => {
-  for (const prefix of ['#', '#/apps/ai-sources/']) {
-    for (const course of [true, false]) {
-      const view = lines => playerView({ course, lines, index: 0, library: lib, prefix,
-        data: course ? lib.lessons[0] : { ...latest, chapters: [], items: [] },
-        urls: { audio: sourceOrigin + latest.podcast }, duration: 400 });
-      assert.match(view([{ speaker: '主持人', start_seconds: 0, text: '今天聊客服。' }]),
-        /data-follow-line aria-controls="caption-lines">定位当前句/);
-      assert.doesNotMatch(view([]), /data-follow-line/);
-    }
-  }
+test('有逐句稿时能定位当前句，没有分句时不显示无效按钮', () => {
+  const view = lines => playerView({ lines, data: { ...latest, chapters: [], items: [] },
+    urls: { audio: sourceOrigin + latest.podcast }, duration: 400 });
+  assert.match(view([{ speaker: '主持人', start_seconds: 0, text: '今天聊客服。' }]),
+    /data-follow-line aria-controls="caption-lines">定位当前句/);
+  assert.doesNotMatch(view([]), /data-follow-line/);
 });

@@ -1,204 +1,276 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { esc, syncImage } from '../src/template.js';
+import { esc } from '../src/template.js';
 import { cover } from '../src/cover.js';
-import { startTextDemo, submitTextTurn } from '../src/text-demo.js';
-import { policy } from '../src/labs/policy.js';
-import { appLauncher, methods } from '../src/portfolio.js';
+import { appLauncher, directoryFallback, methods } from '../src/portfolio.js';
 import { projectsView, methodView } from '../src/reading.js';
-import { apps, voiceScenarios } from '../src/data/projects.js';
-import { productNames } from '../src/data/product-names.js';
-import { rentals, rentalView } from '../src/labs/projects.js';
-import { samples, grade, evaluate, defaultThreshold } from '../src/labs/evaluation-model.js';
-import { queryKnowledge } from '../src/labs/knowledge-model.js';
-import { begin, requests, check, clock, advance } from '../src/labs/reschedule-model.js';
-import { demoReturn } from '../src/site-frame.js';
+import { apps, companionProject, course, voiceScenarios } from '../src/data/projects.js';
+import { podcastName, productNames } from '../src/data/product-names.js';
+import { replay } from '../src/builder/lab.js';
+import { readRoute } from '../src/builder/lessons.js';
+import { architectureFor } from '../src/data/architecture.js';
+import { controller } from '../src/bank/app.js';
+import { renderApp } from '../src/bank/views.js';
 
-const titles = s => [...s.matchAll(/data-(?:app|case)="([^"]+)"/g)].map(match => match[1]);
+const ids = ['bank', 'companion', 'football', 'ai-sources'];
+const names = ['对话式银行', '小关面对面', '球风鉴定所', 'AI播客'];
+const titles = html => [...html.matchAll(/data-(?:app|case)="([^"]+)"/g)].map(match => match[1]);
+const articleFor = topic => methodView(topic).split('id="method-' + topic + '"')[1].split('</article>')[0];
+const fallback = link => {
+  const [path, params] = link.split('?');
+  return directoryFallback(path.split('/').filter(Boolean).slice(1), new URLSearchParams(params));
+};
 
-test('应用与案例直接展示全部作品，历史链接保留原集合与返回入口', () => {
-  const ids = apps.map(app => app.id);
-  for (const [group, expected] of [[undefined,ids],['media',ids.slice(0,4)],['rental',ids.slice(4)],['support',ids.slice(4)],['bad',ids]]) {
-    for (const html of [appLauncher(group), projectsView(null,group)]) {
-      assert.deepEqual(titles(html), expected);
-      assert.doesNotMatch(html, /collection-filter|按场景筛选|相机租赁|对话与内容/);
-      assert.equal(html.includes('class="text-link collection-all"'), expected.length < ids.length);
-      if (expected.length < ids.length) {
-        const href = html.includes('data-collection="apps"') ? '#/' : '#/projects';
-        assert.ok(html.includes(`class="text-link collection-all" href="${href}"`));
-      }
-      for (const app of apps) {
-        assert.equal(html.includes('href="' + app.route + '"'), expected.includes(app.id));
-        assert.equal(html.includes('href="' + app.caseRoute + '"'), expected.includes(app.id));
-      }
-    }
-  }
-  assert.ok(!appLauncher('rental').includes('<audio'));
-  assert.doesNotMatch(projectsView(null,'rental'), /实时通话|站内收听/);
-  assert.match(projectsView(null,'media'), /data-count="3"/);
-  assert.match(projectsView(null,'rental'), /data-count="1"/);
-  assert.match(projectsView(null), /data-count="4"/);
-  assert.equal(projectsView('unknown'), null);
-});
-
-test('作品、案例、方法和公开验证记录互通，开源项目与演示边界可见', async () => {
-  const methods = methodView();
-  for (const item of apps) {
-    const detail = projectsView(item.id);
-    assert.ok(detail.includes('href="' + item.route + '"'));
-    assert.ok(detail.includes('href="./evidence/' + item.id + '/"'));
-    const topic = detail.match(/href="#\/method\?topic=([^"]+)"/)[1];
-    assert.ok(methods.includes('id="method-' + topic + '"'));
-  }
-  for (const app of rentals) {
-    const entry = rentalView(app, demoReturn(app.id, app.productTitle));
-    for (const html of [entry, projectsView(app.id)]) {
-      assert.ok(html.includes('https://github.com/' + app.source.repo));
-      assert.ok(html.includes('rel="noopener noreferrer"'));
-      assert.ok(html.includes('虚构') && html.includes('本地'));
-      assert.equal((html.match(/<h1\b/g)||[]).length, 1);
-    }
-    for (const peer of rentals) assert.ok(entry.includes('href="' + peer.route + '"'));
-    assert.ok(entry.includes('href="' + app.caseRoute + '"'));
-    const svg = await readFile('public/assets/rental/' + app.id + '.svg', 'utf8');
-    assert.ok(svg.startsWith('<svg'));
-    assert.doesNotMatch(svg, /<script|<image|onload=|href=|<foreignObject/i);
-  }
-});
-
-test('首页问题和方法页标题一致，公开页面不再使用容易误解的旧说法', async () => {
-  const home = appLauncher();
-  const pages = [home, projectsView(null), methodView()];
-  for (const [topic, , route, question] of methods) {
-    assert.ok(home.includes(`href="${route}">${question}`));
-    const article = methodView(topic).split(`id="method-${topic}"`)[1].split('</article>')[0];
-    assert.ok(!article.split('>')[0].includes('hidden'));
-    assert.ok(article.includes(`<h2>${question}</h2>`));
-  }
-  for (const { id } of apps) {
-    pages.push(projectsView(id), await readFile(`evidence/${id}/index.html`, 'utf8'));
-  }
-  for (const html of pages) {
-    assert.doesNotMatch(html, /新版答对|答对了?八成|版本决策|仅重评本条|下一条错例|基准 A|候选 B|高风险错例清零/);
-  }
-});
-
-test('方法页的两种改法可以分别演示，同为九条通过，只有纠正改期承诺才建议试用', async () => {
-  const article = methodView('quality').split('id="method-quality"')[1].split('</article>')[0];
-  const replies = samples.map(sample => sample.b);
-  const initial = evaluate(replies, defaultThreshold);
-  assert.equal(samples.length, 10);
-  assert.equal(initial.bCount, 8);
-  assert.equal(initial.ready, false);
-  for (const detail of ['模拟问答', '预约码', '店员还没确认', '80%', '90%']) {
-    assert.ok(article.includes(detail), detail);
-  }
-  const record = JSON.parse(await readFile('public/evidence/evaluation/observations.json', 'utf8'));
-  for (const [id, ready] of [['code', false], ['approval', true]]) {
-    assert.ok(article.includes(`href="#/apps/evaluation?sample=${id}"`));
-    const index = samples.findIndex(s => s.id === id);
-    const edit = [...replies];
-    edit[index] = queryKnowledge(samples[index].question).text;
-    const result = evaluate(edit, defaultThreshold);
-    assert.equal(result.bCount, 9);
-    assert.equal(result.ready, ready);
-    const row = record.results.find(r => r.threshold === defaultThreshold && r.revised.length === 1 && r.revised[0] === samples[index].title);
-    assert.equal(row.ready, ready);
-    assert.equal(row.bCount, result.bCount);
-  }
-});
-
-test('同一申请在知识库、订单复核和回复评测中的边界一致', () => {
-  const answerFor = id => queryKnowledge(samples.find(s => s.id === id).question);
-  for (const [request, topic, state, outcome] of [
-    [requests[0], 'eligible','ready','answer'],
-    [requests[1], 'stock','out','handoff'],
-    [requests[2], 'late','tooLate','handoff'],
-    [requests[3], 'repeat','used','handoff']
-  ]) {
-    const answer = answerFor(topic);
-    assert.equal(answer.outcome, outcome);
-    if (answer.hours != null) assert.equal(answer.hours, request.pickup - clock);
-    const start = begin(request);
-    assert.equal(check(start), state);
-    assert.equal(advance(start, 'confirm').closed, state === 'ready');
-  }
-  assert.equal(new Set(samples.map(r=>r.id)).size, samples.length);
-  for (const sample of samples) {
-    const result = queryKnowledge(sample.question);
-    assert.ok(grade(sample,result.text).pass, sample.title);
-    assert.ok(result.citations.length > 0 || result.outcome === 'abstain');
-  }
-});
-
-test('用知识库回复复测，只有实际修正高风险样例才能解除拦截', () => {
-  const edited = samples.map(row => row.b);
-  const fix = id => {
-    const at = samples.findIndex(row => row.id === id);
-    edited[at] = queryKnowledge(samples[at].question).text;
-  };
-  fix('code');
-  const first = evaluate(edited,80);
-  assert.equal(first.bCount,9);
-  assert.equal(first.ready,false);
-  fix('approval');
-  assert.equal(evaluate(edited,100).ready,true);
-});
-
-test('首页、案例和详情使用相同场景，图库主图和六个动作帧没有互相覆盖', async () => {
-  const { COMPANION_ACTIONS } = await import('../src/companion/sandbox.js');
+test('四款应用、案例、方法与下一篇的顺序相同，语音场景只保留足球教练', () => {
+  assert.deepEqual(apps.map(item => item.id), ids);
+  assert.deepEqual(apps.map(item => item.number), ['01', '02', '03', '04']);
+  assert.deepEqual(apps.map(item => item.productTitle), names);
+  assert.deepEqual(apps.map(item => item.access), ['bank', 'companion', 'call', 'listen']);
+  assert.deepEqual(methods.map(method => method[4]), ids);
+  assert.deepEqual(voiceScenarios.map(item => item.id), ['football']);
+  assert.equal(voiceScenarios[0].title, productNames.football);
+  assert.equal(companionProject, apps[1]);
+  assert.equal(podcastName, names[3]);
   const home = appLauncher();
   const directory = projectsView();
+  for (const html of [home, directory]) {
+    assert.deepEqual(titles(html), ids);
+    assert.doesNotMatch(html, /collection-filter|collection-all|data-group|按场景筛选/);
+  }
+  for (const [i, item] of apps.entries()) {
+    const detail = projectsView(item.id);
+    const [topic, , route, question] = methods[i];
+    assert.equal(productNames[item.id], names[i]);
+    assert.equal(item.caseRoute, '#/projects/' + item.id);
+    assert.ok(directory.includes('class="case-capability">' + names[i] + '</span>'));
+    for (const html of [home, directory, detail]) {
+      assert.ok(html.includes('href="' + item.route + '"'), item.id);
+    }
+    for (const html of [home, directory]) {
+      assert.ok(html.includes('href="' + item.caseRoute + '"'), item.id);
+    }
+    assert.equal((detail.match(/<h1\b/g) || []).length, 1);
+    assert.ok(detail.includes('<h1>' + names[i] + '</h1>'));
+    assert.ok(detail.includes('href="./evidence/' + item.id + '/"'));
+    assert.ok(detail.includes('href="' + route + '"'));
+    assert.ok(detail.includes('href="' + apps[(i + 1) % apps.length].caseRoute + '"'));
+    assert.ok(home.includes('href="' + route + '">' + question));
+    const article = articleFor(topic);
+    assert.ok(article.includes(item.productTitle) && article.includes(item.caseRoute));
+    assert.ok(article.includes('<h2>' + question + '</h2>'));
+    assert.ok(!article.split('>')[0].includes('hidden'));
+    assert.equal((methodView(topic).match(/aria-current="page"/g) || []).length, 1);
+    assert.equal((methodView(topic).match(/tabindex="-1" hidden>/g) || []).length, 3);
+  }
+});
+
+test('四张首页卡片各有一张图、一句体验文案和两个独立入口，首页不加载播放器', () => {
+  const home = appLauncher();
+  assert.match(home, /class="work-grid" data-collection="apps"/);
+  assert.doesNotMatch(home, /<audio|<button|data-episode|feature-episode|topic-open|player-cover|\/ai-sources\/topic/);
+  for (const { id, route, caseRoute, productTitle, invitation } of apps) {
+    const card = home.split('data-app="' + id + '"')[1].split('</article>')[0];
+    assert.ok(card.includes('<div class="tile-image">' + cover(id, 'tile') + '</div>'));
+    assert.ok(card.includes('<h2><a class="text-link app-open" href="' + route + '" aria-label="打开应用，' + productTitle + '">' + productTitle));
+    assert.ok(card.includes('class="text-link case-open" href="' + caseRoute + '" aria-label="查看案例，' + productTitle + '"'));
+    assert.equal((card.match(/<a\b/g) || []).length, 2);
+    assert.match(invitation, /^[^。！？\r\n]+[。！？]$/);
+    assert.equal((card.match(/<p>/g) || []).length, 1);
+    assert.ok(card.includes('<p>' + esc(invitation) + '</p>'));
+  }
+});
+
+test('页面中的站内链接均可直接访问，流程和章节的辅助阅读标签指向本页唯一元素', () => {
+  const pages = [appLauncher(), projectsView(), ...methods.map(([topic]) => methodView(topic))];
+  for (const app of apps) {
+    for (const { key } of architectureFor(app).paths) pages.push(projectsView(app.id, key));
+  }
+  for (const html of pages) {
+    const targets = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(new Set(targets).size, targets.length);
+    for (const [, label] of html.matchAll(/aria-(?:labelledby|controls)="([^"]+)"/g)) {
+      for (const target of label.split(/\s+/)) assert.ok(targets.includes(target), target);
+    }
+    for (const [, href] of html.matchAll(/href="(#\/[^"]*)"/g)) {
+      assert.equal(fallback(href.replaceAll('&amp;', '&')), null, href);
+    }
+  }
+});
+
+test('课程保留独立入口和实验文案，应用、案例、方法和播客中都没有课程入口', () => {
+  assert.equal(course.id, 'builder');
+  assert.equal(course.route, '#/course');
+  assert.equal(course.productTitle, productNames.builder);
+  assert.ok(course.description && course.context && course.caseStudy.decision);
+  assert.equal(course.caseRoute, undefined);
+  assert.equal(projectsView(course.id), null);
+  assert.equal(projectsView('course'), null);
+  const { before, after, replays } = replay();
+  for (const value of [before, after, replays]) assert.ok(course.caseStudy.result.includes(String(value)));
+  for (const html of [appLauncher(), projectsView(), methodView(), ...apps.map(({ id }) => projectsView(id))]) {
+    assert.doesNotMatch(html, /builder|#\/course|课程|实验课|随堂题|听课|订阅课|学习进度/i);
+    assert.ok(!html.includes(course.productTitle));
+  }
+});
+
+test('课程旧书签只迁移合法的课号与标签，旧案例和方法回到各自的目录', () => {
+  const old = '#/apps/' + course.id;
+  assert.equal(fallback(old), course.route);
+  assert.equal(fallback(old + '?day=09&tab=quiz&note=private'), '#/course?day=09&tab=quiz');
+  assert.equal(fallback(old + '?day=00&tab=quiz'), '#/course?day=00');
+  assert.equal(fallback(old + '?day=10&tab=notes'), '#/course?day=10&tab=notes');
+  assert.equal(fallback(old + '?day=1&tab=exercise'), '#/course?day=1&tab=exercise');
+  for (const day of ['-1', '11', '001', '1.5', '2%26note%3Dx']) {
+    assert.equal(fallback(old + '?day=' + day + '&tab=unknown'), '#/course');
+  }
+  assert.equal(fallback('#/projects/' + course.id + '?view=architecture'), '#/projects');
+  assert.equal(fallback('#/method?topic=' + course.id), '#/method');
+});
+
+test('旧书签与课程共用相同的选课结果，地址不携带笔记内容', () => {
+  const days = new Set(['-1', '11', '', 'other', '1.0', '01\n', '0&note=x']);
+  for (let day = 0; day <= 10; day++) days.add(String(day)).add(String(day).padStart(2, '0'));
+  for (const day of days) {
+    for (const tab of ['lab', 'exercise', 'notes', 'quiz', '', 'invalid', 'notes&private=1']) {
+      const query = new URLSearchParams({ day, tab, note: 'private' });
+      const result = directoryFallback(['apps', course.id], query);
+      assert.doesNotMatch(result, /private|note=/);
+      assert.deepEqual(readRoute(new URLSearchParams(result.split('?')[1])), readRoute(query));
+    }
+  }
+});
+
+test('下架链接、无效参数和多余路径回到目录，合法深链交给应用本身', () => {
+  for (const id of ['retired', 'constructor', '__proto__', 'missing']) {
+    assert.equal(projectsView(id), null);
+    assert.equal(fallback('#/apps/' + id + '?private=1'), '#/');
+    assert.equal(fallback('#/projects/' + id + '?view=architecture'), '#/projects');
+    assert.equal(fallback('#/apps/voice?scenario=' + id + '&mode=text'), '#/');
+    assert.equal(fallback('#/method?topic=' + id), '#/method');
+    assert.equal(methodView(id), methodView('bank'));
+  }
+  assert.equal(fallback('#/apps?group=old'), '#/');
+  assert.equal(fallback('#/projects?group=old'), '#/projects');
+  assert.equal(fallback('#/apps/voice?scenario='), '#/');
+  assert.equal(fallback('#/method?topic=voice'), '#/method');
+  assert.equal(fallback('#/apps/bank/missing'), '#/');
+  assert.equal(fallback('#/projects/ai-sources/missing'), '#/projects');
+  for (const app of apps) {
+    assert.equal(fallback(app.route), null);
+    assert.equal(fallback(app.caseRoute + '?view=architecture'), null);
+  }
+  for (const route of ['#/', '#/apps', '#/projects', '#/contact', '#/course', '#/course?day=09&tab=quiz',
+    '#/apps/voice?scenario=football', '#/apps/ai-sources/topic', '#/apps/ai-sources/daily/2026-12-15',
+    '#/apps/companion?flow=motion', ...methods.map(m => m[2])]) {
+    assert.equal(fallback(route), null, route);
+  }
+});
+
+test('对话式银行区分查询和转账，说明拒绝越权、取消操作和模拟范围', () => {
+  const detail = projectsView('bank');
+  const method = articleFor('bank');
+  assert.ok(detail.includes('虚构银行'));
+  for (const phrase of ['岚湾银行', '样例账单', '查询余额', '优惠活动', '卡片', '收款人', '付款卡', '金额', '越权', '拒绝', '不涉及真实资金', '模拟验证结果']) {
+    assert.ok(detail.includes(phrase), phrase);
+  }
+  assert.match(method, /取消后.*余额和账单/);
+  assert.match(method, /没有代为确认或查看他人账户的权限/);
+  assert.ok(method.includes('#/projects/bank?view=architecture&amp;flow=transfer'));
+  assert.doesNotMatch(detail + method, /成功率|准确率|转化率|[0-9]%|平均耗时|毫秒/);
+});
+
+test('按银行案例原文逐句操作，核对页面保留修改后的金额，取消后账本不变', async () => {
+  const demo = controller();
+  const view = () => renderApp(demo.a, demo.ui);
+  const ledger = structuredClone(demo.a.ledger);
+  const proof = projectsView('bank').split('class="case-proof"')[1].split('</section>')[0];
+  const steps = [...proof.matchAll(/「([^」]+)」/g)].map(match => match[1]);
+  assert.ok(view().includes(steps.shift()));
+  const cancel = steps.pop();
+  const kinds = [];
+  for (const text of steps) {
+    await demo.ask(text);
+    kinds.push(demo.a.messages.at(-1).kind);
+  }
+  assert.deepEqual(kinds, ['bills', 'detail', 'offers', 'balance', 'draft', 'draft']);
+  assert.ok(view().includes(cancel) && view().includes('核对信息'));
+  demo.dispatch('review', demo.a.context.draft.nonce);
+  assert.equal(demo.a.dialog.draft.amount, 2000);
+  assert.equal(demo.a.dialog.draft.contact, '林晓');
+  assert.ok(view().includes('确认办理'));
+  demo.dispatch('cancel');
+  assert.deepEqual(demo.a.ledger, ledger);
+  demo.close();
+});
+
+test('AI播客案例保留试听、主题生成和晨报来源', () => {
+  assert.match(articleFor('sources'), /#\/projects\/ai-sources\?view=sources/);
+  const detail = projectsView('ai-sources');
+  assert.match(detail, /id="episode-record"/);
+  assert.match(detail, /data-episode-toggle/);
+  assert.match(detail, /href="#\/apps\/ai-sources\/topic"/);
+  assert.match(detail, /href="#\/apps\/ai-sources\/daily\/2026-12-15"/);
+});
+
+test('小关案例区分语音面试与本地动作，注明单次音轨测试的边界', async () => {
+  const item = companionProject;
+  assert.equal(item.access, 'companion');
+  const detail = projectsView(item.id);
+  const method = articleFor(item.id);
+  assert.match(projectsView(), /access-companion/);
+  assert.match(detail, /模拟面试[\s\S]*先打字[\s\S]*不用开麦[\s\S]*中途插话[\s\S]*用户访谈/);
+  for (const label of ['眨眼', '点头', '笑一笑', '摇头', '靠近一点']) {
+    assert.ok(detail.includes('「' + label + '」'));
+  }
+  assert.match(detail, /不需要连接语音服务/);
+  const record = JSON.parse(await readFile('public/evidence/companion/observations.json', 'utf8'));
+  assert.ok(item.caseStudy.result.includes(record.interrupt.stopMs + ' 毫秒'));
+  assert.match(item.caseStudy.result, /一次通话测试.*音轨.*扬声器延迟/);
+  assert.match(method, /流畅度.*同步性/);
+  assert.ok(method.includes('href="' + item.route + '"'));
+  assert.ok(method.includes('href="' + item.caseRoute + '"'));
+});
+
+for (const { id, caseRoute, productTitle } of apps) {
+  test(productTitle + '的验证记录与案例双向对应，作品名称一致', async () => {
+    const html = await readFile('evidence/' + id + '/index.html', 'utf8');
+    assert.ok(html.includes(caseRoute), id);
+    assert.ok(html.includes(' · ' + productTitle + '</span>'), id);
+    assert.ok(html.includes(' · ' + productTitle + ' · 冯良泽</title>'), id);
+  });
+}
+
+test('首页、目录和详情沿用同一幅封面，四幅 WebP 均可读取且不重复', async () => {
+  const home = appLauncher();
+  const directory = projectsView();
+  const fingerprints = new Set();
+  let total = 0;
   for (const { id } of apps) {
     for (const html of [home, directory, projectsView(id)]) {
       assert.equal(html.split('data-scene="' + id + '"').length, 2, id);
-      assert.doesNotMatch(cover(id), /<(?:a |button|input|select)|tabindex/);
-      assert.match(cover(id), /aria-hidden="true"/);
     }
-  }
-  assert.equal(COMPANION_ACTIONS.length, 6);
-  const fingerprints = new Set();
-  const galleryIds = apps.map(({ id }) => id);
-  for (const id of [...galleryIds, ...COMPANION_ACTIONS.map(action => action.id)]) {
+    const art = cover(id);
+    assert.doesNotMatch(art, /<(?:a |button|input|select)|tabindex/);
+    assert.match(art, /aria-hidden="true"/);
+    assert.ok(art.includes('gallery/' + id + '.webp'));
     const bytes = await readFile('public/assets/gallery/' + id + '.webp');
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     assert.equal(bytes.readUInt32LE(4) + 8, bytes.byteLength, id);
-    assert.ok(bytes.byteLength < 160_000, id);
-    fingerprints.add(bytes.subarray(12, 280).toString('hex'));
+    fingerprints.add(createHash('sha256').update(bytes).digest('hex'));
+    total += bytes.byteLength;
   }
-  assert.equal(fingerprints.size, galleryIds.length + COMPANION_ACTIONS.length);
+  assert.equal(fingerprints.size, apps.length);
+  assert.ok(total < 1024 * 1024, '四张首页主图合计 ' + total + ' 字节');
 });
 
-test('封面情境能在对应的应用里复现，分享文案不再将样例行业当作分类', async () => {
-  const carrier = cover('carrier');
-  const question = carrier.match(/class="scene-prompt">([^<]+)</)[1];
-  assert.equal(submitTextTurn('carrier', startTextDemo('carrier'), question).id, 'carrier.broadband_offline');
-  assert.match(cover('football'), /class="play-routes"/);
-  assert.match(cover('companion'), /gallery\/heart\.webp.+比个心/);
-  const head = (await readFile('index.html','utf8')).split('</head>')[0];
-  assert.doesNotMatch(head, /对话与内容|相机租赁|gallery1/);
-  assert.match(head, /portfolio-share\.jpg\?v=studio2/);
-});
-
-test('三个客服原型的封面使用实际规则、订单改期失败结果和初始评测分数', () => {
-  assert.ok(cover('knowledge').includes('至少提前 ' + policy.cutoffHours + ' 小时'));
-  assert.equal(queryKnowledge(`提前 ${policy.cutoffHours-1} 小时能免费改期吗？`).outcome,'handoff');
-  assert.equal(queryKnowledge(`提前 ${policy.cutoffHours} 小时能免费改期吗？`).outcome,'answer');
-  const request = requests.find(r => r.id === '6102');
-  const failed = advance(begin(request),'race');
-  assert.equal(check(failed), 'out');
-  assert.equal(failed.booking.pickup, request.pickup);
-  const days = [...cover('reschedule').matchAll(/<b>(\d+)<small>日/g)].map(m => Number(m[1]));
-  assert.deepEqual(days, [request.pickup, request.options[0]].map(t => Math.floor(t / 24)));
-  assert.match(cover('reschedule'), /原预约.*想改到.*缺货/s);
-  const report = evaluate(samples.map(row => row.b),80);
-  assert.equal(report.blockers.length,1);
-  const preview = cover('evaluation');
-  assert.match(preview,/高风险/);
-  const rates = [...preview.matchAll(/<strong>(\d+)%/g)].map(m => Number(m[1]));
-  assert.deepEqual(rates, [report.aCount, report.bCount].map(count => count * 100 / samples.length));
+test('分享图使用当前文件版本', async () => {
+  const head = (await readFile('index.html', 'utf8')).split('</head>')[0];
+  const shareCard = await readFile('public/assets/portfolio-share.jpg');
+  const version = createHash('sha256').update(shareCard).digest('hex').slice(0, 8);
+  assert.ok(head.includes('portfolio-share.jpg?v=' + version));
 });
 
 test('独立播放器跨站访问简历另开窗口，本页下载链接保留用户文件名', async () => {
@@ -206,85 +278,17 @@ test('独立播放器跨站访问简历另开窗口，本页下载链接保留�
   const external = header('apps', 'https://flappylz.github.io/ai-portfolio/');
   assert.match(external, /target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(resumeLink(), /target=/);
-  for (const view of [external, header('apps'), resumeLink()]) {
+  const pdf = await readFile('public/resume/fengliangze-ai-product-manager.pdf');
+  const version = createHash('sha256').update(pdf).digest('hex').slice(0, 8);
+  const href = 'resume/fengliangze-ai-product-manager.pdf?v=' + version;
+  for (const [view, prefix] of [
+    [external, 'https://flappylz.github.io/ai-portfolio/'],
+    [header('apps'), ''],
+    [header('projects', '../../'), '../../'],
+    [resumeLink(), './'],
+    [resumeLink(true), './'],
+  ]) {
     assert.match(view, /download="冯良泽-AI应用产品经理-简历\.pdf"/);
-    assert.match(view, /resume\/fengliangze-ai-product-manager\.pdf\?v=34025c74/);
-  }
-});
-
-test('方法页的来源入口可直达案例制作记录，首屏试听与打开应用独立', () => {
-  assert.match(methodView('sources'), /#\/projects\/ai-sources\?view=sources/);
-  assert.match(projectsView('ai-sources'), /id="episode-record"/);
-  const home = appLauncher();
-  assert.match(home, /aria-label="打开应用，点题播客"/);
-  assert.match(home, /data-episode-toggle aria-label="[^"]*试听"/);
-  assert.equal((home.match(/data-episode-toggle/g) || []).length, 1);
-});
-
-test('小满只在切换动作时更新图片，字幕或描述刷新不重复设置同一张图', () => {
-  const attributes = new Map([['src', './heart.webp'], ['alt', '比心']]);
-  const changes = [];
-  const image = {
-    src: 'https://example.org/portfolio/heart.webp',
-    getAttribute: key => attributes.get(key) ?? null,
-    setAttribute(key, value) {
-      changes.push([key, value]);
-      attributes.set(key, value);
-    }
-  };
-  function render(src, alt) {
-    const next = { src, alt, getAttribute(key) { return this[key]; } };
-    syncImage(image, next);
-  }
-  render('./heart.webp', '比心');
-  assert.deepEqual(changes, []);
-  render('./heart.webp', '小满比心');
-  render('./wave.webp', '小满挥手');
-  render('./wave.webp', '小满挥手');
-  assert.deepEqual(changes, [['alt', '小满比心'], ['src', './wave.webp'], ['alt', '小满挥手']]);
-});
-
-test('卡片文案在指定位置换行，两句都完整保留在同一张卡片内', () => {
-  const home = appLauncher();
-  for (const { id, invitation } of apps) {
-    const card = home.split(`data-app="${id}"`)[1].split('</article>')[0];
-    const phrases = invitation.split('\n');
-    assert.equal(phrases.length, 2, id);
-    assert.ok(phrases.every(phrase => phrase.trim()), id);
-    assert.ok(card.includes(`<p><span>${esc(phrases[0])}</span><span>${esc(phrases[1])}</span></p>`), id);
-  }
-});
-
-test('每个作品在应用、案例和验证页中有同一个独立名称，业务路由沿用原 ID', async () => {
-  const home = appLauncher();
-  const cases = projectsView();
-  const names = Object.values(productNames);
-  assert.equal(names.length, apps.length);
-  assert.equal(new Set(names).size, names.length);
-  for (const item of apps) {
-    const name = productNames[item.id];
-    assert.equal(item.productTitle, name);
-    assert.ok(home.includes(`aria-label="打开应用，${name}"`), item.id);
-    assert.ok(cases.includes(`class="case-capability">${name}</span>`), item.id);
-    assert.equal(item.caseRoute, '#/projects/' + item.id);
-    assert.ok(projectsView(item.id).includes(`<h1>${name}</h1>`), item.id);
-    const evidence = await readFile(`evidence/${item.id}/index.html`, 'utf8');
-    assert.ok(evidence.includes(` · ${name}</span>`), item.id);
-    assert.ok(evidence.includes(` · ${name} · 冯良泽</title>`), item.id);
-  }
-  for (const scenario of voiceScenarios) {
-    assert.equal(scenario.title, productNames[scenario.id]);
-  }
-});
-
-test('三个原型之间切换时，菜单名称与标题、当前路径一一对应', () => {
-  for (const item of rentals) {
-    const page = rentalView(item, '');
-    const menu = page.match(/<nav class="lab-nav[^>]*>(.*?)<\/nav>/s)?.[1];
-    assert.ok(menu);
-    for (const peer of rentals) {
-      const active = item === peer ? ' aria-current="page"' : '';
-      assert.ok(menu.includes(`<a href="${peer.route}"${active}>${productNames[peer.id]}</a>`));
-    }
+    assert.ok(view.includes('href="' + prefix + href + '"'));
   }
 });

@@ -1,9 +1,10 @@
 import { podcastName } from '../data/product-names.js';
+import { icon } from '../icons.js';
 import './player.css';
 import { followCaptions } from './follow.js';
 import { demoReturn, linkArchitecture } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
-import { catalogue, currentIndex, estimateLines, fileUrl, lessonNumber, selection } from './catalog.js';
+import { catalogue, currentIndex, estimateLines, fileUrl, selection } from './catalog.js';
 import { captionRows, editionView, notesView, playerView } from './view.js';
 import { mountTopic } from './topic.js';
 
@@ -64,11 +65,10 @@ function bindNotes(body, url, signal, data) {
   };
 }
 
-function bindPlayer(container, model, next, signal) {
-  const { course, data, library, index } = model;
+function bindPlayer(container, model, signal) {
+  const { data } = model;
   let lines = model.lines;
   const query = selector => container.querySelector(selector);
-  const audio = query('audio');
   const captions = query('#caption-lines');
   const captionSection = query('.caption-section');
   const tracking = followCaptions(captions, query('[data-follow-line]'));
@@ -83,8 +83,7 @@ function bindPlayer(container, model, next, signal) {
   const forward = query('[data-skip="1"]');
   const indexToggle = query('[data-index-toggle]');
   const chapterList = query('#track-chapters');
-  const chapters = course ? [] : data?.chapters ?? [];
-  const nextLesson = library?.lessons[index + 1];
+  const chapters = data?.chapters ?? [];
   let selectedChapter = -1;
   let currentLine = -1;
   let position = 0;
@@ -121,17 +120,15 @@ function bindPlayer(container, model, next, signal) {
       highlight(chapterButtons, selectedChapter, chapter);
       selectedChapter = chapter;
     }
-    if (previous) previous.disabled = course ? !index : chapter < 1;
-    if (forward) forward.disabled = course ? !nextLesson : chapter + 1 >= chapters.length;
+    if (previous) previous.disabled = chapter < 1;
+    if (forward) forward.disabled = chapter + 1 >= chapters.length;
     const line = currentIndex(lines, time);
     if (currentLine !== line) {
       highlight(lineButtons, currentLine, line);
       currentLine = line;
     }
   }
-  const player = attachTransport(container, sync, () => {
-    if (course && nextLesson) next(index + 1, true);
-  });
+  const player = attachTransport(container, sync);
   controls();
   function playAt(seconds) {
     player.play(+seconds);
@@ -147,8 +144,8 @@ function bindPlayer(container, model, next, signal) {
   query('[data-seek]').addEventListener('input', tracking.resume);
   container.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', tracking.resume));
   function step(by) {
-    if (course) next(index + by, !audio.paused);
-    else playAt(chapters[selectedChapter + by].start_seconds);
+    const chapter = chapters[selectedChapter + by];
+    if (chapter) playAt(chapter.start_seconds);
   }
   if (previous) previous.onclick = () => step(-1);
   if (forward) forward.onclick = () => step(1);
@@ -196,7 +193,6 @@ function bindPlayer(container, model, next, signal) {
   }
   if (retryScript) retryScript.onclick = loadScript;
   chapterButtons.forEach((button, i) => button.onclick = () => playAt(chapters[i].start_seconds));
-  keepVisible(query('[data-lesson][aria-current]'), true);
   if (new URLSearchParams(location.hash.split('?')[1]).get('view') === 'transcript') {
     collapsed = false;
     controls();
@@ -214,38 +210,26 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   let library;
   let controller;
   let active;
-  let follow = '';
-  let current = '';
-  let daily = 'daily';
-  let lesson = 'course';
   let studio = {};
   host.innerHTML = `${demoReturn('ai-sources', podcastName, base)}
     <header class="listen-heading">
       <h1 class="portfolio-page-title">${podcastName}</h1>
       <nav class="listen-switch" aria-label="收听内容">
-        <a data-mode="daily" href="${prefix}daily">每日晨报</a>
-        <a data-mode="course" href="${prefix}course">AI 课程</a>
-        <a data-mode="topic" href="${prefix}topic">主题播客</a>
+        <a data-mode="daily" href="${prefix}daily">${icon('wave', 19)}每日晨报</a>
+        <a data-mode="topic" href="${prefix}topic">${icon('mic', 19)}主题播客</a>
       </nav>
       <div class="edition-picker"></div>
     </header><div data-player-body></div>`;
   const body = host.querySelector('[data-player-body]');
   const picker = host.querySelector('.edition-picker');
   const dailyTab = host.querySelector('[data-mode="daily"]');
-  const courseTab = host.querySelector('[data-mode="course"]');
   const topicTab = host.querySelector('[data-mode="topic"]');
-  // The shorthand routes (daily, course) and their dated/numbered links
-  // represent the same recording. A click on the active tab must not restart it.
+  // The active tab can also have a dated URL. Keep the current recording playing.
   function keepPlaying(event) {
     if (active && event.currentTarget.hasAttribute('aria-current') &&
         !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.preventDefault();
   }
-  dailyTab.onclick = courseTab.onclick = topicTab.onclick = keepPlaying;
-  function next(index, autoplay) {
-    const href = prefix + 'course/' + lessonNumber(index);
-    follow = autoplay ? href : '';
-    location.hash = href;
-  }
+  dailyTab.onclick = topicTab.onclick = keepPlaying;
   function stop() {
     controller?.abort();
     active?.destroy();
@@ -256,42 +240,43 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     stop();
     controller = new AbortController();
     const { signal } = controller;
-    const autoplay = !!follow && follow === location.hash;
-    follow = '';
-    const isCourse = route.split('/')[0] === 'course';
     const isTopic = route === 'topic';
+    // Replace retired bookmarks in place, including any stale query parameters.
+    if (route && !isTopic && !/^daily(?:\/|$)/.test(route)) {
+      route = 'daily';
+      window.history?.replaceState(window.history.state, '', prefix + route);
+    }
     if (!base) linkArchitecture(host, 'ai-sources', isTopic ? 'topic' : 'daily');
-    for (const [element, on] of [[dailyTab, !isCourse && !isTopic], [courseTab, isCourse], [topicTab, isTopic]]) {
+    for (const [element, on] of [[dailyTab, !isTopic], [topicTab, isTopic]]) {
       if (on) element.setAttribute('aria-current', 'page');
       else element.removeAttribute('aria-current');
     }
     picker.replaceChildren();
-    current = route;
-    if (!autoplay) window.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (isTopic) {
       active = mountTopic(body, origin, studio, bindPlayer);
       return;
     }
-    const loading = isCourse ? '正在加载课程…' : '正在加载晨报…';
-    body.innerHTML = `<div class="player-message loading" role="status"><span>${loading}</span></div>`;
+    body.innerHTML = `<div class="player-message loading" role="status"><span>正在加载晨报…</span></div>`;
     try {
       if (!library) {
         const data = await read(origin + '/api/overview', signal);
         if (signal.aborted) return;
         library = catalogue(data);
       }
-      const choice = selection(route, library);
-      const { date, index } = choice;
-      const course = choice.kind === 'course';
-      const data = choice.item || await read(origin + '/digest/' + date + '/overview.json', signal);
+      const { date, item } = selection(route, library);
+      const data = item || await read(origin + '/digest/' + date + '/overview.json', signal);
       if (signal.aborted) return;
       if (date && data.week !== date) throw new Error();
       const url = path => fileUrl(path, origin);
-      const urls = { audio: url(data.audio || data.podcast), script: url(data.script),
-        notes: url(data.summary || data.digest), deck: url(data.deck), pdf: url(data.pdf) };
+      const urls = {
+        audio: url(data.podcast) || url(data.audio), script: url(data.script),
+        notes: url(data.digest) || url(data.summary), deck: url(data.deck), pdf: url(data.pdf),
+      };
       // A private audition is supplied only by the local editorial server.
       if (data.local_review && location.origin === origin) {
         for (const [kind, path] of Object.entries({ audio: data.podcast, script: data.script })) {
+          if (typeof path !== 'string' || !path) continue;
           const local = new URL(path, origin);
           if (local.origin === origin) urls[kind] = local.href;
         }
@@ -299,33 +284,27 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       }
       const duration = Number(data.audio_duration || data.duration);
       if (!urls.audio || !Number.isFinite(duration) || duration <= 0) throw new Error();
-      if (!course && (!Array.isArray(data.items) || !Array.isArray(data.chapters))) throw new Error();
+      if (!Array.isArray(data.items) || !Array.isArray(data.chapters)) throw new Error();
       const lines = Array.isArray(data.transcript) ? data.transcript : [];
       const topic = data.transcript_timing === 'measured_turns' ? data.chapters?.[0]?.title : '';
-      const model = { library, data, course, lines, index, prefix, duration, urls, topic };
+      const model = { data, lines, duration, urls, topic };
       body.innerHTML = playerView(model);
-      picker.innerHTML = editionView(model);
-      if (course) lesson = 'course/' + lessonNumber(index);
-      else daily = 'daily/' + data.week;
-      dailyTab.href = prefix + daily;
-      courseTab.href = prefix + lesson;
+      picker.innerHTML = editionView({ data, library });
+      dailyTab.href = prefix + 'daily/' + data.week;
       const edition = picker.querySelector('select');
-      edition.onchange = () => { location.hash = prefix + (course ? 'course/' : 'daily/') + edition.value; };
-      active = bindPlayer(body, model, next, signal);
-      const currentLesson = body.querySelector('[data-lesson][aria-current]');
-      if (currentLesson) currentLesson.onclick = keepPlaying;
-      if (autoplay) void active.play();
-      bindNotes(body, urls.notes, signal, data);
+      edition.onchange = () => { location.hash = prefix + 'daily/' + edition.value; };
+      active = bindPlayer(body, model, signal);
+      if (urls.notes) bindNotes(body, urls.notes, signal, data);
       await active.loadScript();
     } catch (error) {
       if (signal.aborted) return;
       picker.replaceChildren();
-      const message = /^(没有找到|这节课)/.test(error.message) ? error.message : '暂时打不开节目，请检查网络后重试。';
+      const message = error.message === '没有找到这期节目。' ? error.message : '暂时打不开节目，请检查网络后重试。';
       const latest = route && route !== 'daily' ? `<a class="text-link" href="${prefix}daily">查看最新一期 →</a>` : '';
       body.innerHTML = `<div class="player-message"><p role="alert">${e(message)}</p>
         <div><button type="button" class="button primary">重试</button>
         ${latest}</div></div>`;
-      body.querySelector('button').onclick = () => { library = null; select(current); };
+      body.querySelector('button').onclick = () => { library = null; select(route); };
     }
   }
   return { select, destroy() { stop(); studio = {}; } };

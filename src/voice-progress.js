@@ -17,14 +17,5 @@ export function nextVoiceStep(scenario, current, event) {
     if (current === 4 && replied) return 5;
   }
 
-  if (scenario === 'carrier') {
-    if (event.type === 'handoff' || (event.type === 'ended' && current > 0)) return 5;
-    if (current === 5) return current;
-    // A follow-up reopens intent detection. The greeting alone isn't an answer.
-    if (event.type === 'final_transcript' && hasText && (!event.role || event.role === 'user')) return 2;
-    if (event.type === 'knowledge_hit') return Math.max(current, 3);
-    if (current >= 2 && replied) return 4;
-  }
-
   return current;
 }

@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-20",
+  "scenario": "builder",
+  "scope": "第 9 课为本地模拟提交，第 1 课回放历史记录。验证时没有调用在线模型或写入真实任务库。",
+  "tasks": {
+    "initial": {
+      "items": [
+        {
+          "id": 1,
+          "key": "K1",
+          "title": "比较缓存前缀"
+        }
+      ],
+      "status": "created"
+    },
+    "retry": {
+      "items": [
+        {
+          "id": 1,
+          "key": "K1",
+          "title": "比较缓存前缀"
+        }
+      ],
+      "status": "replayed"
+    },
+    "conflict": {
+      "items": [
+        {
+          "id": 1,
+          "key": "K1",
+          "title": "比较缓存前缀"
+        }
+      ],
+      "status": "conflict"
+    },
+    "created": {
+      "items": [
+        {
+          "id": 1,
+          "key": "K1",
+          "title": "比较缓存前缀"
+        },
+        {
+          "id": 2,
+          "key": "K2",
+          "title": "比较缓存前缀"
+        }
+      ],
+      "status": "created"
+    },
+    "batch": {
+      "before": 15,
+      "after": 10,
+      "replays": 5
+    }
+  },
+  "cache": {
+    "model": "GPT-5.4 nano",
+    "observations": [
+      {
+        "input": 3326,
+        "cached": 0,
+        "output": 6,
+        "usd": 0.0006727
+      },
+      {
+        "input": 3326,
+        "cached": 2816,
+        "output": 6,
+        "usd": 0.00016582
+      },
+      {
+        "input": 3326,
+        "cached": 0,
+        "output": 6,
+        "usd": 0.0006727
+      }
+    ]
+  }
+}

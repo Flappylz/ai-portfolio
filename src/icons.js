@@ -1,6 +1,5 @@
-// A single stroke weight and view box keeps actions legible across the seven demos.
+// A single stroke weight and view box keeps actions legible across the demos.
 const paths = {
-  warning: 'M10.2 4.4a2.1 2.1 0 0 1 3.6 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.8-2.6Z M12 9v5 M12 17h.01',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   back: 'M20 12H4m7 7-7-7 7-7',
   up: 'M12 20V4m-7 7 7-7 7 7',
@@ -30,5 +29,5 @@ export function icon(name, size = 18) {
 }
 
 export function mark() {
-  return '<svg class="brand-mark" width="34" height="34" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M9 10 35 2l-3.4 9.6-25.9 8L9 10Zm-4.1 12 20-6.2-2.7 8-11.1 3.5-1.5 4.4L1 34.5 4.9 22Z"/></svg>';
+  return '<svg class="brand-mark" width="34" height="34" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path fill="#2857ed" d="M1 13 35 2 23 34 15 22 10 28 10 19Z"/><path fill="#152d68" d="M10 19 35 2 15 22 10 28Z"/><path fill="#52bcca" d="M1 13 35 2 10 19Z"/><path fill="#ff8154" d="M15 22 23 34 11 30Z"/></svg>';
 }

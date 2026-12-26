@@ -9,11 +9,11 @@ export function watchNavigation(app) {
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
     const listing = link.closest('[data-collection]');
     if (listing) {
-      const { collection, group } = listing.dataset;
-      remembered.set(collection, { group, hash: location.hash || '#/', target: link.getAttribute('href'), top: scrollY });
+      const { collection } = listing.dataset;
+      remembered.set(collection, { hash: location.hash || '#/', target: link.getAttribute('href'), top: scrollY });
     }
     if (link.dataset.collectionBack) returning = link.dataset.collectionBack;
-    if (link.closest('.site-nav,.brand,.footer-brand,.footer-links,.collection-all')) {
+    if (link.closest('.site-nav,.brand,.footer-brand,.footer-links')) {
       remembered.clear();
       returning = null;
     }
@@ -33,10 +33,7 @@ export function watchNavigation(app) {
 }
 
 export function backTo(view) {
-  const item = remembered.get(view);
-  const fallback = view === 'apps' ? ['#/', '全部应用'] : ['#/projects', '全部案例'];
-  if (!item?.group) return fallback;
-  return ['#/' + view + '?group=' + item.group, view === 'apps' ? '应用列表' : '案例列表'];
+  return view === 'apps' ? ['#/', '全部应用'] : ['#/projects', '全部案例'];
 }
 
 export function restoreCollection(root) {
@@ -44,7 +41,7 @@ export function restoreCollection(root) {
   if (!listing) return;
   const key = listing.dataset.collection;
   const item = remembered.get(key);
-  if (key !== returning || !item || item.group !== listing.dataset.group) return;
+  if (key !== returning || !item) return;
   returning = null;
   const origin = [...listing.querySelectorAll('a')].find(link => link.getAttribute('href') === item.target);
   if (!origin) return;

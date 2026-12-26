@@ -1,6 +1,6 @@
 import { icon } from '../icons.js';
 import { escape as e, transport } from './transport.js';
-import { captions } from './view.js';
+import { captions, studioCover } from './view.js';
 import { cleanTopic, requestPodcast, topicProblem, voices, PodcastError } from './topic-api.js';
 
 const suggestions = ['AI 会让人变懒吗？', '为什么音乐能唤起回忆？'];
@@ -19,8 +19,11 @@ const progressText = {
 function editor() {
   return `<form data-topic-form novalidate autocomplete="off">
     <section class="current-track topic-intro">
-      <h2 class="track-title">今天想聊什么？</h2>
-      <p>写下一个问题，听两位 AI 主播聊一聊。</p>
+      ${studioCover}
+      <div class="track-copy">
+        <h2 class="track-title">今天想聊什么？</h2>
+        <p>写下一个问题，选好声音，听两位 AI 主播聊一聊。</p>
+      </div>
     </section>
     <div class="listening-layout">
       <div>
@@ -43,7 +46,7 @@ function editor() {
           <legend>选择主播声音</legend>
           ${Object.entries(voices).map(([key, name]) => `<div class="topic-voice">
             <label><input type="radio" name="voice" value="${key}"${key === 'casual' ? ' checked' : ''}>${name}</label>
-            <button class="text-link" type="button" data-preview="${key}" aria-label="试听${name}">${previewLabel}</button>
+            <button class="text-link" type="button" data-preview="${key}" aria-pressed="false" aria-label="试听${name}">${previewLabel}</button>
           </div>`).join('')}
         </fieldset>
         <p class="topic-error" data-preview-error role="status"></p>
@@ -63,19 +66,23 @@ function editor() {
 function episodeView({ title, voice, duration, lines }, url) {
   const file = title.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '').trim() || '主题播客';
   return `<section class="current-track" aria-label="当前节目">
-      <h2 class="track-title">${e(title)}</h2>
+      ${studioCover}
+      <div class="track-copy">
+        <p class="track-meta">主题播客 · ${voices[voice]}</p>
+        <h2 class="track-title">${e(title)}</h2>
+      </div>
       ${transport(url, title, duration)}
     </section>
     <div class="listening-layout">
       <section class="topic-actions">
-        <h2>${voices[voice]}</h2>
+        <h2>保存这期播客</h2>
         <p>AI 生成的内容可能有误，请核实重要信息。刷新页面或退出应用后，这期节目不会保留。想留着以后听，请先下载。</p>
         <div>
           <a class="button primary" data-topic-download href="${e(url)}" download="${e(file)}.mp3">${icon('download')}下载 MP3</a>
           <button type="button" class="button" data-topic-edit>${icon('refresh')}换个主题</button>
         </div>
       </section>
-      ${captions(lines, true, false, '', true)}
+      ${captions(lines, true, { showSpeaker: true })}
     </div>`;
 }
 
@@ -123,6 +130,7 @@ export function mountTopic(container, origin, studio, bindPlayer) {
     audio.removeAttribute('src');
     audio.load();
     button.innerHTML = previewLabel;
+    button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', '试听' + voices[voice]);
   }
   function selectVoice(voice) {
@@ -142,6 +150,7 @@ export function mountTopic(container, origin, studio, bindPlayer) {
     const audio = new Audio(origin + '/assets/podcast/' + voice + '.mp3');
     preview = { audio, button, voice };
     button.textContent = '停止';
+    button.setAttribute('aria-pressed', 'true');
     button.setAttribute('aria-label', '停止试听' + voices[voice]);
     audio.onended = stopPreview;
     function failed() {
@@ -168,7 +177,7 @@ export function mountTopic(container, origin, studio, bindPlayer) {
       const url = URL.createObjectURL(studio.episode.audio);
       const controller = new AbortController();
       result.innerHTML = episodeView(studio.episode, url);
-      const player = bindPlayer(result, studio.episode, null, controller.signal);
+      const player = bindPlayer(result, studio.episode, controller.signal);
       track = { player, url, controller };
       if (studio.position > 0 && studio.position < studio.episode.duration) player.seek(studio.position);
       query('[data-topic-edit]').onclick = () => {

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 174">
+<defs>
+ <g id="pine"><path d="M0 0L-11 26H-6L-15 43H0Z" fill="#178b86"/><path d="M0 0L11 26H6L15 43H0Z" fill="#164667"/><path d="M0 0L-11 26L0 21Z" fill="#45c4aa"/><path d="M0 0L11 26L0 21Z" fill="#197285"/></g>
+</defs>
+<path d="M409 45l10-20 23-8 22 10 8 22-9 21-23 9-23-11z" fill="#ffb25c"/><path d="M409 45l33-28-2 62-23-11z" fill="#ffcc76"/>
+<path d="M496 39l33-16 10 8 14-3 21 11zM194 42l37-17 15 12 18-1 10 6z" fill="#cde1e5"/>
+<path d="M45 157l86-47 40 17 76-63 59 51 64-31 31 17 81-44 101 96z" fill="#c5e2ed"/>
+<path d="M247 64l-19 62 78-11zm235-7l-19 66 117 27z" fill="#89b2db"/>
+<path d="M115 166L251 100l33 12 74-92 142 141z" fill="#6d9fec"/>
+<path d="M358 20l-25 94-49-2zm-107 80l8 47-144 19z" fill="#a6cffd"/>
+<path d="M358 20l-5 66 46 28-44 23 145 24z" fill="#2358ca"/>
+<path d="M353 86l5-66 57 57z" fill="#457ae4"/>
+<path d="M358 20l-52 64 30-11 9 8 13-21 18 11 17-4 19 8z" fill="#fff"/>
+<path d="M358 20v40l18 11 17-4 19 8z" fill="#d9e6ff"/>
+<path d="M218 156l103-56 36 24 36-25 49 12 76-38 78 83-171 18z" fill="#3cb4ab"/>
+<path d="M518 73l-45 66 88-24zm-197 27l24 54-127 2zm72-1l-41 38 67-1z" fill="#238791"/>
+<path d="M518 73l22 48 56 35z" fill="#165371"/>
+<path d="M0 165l142-31 60 8 146-11 122 6 132 27-111 8-252 1z" fill="#50c5dd"/>
+<path d="M0 165l142-31 60 8-66 18zm335-11l-73-13 133 3zm70 16l-218-8 133-8z" fill="#bee8ee"/>
+<path d="M447 143l-32 11 76-2 65-15 45 27-112 10-86-9-53-3z" fill="#144361"/>
+<use href="#pine" transform="translate(538 93) scale(1.5)"/><use href="#pine" transform="translate(564 91) scale(1.78)"/><use href="#pine" transform="translate(517 117) scale(.82)"/><use href="#pine" transform="translate(585 126) scale(.81)"/>
+<path d="M58 165l156-43 52 14-81 17-27 17z" fill="#147471"/>
+<path d="M58 165l156-43-60 29z" fill="#3dc499"/>
+<use href="#pine" transform="translate(158 91) scale(1.28)"/><use href="#pine" transform="translate(186 106) scale(.88)"/><use href="#pine" transform="translate(131 120) scale(.7)"/>
+<path d="M11 120C87 127 126 42 94 50S84 113 175 59" stroke="#748b9f" fill="none" stroke-dasharray="4 5" stroke-width="1.5"/>
+<g transform="translate(137 11) rotate(-14 41 27)"><path fill="#ff7440" d="M3 27L93 3 47 52 38 32Z"/><path fill="#e84926" d="M93 3L33 35 29 58 47 44Z"/><path fill="#ffac58" d="M93 3L33 35 3 27Z"/><path fill="#ff7837" d="M93 3L42 40 61 58Z"/></g>
+</svg>

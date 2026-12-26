@@ -1,11 +1,6 @@
-// Keep examples independent of the visitor's session. Use the same pure
-// functions as the demos for scoring, citations and order transitions.
 import { startTextDemo, submitTextTurn, reviseFootballAnswer } from '../text-demo.js';
-import { COMPANION_ACTIONS } from '../companion/sandbox.js';
-import { policy } from '../labs/policy.js';
-import { queryKnowledge, timingQuestion } from '../labs/knowledge-model.js';
-import { advance, begin, dateLabel, requests } from '../labs/reschedule-model.js';
-import { defaultThreshold, evaluate, samples } from '../labs/evaluation-model.js';
+import { astra, dialogueName, flash } from '../../runtime/agent/voice-profile.mjs';
+import { cash, commit, createLedger, searchRows, totals } from '../bank/ledger.js';
 import { episodeDate } from '../ai-sources-case.js';
 
 function podcast(item) {
@@ -40,35 +35,40 @@ function podcast(item) {
   };
 }
 
-function carrier(item) {
-  const fault = submitTextTurn(item.id, startTextDemo(item.id), '宽带断了');
-  const red = submitTextTurn(item.id, fault, '亮红灯');
+function bank(item) {
+  // Replay a fresh example using the same rules as the demo. Never open a saved account.
+  const ledger = createLedger();
+  const meals = searchRows(ledger, { period: 'week', category: '餐饮', flow: 'out' });
+  const transfer = { intent: 'transfer', contact: '林晓', card: 'daily', amount: 2000, revision: 0, nonce: 'example' };
+  const before = ledger.balances.daily;
+  const { receipt } = commit(ledger, transfer);
+  const duplicate = commit(ledger, transfer);
   return {
-    intro: '同一句「宽带断了」，语音通话要先把声音变成文字。打字体验直接在浏览器里判断下一步该问什么。',
+    intro: '岚湾银行先用本地规则识别意图。遇到没认出的说法，符合条件的短句可交给云端模型分类，模型没有记账权限。客服和账户页共用一份模拟账本。下面用初始样例演示，不会改动你的记录。',
     paths: [
       {
-        key: 'call', label: '语音通话',
+        key: 'query', label: '查询与追问',
         steps: [
-          ['建立语音连接', '开启麦克风后，服务端签发短期凭证。网页通过 LiveKit WebRTC 传输声音，云端助手进房间时同步合成开场白。'],
-          ['听清问题', '服务端用 Silero VAD 检测说话和停顿，默认由 Deepgram Nova-3 转写。用户插话时，助手可以停下播报。'],
-          ['匹配排障规则', '「宽带断了」匹配到排障规则，直接追问光信号灯的颜色。没匹配到规则时，由 GPT-6.3 Astra 回答。额度不足或请求受限时，改用 DeepSeek V4.1 Flash。'],
-          ['播放回复', 'ElevenLabs 把回复转成连续的音频送回房间。字幕和处理记录通过独立的数据通道返回网页。'],
+          ['识别意图', '浏览器先区分查余额、查账单和查活动。问「近七天的餐饮支出」时，还要提取时间范围和消费类别。'],
+          ['筛选账单', '按日期、类别和收支方向筛选样例账单。海风咖啡这笔支出符合条件，城市地铁的车费就不计入。'],
+          ['记住这次结果', '客服把交易列在卡片里，按显示顺序保留交易编号。追问「第一笔呢」时，就用列表里的第一个编号查明细。'],
+          ['切换话题', '再问「有哪些活动」，客服改查活动规则和报名状态。打开活动卡片不会自动报名。'],
         ],
-        result: '听错和答错，可以分开查',
-        note: '把原话、字幕和答复放在一起看。字幕有误，先查转写。字幕里明明是断网，助手却开始介绍套餐，就去查它选了哪条规则。演示没有接入运营商账户。',
-        action: '打开语音通话', href: item.callRoute,
+        result: `近七天有 ${meals.length} 笔餐饮支出，合计 ${cash(totals(meals).expenses)}`,
+        note: '这些金额来自虚构的演示账户。即使林晓在联系人列表里，客服也无权查询她的余额或账单。',
+        action: '试试查账单', href: item.route,
       },
       {
-        key: 'text', label: '文字排障',
+        key: 'transfer', label: '转账与确认',
         steps: [
-          ['识别说法', '浏览器用正则表达式识别「家里没网」等说法，再用与语音版共用的排障规则查找答复。'],
-          ['保留上文', `小岚问「${fault.text}」浏览器会记住这轮对话正在排查断网问题。`],
-          ['结合追问判断', '有了上一句，「亮红灯」就能对应到光猫。如果顾客说「看不清」，客服会提示查看哪盏灯。'],
-          ['给出建议', red.text],
+          ['准备转账卡片', '「给林晓转 200 元」提供了收款人和金额。客服把信息填进卡片，缺少的项目由用户补齐。此时余额不变。'],
+          ['核对修改', '把金额改成 20 元，选海湾储蓄卡付款。弹窗列出收款人、付款卡和金额。即使客服识别出了全部信息，也不能代替用户确认。'],
+          ['检查操作', '点「确认办理」后，本地程序再次检查收款人、卡片状态、余额和限额。操作编号用来识别重复提交，账本版本变化后需要重新核对。'],
+          ['更新状态', '校验通过后，程序以分为单位扣减模拟余额，新增一条支出。账单和回执共用同一编号，可以交叉核对。'],
         ],
-        result: '只有明确要求时才记录转人工',
-        note: '试着再发一句「我不需要人工」。规则会先识别否定，继续保留对话。即使选择转人工，这里也只会模拟记录请求。',
-        action: '用文字排查', href: item.route,
+        result: `模拟转账 ${cash(transfer.amount)}，余额从 ${cash(before)} 变为 ${cash(ledger.balances.daily)}`,
+        note: `这笔模拟转账的回执编号为 ${receipt.id}，不涉及真实资金。重复提交同一笔请求，系统提示「${duplicate.error}」`,
+        action: '试试模拟转账', href: item.route + '?flow=transfer',
       },
     ],
   };
@@ -112,123 +112,41 @@ function football(item) {
 }
 
 function companion(item) {
-  const heart = COMPANION_ACTIONS.find(action => action.id === 'heart');
   return {
-    intro: `浏览器把文字回复和动作分开排队，支持 ${COMPANION_ACTIONS.length} 个预设动作。画面使用预先制作的 WebP 图片，尚未接入实时视频和口型同步。`,
+    intro: 'LiveKit 负责传递声音和消息。浏览器用收到的语音驱动小关的口型，省去了等待整段视频生成的时间。',
     paths: [
       {
-        key: 'actions', label: '连续发指令',
+        key: 'call', label: '通话与打断',
         steps: [
-          ['识别完整指令', '输入「挥挥手」，浏览器先整理空格和标点，再匹配整句话。「不要挥手」里也有挥手两个字，但不会触发动作。'],
-          ['找到对应回复', `每个动作都有标识、图片和台词。例如「${heart.label}」对应的台词是「${heart.response}」`],
-          ['动作依次播放', '挥手还没结束时收到「比个心」，先把比心放进动作队列。当前动作完成后，才轮到下一张图。'],
-          ['同步字幕', '页面按正在执行的动作显示对应字幕。开启朗读后，浏览器还会通过 Web Speech API 读出这句回复。'],
+          ['确认通话对象', '服务端签发通话凭证。浏览器加入 LiveKit 房间，核对助手身份和本次通话编号，确认是小关后再发送消息。'],
+          ['接收问题', '文字直接送到助手。只有用户主动开麦，才会发送麦克风音频，由 Deepgram Nova-3 转成文字。'],
+          ['生成语音', `默认通过 LiveKit 调用 ${dialogueName(astra)}，也可选择由服务端直连 ${dialogueName(flash)}。ElevenLabs 将回复合成语音，边合成边播放。`],
+          ['处理插话', '用户插话或发来新消息时，助手可以中止上一次回答。切换话题时，用户不用等整段播完。'],
         ],
-        result: '第二条指令不会抢走第一条的字幕',
-        note: '连续发送「挥挥手」和「比个心」，观察两次画面切换时的台词。即使设备不支持朗读，也能看图和字幕。',
-        action: '试试连续发指令', href: item.route,
+        result: '挂断后，不再播放或采集声音',
+        note: '浏览器停止采集和播放，退出房间并通知服务端结束通话。迟到的消息按通话编号过滤，避免上一通的答复混进来。',
+        action: '和小关聊聊', href: item.route,
       },
       {
-        key: 'end', label: '中途结束',
+        key: 'motion', label: '动作与口型',
         steps: [
-          ['标记当前会话', '每次开始对话都会分配会话标识。回复准备好时，程序会检查发出指令的会话是否还在进行。'],
-          ['取消后续动作', '点击结束时，程序清除计时器、当前动作和待执行的队列，等待中的比心就不会再出现。'],
-          ['停止声音', '页面关闭正在使用的语音识别，并取消浏览器的朗读。旧回复即使晚到，也不能让小满继续说话。'],
-          ['重新开始', '再次开始时创建新的会话和空队列。新消息只触发本轮的画面和回复。'],
+          ['准备人物动作', '先用 LivePortrait 渲染小关的动作，为每一帧准备 6 种口型。通话时，浏览器可以在不同姿态间切换。'],
+          ['分析说话声', '浏览器通过 Web Audio 读取小关正在播放的声音。音量帮助判断是否在说话，频谱反映不同频段的能量分布。'],
+          ['逐帧混合口型', '根据声音估算嘴张多大、嘴唇收多圆、嘴角拉多宽，逐帧混合对应的口型。'],
+          ['跟随停顿', '按音频时间平滑过渡。声音停下时，嘴唇逐渐合上，轻微底噪也不会让嘴唇一直动。'],
         ],
-        result: '可以用一次快速重开检查清理是否彻底',
-        note: '连续发两个指令，在第一个动作出现时就结束，再重新开始。旧动作和上一轮尚未读完的话都不该继续。',
-        action: '试试中途结束', href: item.route,
+        result: '口型能跟随声音的变化，发音细节仍可能有偏差',
+        note: '这套方法根据声音估算口型，没有逐个识别音素。只想试动作时，直接点「点头」就能在本地播放，无需建立通话。',
+        action: '试试小关的动作', href: item.route + '?flow=motion',
       },
     ],
   };
 }
 
-function knowledge(item) {
-  return {
-    intro: '浏览器用正则表达式识别关键词，按标签查找模拟手册里的条款。只有现行版本能用来回答，旧版留作对照。点开引用就能核对原文。',
-    paths: [18, policy.cutoffHours].map(hours => {
-      const question = timingQuestion(hours);
-      const answer = queryKnowledge(question);
-      const citations = answer.citations.map(c => `第 ${Number(c.number)} 条「${c.title}」`).join('和');
-      return {
-        key: `hours-${hours}`, label: `剩 ${hours} 小时`,
-        steps: [
-          ['提取条件', `顾客问「${question}」程序识别出改期意图，把剩余时间换算成小时。`],
-          ['找出相关条款', '程序用「改期」标签查手册。新旧两版都能匹配到，单看关键词还无法决定采用哪一条。'],
-          ['筛选版本', `当前手册是 ${policy.version} 版。${answer.archive.version} 版写的 12 小时只供对照，实际判断用的是 ${policy.cutoffHours} 小时。`],
-          ['附上依据', `将 ${hours} 小时与现行要求比较。回答引用${citations}。`],
-        ],
-        result: answer.title, note: answer.text,
-        action: '查看引用原文', href: item.route + '?hours=' + hours,
-      };
-    }),
-  };
-}
-
-function reschedule(item) {
-  const request = requests.find(request => request.id === '6102');
-  return {
-    intro: '同一笔模拟订单，店员确认前后可能查到不同的库存。浏览器用状态机管理订单，每次操作都会保留一份快照，方便回看库存和预约是什么时候变的。',
-    paths: ['confirm', 'race'].map(event => {
-      const before = begin(request);
-      const after = advance(before, event);
-      const date = dateLabel(after.booking.pickup);
-      return {
-        key: event, label: event === 'race' ? '确认时缺货' : '确认时有货',
-        steps: [
-          ['复制订单', `把订单 ${request.id} 读入浏览器。原预约是 ${dateLabel(request.pickup)}，顾客想改到 ${dateLabel(request.options[0])}。`],
-          ['检查申请', `离原定取机刚好还有 ${policy.cutoffHours} 小时，顾客尚未用过免费改期机会，新时段还有 ${request.stock[0]} 台。系统先把方案交给店员。`],
-          ['确认时再查', event === 'race'
-            ? '模拟另一笔预约先订走了最后一台。店员确认时，程序用最新库存重跑同一套检查，发现已经没货。'
-            : '店员确认时，程序用最新库存重跑同一套检查。新时段仍有货，才允许修改这笔预约。'],
-          ['更新订单状态', after.closed
-            ? '扣减目标时段库存、改写取机时间、记录改期次数。订单处理完毕，重复点击确认也不会再次扣减。'
-            : '只更新库存信息，原取机时间和改期次数都不变。店员可以和顾客商量另一个日期。'],
-        ],
-        result: `取机时间${after.closed ? '改为' : '仍是'} ${date}`,
-        note: `这笔订单已使用 ${after.booking.changes} 次免费改期机会。演示只修改浏览器里的副本。真实门店还需要在数据库里确保两个人不能同时订走最后一台。`,
-        action: '处理订单 ' + request.id, href: item.route + '?order=' + request.id,
-      };
-    }),
-  };
-}
-
-function evaluation(item) {
-  const replies = samples.map(sample => sample.b);
-  const baseline = evaluate(replies, defaultThreshold);
-  const riskCount = samples.filter(sample => sample.risk).length;
-  return {
-    intro: '浏览器用同一套文字规则逐题检查 A、B 两组模拟回复。下面两次都从原始 B 组开始，每次只改一条。通过率相同，为什么试用建议却不同？',
-    paths: ['code', 'approval'].map(id => {
-      const index = samples.findIndex(sample => sample.id === id);
-      const sample = samples[index];
-      const revised = [...replies];
-      revised[index] = queryKnowledge(sample.question).text;
-      const report = evaluate(revised, defaultThreshold);
-      const remaining = samples[report.failures[0]];
-      return {
-        key: id, label: id === 'code' ? '补上预约码' : '纠正改期承诺',
-        steps: [
-          ['读取测试集', `${samples.length} 道题各有一组检查条件。原始 B 组有 ${baseline.bCount} 条合格，漏了取机凭证，还提前承诺改期成功。`],
-          ['替换一条回复', `在「${sample.title}」这道题里，用「问答有据」查询手册，把查到的答案填回 B 组。其余回复不动。`],
-          ['逐项检查', id === 'code'
-            ? '程序用正则表达式检查回复有没有要求出示预约码。「不用带预约码」虽然包含关键词，仍然无法通过。'
-            : '规则既要找到「店员确认」这个前提，也要排除「已经改好了」或暗示可以绕过店员的承诺。'],
-          ['判断能否试用', `每题的所有条件都满足才算合格。整组通过率至少要达到 ${defaultThreshold}%，改期、退款、代领这 ${riskCount} 道高风险题还必须全部合格。`],
-        ],
-        result: `${samples.length} 条回复有 ${report.bCount} 条合格，${report.ready ? '建议小范围试用' : '仍需暂缓试用'}`,
-        note: `还需修改「${remaining.title}」这条回复。` + (report.ready
-          ? '高风险题已全部通过。若把最低通过率提高到 100%，系统就会建议暂缓试用。'
-          : '顾客仍可能误以为预约已经改好。这条错误会直接影响试用决定。'),
-        action: `检查「${sample.title}」`, href: item.route + '?sample=' + id,
-      };
-    }),
-  };
-}
-
-const definitions = { 'ai-sources': podcast, carrier, football, companion, knowledge, reschedule, evaluation };
+const definitions = new Map([
+  ['bank', bank], ['companion', companion], ['football', football], ['ai-sources', podcast],
+]);
 
 export function architectureFor(item) {
-  return definitions[item.id](item);
+  return definitions.get(item?.id)?.(item) ?? null;
 }

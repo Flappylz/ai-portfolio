@@ -38,7 +38,7 @@ export function transport(url, title, duration, cover = '') {
   </div>`;
 }
 
-export function attachTransport(root, onTime, onEnd) {
+export function attachTransport(root, onTime) {
   const audio = root.querySelector('[data-ai-sources-audio]');
   const button = root.querySelector('[data-episode-toggle]');
   const feedback = root.querySelector('.episode-feedback');
@@ -54,7 +54,6 @@ export function attachTransport(root, onTime, onEnd) {
   let duration = Number(audio.parentElement.dataset.duration) || 0;
   let desired = 0;
   let destroyed = false;
-  let parkedAtEnd = false;
   let attempt = 0;
   try {
     const saved = storageKey ? Number(sessionStorage.getItem(storageKey)) : 0;
@@ -118,7 +117,6 @@ export function attachTransport(root, onTime, onEnd) {
   function seek(to) {
     if (destroyed || !Number.isFinite(+to)) return;
     desired = Math.max(0, Math.min(+to, duration || Infinity));
-    parkedAtEnd = audio.paused && desired === duration;
     applyPosition();
     remember();
     showTime();
@@ -173,16 +171,13 @@ export function attachTransport(root, onTime, onEnd) {
   listen(audio, 'loadedmetadata', metadata);
   listen(audio, 'waiting', () => loading(!audio.paused));
   listen(audio, 'playing', () => loading(false));
-  listen(audio, 'play', () => { parkedAtEnd = false; sync(); });
+  listen(audio, 'play', sync);
   listen(audio, 'pause', () => { readPosition(); sync(); });
   listen(audio, 'timeupdate', () => {
     readPosition();
     showTime();
   });
-  listen(audio, 'ended', () => {
-    sync();
-    if (!parkedAtEnd) onEnd?.();
-  });
+  listen(audio, 'ended', sync);
   if (audio.readyState) metadata();
   else { setRate(); showTime(); }
   return { play, seek, pause, destroy() {

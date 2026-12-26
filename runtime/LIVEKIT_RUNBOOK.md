@@ -4,7 +4,7 @@
 
 默认由 GPT-6.3 Astra 回答和核验。收到模型配额或限流错误时，助手在本次通话中改用 DeepSeek V4.1 Flash，已输出的内容和工具调用不重放。下一通按网页所选模型重新开始。设置里的手动选择由已入会的访客向助手确认，旧凭证里的模型名不能作为实际调用证据。查验时以通话中返回的 `llmModel` 和 `slowLlmModel` 为准，固定开场白和预设规则不会触发对话模型。
 
-两个模型默认都通过 LiveKit Inference 计费。若需独立的 DeepSeek 额度，可在 LiveKit 语音助手的服务端密钥中配置 `DEEPSEEK_API_KEY`。请勿把它写进网页、通话参数、版本库或普通日志。该密钥只供语言模型使用，实时连接和识别仍需 LiveKit 可用。
+目前 Astra 经过 LiveKit Inference，Flash 使用语音助手服务端的 `DEEPSEEK_API_KEY` 直连 DeepSeek。若部署环境没有这个密钥，Flash 也经 LiveKit Inference。请勿把它写进网页、通话参数、版本库或普通日志。该密钥只供语言模型使用，实时连接和识别仍需 LiveKit 可用。
 
 ## 1. 本机开发验证
 

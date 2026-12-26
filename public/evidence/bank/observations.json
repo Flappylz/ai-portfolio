@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-26",
+  "fixture": "local simulation",
+  "unit": "CNY cents",
+  "followUp": {
+    "matchingRows": 3,
+    "selected": "LW83060"
+  },
+  "initialDraft": 20000,
+  "revisedDraft": 2000,
+  "before": 2864386,
+  "beforeConfirmation": 2864386,
+  "afterReplay": 2862386,
+  "receipts": 1,
+  "newRows": 1
+}

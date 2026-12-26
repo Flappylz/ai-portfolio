@@ -14,14 +14,6 @@ export function voiceSessionLabels({ runtimeMode, voiceCallStatus, voiceApiState
   return { transport, mic };
 }
 
-export function companionLabel({ status, mic, narration, mode }) {
-  if (status === 'listening' && !mic) return '等待消息';
-  if (status === 'speaking' && mode === 'sandbox' && !narration) return '已回复';
-  return {
-    idle: '待机', listening: '聆听中', thinking: '思考中', speaking: '讲话中', ended: '已结束',
-  }[status] || '待机';
-}
-
 // Keep event codes intact in the trace, and describe them for readers of the demo.
 const eventTitles = {
   session_created: '已创建会话', token_issued: '已获得通话凭证', ice_checking: '正在检查网络',
@@ -37,23 +29,10 @@ const eventTitles = {
   ended: '会话结束', metrics: '更新通话指标', error: '通话异常',
   deep_started: '开始核验信息', deep_result: '核验完成', deep_result_used: '已采用核验结果',
   deep_error: '暂时无法核验', emotion_detected: '识别情绪', demographics_detected: '识别说话人特征',
-  browser_tts_start: '浏览器开始朗读', browser_tts_error: '朗读失败', assistant_subtitle: '小满的字幕',
-  user_transcript: '你的发言', mic_unavailable: '麦克风不可用', live_unavailable: '实时服务不可用',
-  mic: '麦克风状态', media_playing: '正在播放音视频', rtc_state: '连接状态',
-  track_received: '收到媒体', rtc_connected: '已建立连接', control_error: '操作未完成',
-  action_accepted: '已收到动作指令', action_queued: '等待演示', action_started: '开始演示', action_completed: '演示完成',
-  user_speech_end: '你说完了', agent_speech_start: '小满开始说话', assistant_transcript: '小满的回复',
+  browser_tts_start: '浏览器开始朗读', browser_tts_error: '朗读失败',
 };
 
-// The companion uses the same event schema for buttons, typing and microphone
-// input. Text alone does not imply a microphone or a speech service was used.
-const localEventTitles = {
-  speech_started: '收到消息', thinking_started: '正在准备回复', listening: '等待消息',
-  tts_started: '准备朗读', speaking: '回复已就绪', sandbox_ready: '文字模拟已就绪',
-};
-
-export function eventTitle(type, companionMode = '') {
-  if (companionMode === 'sandbox' && Object.hasOwn(localEventTitles, type)) return localEventTitles[type];
+export function eventTitle(type) {
   return Object.hasOwn(eventTitles, type) ? eventTitles[type] : type || '会话事件';
 }
 

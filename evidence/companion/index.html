@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
-    <title>小满的音视频测试做到了哪一步？ · 小满面对面 · 冯良泽</title>
+    <title>打断小关后，她能换个话题吗？ · 小关面对面 · 冯良泽</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <script type="module" src="/src/record-page.js"></script>
   </head>
@@ -14,24 +14,25 @@
       <main id="main-content" tabindex="-1">
         <article class="section-pad portfolio-page record-page">
           <header class="folio-page-head">
-            <div class="case-nav"><a class="case-back" href="../../#/projects/companion">← 返回案例</a><span>2026.12.05 · 小满面对面</span></div>
-            <h1>小满的音视频测试做到了哪一步？</h1>
-            <p class="folio-lede">我在本机用浏览器连接 Mynah 服务，播放测试声音和固定画面。这次主要检查三件事，能否接通、能否中途停止播放，以及挂断后麦克风是否关闭。</p>
+            <div class="case-nav"><a class="case-back" href="../../#/projects/companion">← 返回案例</a><span>2026.12.26 · 小关面对面</span></div>
+            <h1>打断小关后，她能换个话题吗？</h1>
+            <p class="folio-lede">我问小关怎么缓解上台前的紧张，趁她还在说话时打断她，改问小猫可以叫什么。她停下原来的回答，问我猫是什么颜色。</p>
           </header>
           <dl class="record-stats">
-            <div><dt>本机连接测试</dt><dd>1 次</dd></div>
-            <div><dt>建立连接用时</dt><dd>174 毫秒</dd></div>
-            <div><dt>视频分辨率</dt><dd>320 × 400</dd></div>
+            <div><dt>打断后原声持续</dt><dd>325 毫秒</dd></div>
+            <div><dt>新问题发出到回复出声</dt><dd>1.34 秒</dd></div>
+            <div><dt>语音练面试时的平均帧率</dt><dd>47.6 帧/秒</dd></div>
           </dl>
           <div class="record-notes">
             <section>
-              <h2>接通后发生了什么？</h2>
-              <p>浏览器收到了声音和画面。我触发动作后，待机画面切换成了测试片段。发出停止指令时，声音和讲话画面立即消失，随后恢复待机。挂断后，浏览器关闭了麦克风，断开连接并清空了播放器。</p>
+              <h2>声音停了，还会接着说上一句吗？</h2>
+              <p>我通过文字发出新问题，DeepSeek V4.1 Flash 接着聊起了猫。前两项用时来自这一次通话接收端的音轨，不包括扬声器延迟。网页还会在按下「打断」时立即静音，以免听见缓冲区里的旧声音。</p>
             </section>
             <section>
-              <h2>口型能跟上声音吗？</h2>
-              <p>这次测试用的是固定色块，无法判断口型。要回答这个问题，还得用模型实时生成的音视频，观察小满连续说话和被人打断时的反应。现在可以体验的是文字和预设动作。</p>
-              <a class="text-link" href="../../#/apps/companion">试试小满的动作 →</a>
+              <h2>人物真的在动吗？</h2>
+              <p>在另一通使用 GPT-6.3 Astra 的面试练习里，我用合成语音提问，小关问我怎么排查短视频用户日均使用时长下降的原因。浏览器连续采样 20 秒，只有新解码的帧和上一帧眼部画面不同时才计数。逐秒最低 44 帧，最长一次间隔为 49 毫秒。</p>
+              <p>这是在一台 Mac 的浏览器里测到的画布更新速度。动作预先渲染，浏览器根据实际声音选择口型。帧率能描述流畅度，口型是否贴合每个字还得看具体对话。</p>
+              <a class="text-link" href="../../#/apps/companion">试着打断小关 →</a>
             </section>
           </div>
           <a class="text-link" href="./observations.json" download>下载核验数据（JSON） ↓</a>

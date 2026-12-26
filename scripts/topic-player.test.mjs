@@ -152,8 +152,7 @@ async function page(t, request, prefix = '#') {
   })[selector] || [];
   const lines = ready.lines.map((_, line) => node({ dataset: { line } }));
   result.querySelectorAll = selector => selector === '[data-line]' ? lines : [];
-  result.querySelector = key => ['[data-script-retry]', '[data-skip="-1"]', '[data-skip="1"]', '[data-index-toggle]',
-    '[data-lesson][aria-current]'].includes(key) ? null : get(key);
+  result.querySelector = key => ['[data-script-retry]', '[data-skip="-1"]', '[data-skip="1"]', '[data-index-toggle]'].includes(key) ? null : get(key);
   Object.defineProperty(result, 'innerHTML', {
     set(html) {
       this.html = html;
@@ -169,7 +168,9 @@ async function page(t, request, prefix = '#') {
   const player = mountPlayer(host, { prefix, origin });
   t.after(() => player.destroy());
   await player.select('topic');
+  assert.deepEqual([...host.innerHTML.matchAll(/data-mode="([^"]+)"/g)].map(m => m[1]), ['daily', 'topic']);
   assert.ok(host.innerHTML.includes('href="' + prefix + 'topic"'));
+  assert.ok(host.innerHTML.includes('href="' + prefix + 'daily"'));
   assert.equal(get('[data-mode="topic"]')['aria-current'], 'page');
   assert.equal(calls.mock.callCount(), 0);
   return { player, calls, saved, get, result, input, previews, samples, suggestion, lines,
@@ -187,10 +188,14 @@ test('双入口不依赖晨报目录。建议可编辑，声线试听互斥，�
   p.input.oninput();
   await p.previews[0].onclick();
   assert.equal(p.samples[0].src, origin + '/assets/podcast/casual.mp3');
+  assert.equal(p.previews[0]['aria-pressed'], 'true');
   await p.previews[1].onclick();
   assert.ok(p.samples[0].paused);
   assert.equal(p.samples[1].src, origin + '/assets/podcast/calm.mp3');
+  assert.equal(p.previews[0]['aria-pressed'], 'false');
+  assert.equal(p.previews[1]['aria-pressed'], 'true');
   p.samples[1].onerror();
+  assert.equal(p.previews[1]['aria-pressed'], 'false');
   assert.ok(p.get('[data-preview-error]').textContent);
   await p.previews[0].onclick();
   await p.player.select('topic');
@@ -276,7 +281,7 @@ test('生成后用同一音频播放和下载，跟随、倍速、重试、跨�
 });
 
 test('晨报的逐句时间与章节时间可各自采用实测或估算', () => {
-  const model = { course: false, index: 0, prefix: '#', library: { lessons: [] },
+  const model = {
     data: { title: '示例', transcript_timing: 'measured_turns',
       chapters: [{ title: '开场', start_seconds: 0, timing_mode: 'estimated_source_segment' }] },
     duration: 20, lines: ready.lines, urls: { audio: '/podcast.mp3' } };
@@ -287,17 +292,17 @@ test('晨报的逐句时间与章节时间可各自采用实测或估算', () =>
   assert.doesNotMatch(playerView(model), /章节起点为估算时间/);
 });
 
-test('有实测时码的课程直接显示逐句稿，无时码的旧课仍能加载原讲稿', () => {
-  const course = { course: true, index: 0, prefix: '#', library: { lessons: [{ title: '示例' }] },
-    data: { title: '示例', transcript_timing: 'measured_turns' }, duration: 20, lines: ready.lines,
-    urls: { script: '/script.md', audio: '/podcast.mp3' } };
-  const measured = playerView(course);
+test('实测晨报直接显示逐句稿，只有原稿的往期节目按估算时间标注', () => {
+  const model = { data: { title: '示例', transcript_timing: 'measured_turns', chapters: [], items: [] },
+    duration: 20, lines: ready.lines, urls: { script: '/script.md', audio: '/podcast.mp3' } };
+  const measured = playerView(model);
   assert.match(measured, /字幕按录音时间对齐/);
   assert.match(measured, /data-line="1" title="周行 · 从 00:10 播放"/);
   assert.doesNotMatch(measured, /data-script-retry/);
-  const legacy = playerView({ ...course, data: { title: '旧课' }, lines: [] });
+  const legacy = playerView({ ...model, lines: [] });
   assert.match(legacy, /data-script-retry/);
   assert.match(legacy, /字幕时间为估算值/);
+  assert.doesNotMatch(legacy, /字幕按录音时间对齐/);
 });
 
 const drain = () => new Promise(resolve => setImmediate(resolve));

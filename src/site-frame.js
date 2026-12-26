@@ -3,12 +3,12 @@ import { backTo } from './navigation.js';
 import { icon, mark } from './icons.js';
 
 const navItems = [
-  ['apps', '应用'], ['projects', '案例'], ['method', '方法'], ['contact', '联系'],
+  ['apps', '应用'], ['projects', '案例'], ['method', '方法'], ['course', 'AI 课程'], ['contact', '联系'],
 ];
 
 export function resumeLink(primary = false, base = './') {
   const separate = /^https?:/.test(base) ? ' target="_blank" rel="noopener noreferrer"' : '';
-  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}resume/fengliangze-ai-product-manager.pdf?v=34025c74" download="冯良泽-AI应用产品经理-简历.pdf" aria-label="下载简历（PDF）"${separate}>${icon('download', 17)}<span>下载简历</span></a>`;
+  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}resume/fengliangze-ai-product-manager.pdf?v=806db15e" download="冯良泽-AI应用产品经理-简历.pdf" aria-label="下载简历（PDF）"${separate}>${icon('download', 17)}<span>下载简历</span></a>`;
 }
 
 export function header(activePage, base = '') {

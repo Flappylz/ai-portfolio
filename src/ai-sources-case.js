@@ -16,14 +16,13 @@ const topics = [
 const issue = `${sourceOrigin}/digest/${episodeDate}/`;
 
 export function aiSourcesCaseView(item, sections, asset) {
-
   return `<section class="case-proof episode-listen" aria-labelledby="episode-title">
       <h2 id="episode-title">试听 2026 年 ${label}</h2>
-      <p>假设顾客原来要等 2 分钟才收到回复，现在只等 20 秒。怎么知道客服有没有解决问题？这期晨报长 7 分 35 秒，点下面的话题就能从那一段开始听。</p>
+      <p>假设顾客原来要等 2 分钟才收到回复，现在只等 20 秒。怎么知道客服有没有解决问题？本期共 7 分 35 秒。选一个话题，就能从那段对话开始听。</p>
       ${transport(issue + 'podcast.mp3?v=chat1', label, duration)}
       <div class="episode-chapters" role="group" aria-label="按话题播放">
         ${topics.map(([offset, title]) =>
-          `<button type="button" data-episode-offset="${offset}">${clock(offset)}　${title}</button>`).join('')}
+          `<button type="button" data-episode-offset="${offset}"><span>${clock(offset)}</span> ${title}</button>`).join('')}
       </div>
       <div class="case-card-actions">
         <a class="text-link" href="${issue}deck.pdf" target="_blank" rel="noopener noreferrer">查看幻灯片（PDF）↗</a>
@@ -33,8 +32,8 @@ export function aiSourcesCaseView(item, sections, asset) {
     </section>
     <section class="case-proof topic-case" aria-labelledby="topic-case-title">
       <h2 id="topic-case-title">把你的问题做成一期播客</h2>
-      <p>输入一个问题，比如「AI 客服什么时候该转人工？」再试听两组声音，选一组生成播客。点一句字幕就能从那里回听，也可以下载 MP3。</p>
-      <p>晨报里的视频可以在「原始来源」里找到。自选主题的播客由 AI 即时生成，不附来源，请自行核实重要信息。生成的节目不会加入公开节目库。</p>
+      <p>试着问「AI 客服什么时候该转人工？」你可以先试听两组主播的声音，选一组生成播客。点字幕能回听那句话，也可以下载整期 MP3。</p>
+      <p>晨报引用的视频可以在「原始来源」里查看。自选主题的播客由 AI 即时生成，不附来源，请自行核实重要信息。你的节目不会加入公开节目库。</p>
       <a class="text-link" href="${item.route}/topic">输入主题生成播客 →</a>
     </section>
     ${sections}
@@ -69,12 +68,13 @@ export function episodePreview() {
 export function bindEpisode(root) {
   if (!root.querySelector('[data-ai-sources-audio]')) return;
   const chapters = [...root.querySelectorAll('[data-episode-offset]')];
-  active = attachTransport(root, time => {
+  const player = attachTransport(root, time => {
     const current = chapters.findLast(chapter => Number(chapter.dataset.episodeOffset) <= time);
     for (const chapter of chapters) {
       if (chapter === current) chapter.setAttribute('aria-current', 'true');
       else chapter.removeAttribute('aria-current');
     }
   });
-  chapters.forEach(chapter => chapter.addEventListener('click', () => active.play(+chapter.dataset.episodeOffset)));
+  active = player;
+  chapters.forEach(chapter => chapter.addEventListener('click', () => player.play(+chapter.dataset.episodeOffset)));
 }

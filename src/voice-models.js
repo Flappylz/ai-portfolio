@@ -24,13 +24,13 @@ export function effectiveModels(event, previous = {}) {
 export function confirmVoiceModels(sessionId, requested, localParticipant) {
   const manual = requested.fastModel !== astra || requested.slowModel !== astra;
   let resolve;
-  let started = false;
+  let awaitingAgent = manual;
   const ready = new Promise(done => { resolve = done; });
   return {
     manual,
     async joined(event, participant) {
-      if (!manual || started || event.sessionId !== sessionId || !participant?.isAgent) return;
-      started = true;
+      if (!awaitingAgent || event.sessionId !== sessionId || !participant?.isAgent) return;
+      awaitingAgent = false;
       const matches = data => data?.fastModel === requested.fastModel && data?.slowModel === requested.slowModel;
       if (matches(event)) return resolve(event);
       try {
@@ -46,12 +46,15 @@ export function confirmVoiceModels(sessionId, requested, localParticipant) {
     },
     async wait() {
       if (!manual) return;
-      const timeout = setTimeout(() => resolve(null), 12000);
+      // Callers own the room deadline and cancel on disconnect. The RPC
+      // timeout starts only once the agent has actually joined the room.
       const result = await ready;
-      clearTimeout(timeout);
       if (!result) throw new Error('MODEL_CONFIRMATION_FAILED');
       return result;
     },
-    cancel() { resolve(null); },
+    cancel() {
+      awaitingAgent = false;
+      resolve(null);
+    },
   };
 }

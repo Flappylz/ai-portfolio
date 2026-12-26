@@ -297,6 +297,35 @@ test('手选模型只对当前房间的助手发一次确认，确认消息只�
   assert.deepEqual(JSON.parse(sent[0].payload), { sessionId: 'sid', fastModel: flash, slowModel: astra });
 });
 
+test('冷启动时助手晚于 12 秒进房，仍能在通话时限内确认手选的 Flash', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const choices = { fastModel: flash, slowModel: flash };
+  const handshake = confirmVoiceModels('sid', choices, {
+    async performRpc({ responseTimeout }) {
+      assert.equal(responseTimeout, 4500);
+      return JSON.stringify({ ...choices, modelSource: 'deepseek_api' });
+    },
+  });
+  const ready = handshake.wait();
+  t.mock.timers.tick(14500);
+  await handshake.joined({ sessionId: 'sid', fastModel: astra, slowModel: astra }, { isAgent: true, identity: 'voice' });
+  const confirmed = await ready;
+  assert.equal(confirmed.fastModel, flash);
+  assert.equal(confirmed.modelSource, 'deepseek_api');
+});
+
+test('通话超时断开后立即结束确认，迟到的助手不能再发起模型切换', async () => {
+  let sent = 0;
+  const handshake = confirmVoiceModels('sid', { fastModel: flash, slowModel: flash }, {
+    async performRpc() { sent++; },
+  });
+  const ready = handshake.wait();
+  handshake.cancel();
+  await assert.rejects(ready, /MODEL_CONFIRMATION_FAILED/);
+  await handshake.joined({ sessionId: 'sid', fastModel: astra, slowModel: astra }, { isAgent: true, identity: 'voice' });
+  assert.equal(sent, 0);
+});
+
 test('签发服务已识别手选模型时不用二次确认。拒绝、取消、超时或错误回复均阻止传输', async () => {
   const choices = { fastModel: flash, slowModel: flash };
   const event = { sessionId: 'sid', ...choices };

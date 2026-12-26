@@ -1,0 +1,12 @@
+{
+  "name": "flz-portfolio-bank-intent",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "PER_VISITOR", "namespace_id": "831714", "simple": { "limit": 6, "period": 60 } },
+    { "name": "PER_SITE", "namespace_id": "831715", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

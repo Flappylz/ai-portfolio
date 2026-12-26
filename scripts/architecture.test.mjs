@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apps } from '../src/data/projects.js';
+import { readFile } from 'node:fs/promises';
+import { apps, course } from '../src/data/projects.js';
 import { architectureFor } from '../src/data/architecture.js';
 import { projectsView } from '../src/reading.js';
 import { demoReturn } from '../src/site-frame.js';
 import { esc } from '../src/template.js';
-import { defaultThreshold, samples } from '../src/labs/evaluation-model.js';
-import { policy } from '../src/labs/policy.js';
-import { requests } from '../src/labs/reschedule-model.js';
-import { queryKnowledge, timingQuestion } from '../src/labs/knowledge-model.js';
-import { COMPANION_ACTIONS } from '../src/companion/sandbox.js';
+import { cash, commit, searchRows, totals } from '../src/bank/ledger.js';
+import { createSession } from '../src/bank/session.js';
+import { modelIntent } from '../src/bank/intent.js';
 import { episodeDate } from '../src/ai-sources-case.js';
 
 const itemFor = id => apps.find(item => item.id === id);
@@ -26,7 +25,7 @@ for (const app of apps) {
     const { paths } = architectureFor(app);
     assert.equal(new Set(paths.map(p => p.key)).size, 2);
     for (const focus of paths) {
-      const page = projectsView(app.id, undefined, focus.key);
+      const page = projectsView(app.id, focus.key);
       assert.equal((page.match(/id="architecture-title"/g) || []).length, 1);
       assert.equal((page.match(/data-steps=/g) || []).length, 2);
       for (const p of paths) {
@@ -36,66 +35,138 @@ for (const app of apps) {
         assert.ok(page.includes('href="' + esc(p.href) + '">' + esc(p.action)));
         assert.ok(p.href.startsWith(app.route.split('?')[0]));
       }
-      assert.doesNotMatch(page, /undefined|\[object Object\]|NaN|新版答对|八成|相机租赁/);
+      assert.doesNotMatch(page, /undefined|\[object Object\]|NaN/);
     }
-    assert.equal(projectsView(app.id, '', '<script>'), projectsView(app.id));
+    assert.equal(projectsView(app.id, '<script>'), projectsView(app.id));
   });
 }
 
-test('点题播客分开说明个人主题和固定日期的晨报，不混用来源或存储范围', () => {
+test('课程和无效编号不能读取应用架构，未知参数不生成流程', () => {
+  for (const item of [null, undefined, course, {}, { id: '__proto__' }, { id: 'constructor' }]) {
+    assert.equal(architectureFor(item), null);
+  }
+  for (const app of apps) {
+    assert.equal(projectsView(app.id, 'constructor'), projectsView(app.id));
+  }
+});
+
+test('银行查询样例与真实客服规则一致，跨年追问沿用同一份账单，查询不改变账户', async () => {
+  const { intro, paths: [query, transfer] } = architectureFor(itemFor('bank'));
+  assert.match(intro, /岚湾银行.*本地.*意图.*模拟账本/);
+  assert.deepEqual([query.key, transfer.key], ['query', 'transfer']);
+  assert.equal(query.href, '#/apps/bank');
+  assert.equal(transfer.href, query.href + '?flow=transfer');
+  const session = createSession({ now: new Date(2027, 0, 1) });
+  const before = structuredClone(session.ledger);
+  for (const [question, kind] of [
+    ['近七天的餐饮支出', 'bills'], ['第一笔呢', 'detail'], ['有哪些活动', 'offers'], ['查余额', 'balance']
+  ]) {
+    await session.ask(question);
+    assert.equal(session.messages.at(-1).kind, kind, question);
+    if (kind === 'bills') {
+      const rows = searchRows(before, session.context.filter);
+      assert.ok(rows.some(row => row.date.startsWith('2026-12-')));
+      assert.ok(rows.some(row => row.date === '2027-01-01'));
+      assert.ok(query.result.includes(rows.length + ' 笔'));
+      assert.ok(query.result.includes(cash(totals(rows).expenses)));
+    } else if (kind === 'detail') {
+      const row = before.rows.find(entry => entry.id === session.messages.at(-1).txId);
+      assert.ok(copy(query).includes(row.title));
+    }
+  }
+  assert.deepEqual(session.ledger, before);
+});
+
+test('模拟转账改口、取消、重复确认与案例回放一致，意图识别没有执行权限', async () => {
+  const [, path] = pathsFor('bank');
+  for (const term of ['收款人', '付款卡', '弹窗', '不能代替用户确认', '余额和限额', '不涉及真实资金']) {
+    assert.ok(copy(path).includes(term), term);
+  }
+  const session = createSession();
+  const before = structuredClone(session.ledger);
+  for (const intent of ['confirm', 'commit', 'execute']) {
+    assert.equal(modelIntent({ intent }).intent, 'unknown');
+  }
+  await session.ask('给林晓转 200 元');
+  assert.equal(session.context.draft.amount, 20000);
+  await session.ask('改成 20 元');
+  assert.equal(session.context.draft.amount, 2000);
+  session.review();
+  const cancelled = session.dialog.draft;
+  session.cancel();
+  session.confirm(cancelled.nonce);
+  assert.deepEqual(session.ledger, before);
+  await session.ask('给林晓转 20 元');
+  session.review();
+  const draft = session.dialog.draft;
+  session.confirm(cancelled.nonce);
+  assert.deepEqual(session.ledger, before);
+  const receipt = session.confirm(draft.nonce);
+  const { ledger } = session;
+  assert.equal(ledger.rows[0].id, receipt.id);
+  assert.equal(ledger.rows[0].amount, -draft.amount);
+  assert.equal(ledger.balances.daily, before.balances.daily - draft.amount);
+  for (const cents of [draft.amount, before.balances.daily, ledger.balances.daily]) {
+    assert.ok(path.result.includes(cash(cents)));
+  }
+  const after = structuredClone(ledger);
+  const duplicate = commit(ledger, draft);
+  assert.ok(duplicate.error && path.note.includes(duplicate.error));
+  assert.ok(path.note.includes(receipt.id));
+  assert.deepEqual(ledger, after);
+  assert.deepEqual(pathsFor('bank')[1], path);
+});
+
+test('改口前的确认编号失效，账本和公开验证记录能逐项核对', async () => {
+  const record = JSON.parse(await readFile('public/evidence/bank/observations.json', 'utf8'));
+  const session = createSession();
+  const { ledger } = session;
+  const startRows = ledger.rows.length;
+  assert.equal(ledger.balances.daily, record.before);
+  await session.ask('近七天的餐饮支出');
+  assert.equal(session.context.ids.length, record.followUp.matchingRows);
+  await session.ask('第一笔呢');
+  assert.equal(session.messages.at(-1).txId, record.followUp.selected);
+  await session.ask('给林晓转 200 元');
+  const original = session.context.draft;
+  assert.equal(original.amount, record.initialDraft);
+  await session.ask('改成 20 元');
+  session.review();
+  const revised = session.dialog.draft;
+  assert.equal(revised.amount, record.revisedDraft);
+  assert.notEqual(original.nonce, revised.nonce);
+  session.confirm(original.nonce);
+  assert.equal(ledger.balances.daily, record.beforeConfirmation);
+  assert.equal(ledger.receipts.length, 0);
+  session.confirm(revised.nonce);
+  session.confirm(revised.nonce);
+  assert.equal(ledger.balances.daily, record.afterReplay);
+  assert.equal(ledger.rows.length - startRows, record.newRows);
+  assert.equal(ledger.receipts.length, record.receipts);
+});
+
+test('AI播客分开说明个人主题和固定日期的晨报，不混用来源或存储范围', () => {
   const [topic, daily] = pathsFor('ai-sources');
   assert.match(copy(topic), /D1.*Qwen.*ElevenLabs.*字幕.*没有检索/);
   assert.match(copy(daily), /原视频链接.*归档.*章节/);
   assert.ok(daily.href.endsWith('/daily/' + episodeDate));
 });
 
-test('语音、文字和数字人动作的实际能力分别说明，分数由五道题的真实规则计算', () => {
-  const [call, text] = pathsFor('carrier');
-  assert.match(copy(call), /LiveKit.*Silero.*Nova-3.*GPT-6\.3 Astra.*DeepSeek V4\.1 Flash.*ElevenLabs/);
-  assert.match(copy(text), /红灯.*报修.*不需要人工/);
+test('球风分数由五道题的真实规则计算，来电确认和正式答题分开', () => {
   const [score, coach] = pathsFor('football');
   assert.match(score.note, /2 次.*2 次.*团队协作型.*稳健防守型.*混合/);
   assert.match(copy(coach), /接听.*现在方便.*不方便/);
   assert.match(copy(coach), /GPT-6\.3 Astra.*DeepSeek V4\.1 Flash/);
-  const { intro, paths } = architectureFor(itemFor('companion'));
-  assert.ok(intro.includes(COMPANION_ACTIONS.length + ' 个预设动作'));
-  assert.ok(paths[0].steps.flat().join('').includes(COMPANION_ACTIONS.find(a => a.id === 'heart').response));
-  assert.match(copy(paths[1]), /清除计时器.*取消浏览器的朗读/);
 });
 
-test('两种时间条件复用真实回答和引用，地址能还原对应问题', () => {
-  for (const p of pathsFor('knowledge')) {
-    const hours = Number(p.href.split('hours=')[1]);
-    const answer = queryKnowledge(timingQuestion(hours));
-    assert.ok([18, policy.cutoffHours].includes(hours));
-    assert.equal(p.note, answer.text);
-    assert.equal(p.result, answer.title);
-    for (const c of answer.citations) {
-      assert.equal(c.version, policy.version);
-      assert.ok(p.steps[3][1].includes(c.title));
-    }
-  }
-});
-
-test('确认时库存变化只影响演示副本，原订单和免费改期计数保持不变', () => {
-  const before = structuredClone(requests);
-  const [available, taken] = pathsFor('reschedule');
-  assert.match(available.result, /改为.*15 日/);
-  assert.match(available.note, /1 次/);
-  assert.match(taken.result, /仍是.*13 日/);
-  assert.match(taken.note, /0 次/);
-  assert.deepEqual(requests, before);
-  assert.deepEqual(pathsFor('reschedule'), [available, taken]);
-});
-
-test('两次检查均从原始 B 组开始，同为 9 条合格时按高风险规则区分建议', () => {
-  const before = samples.map(s => s.b);
-  const [code, approval] = pathsFor('evaluation');
-  assert.match(code.result, /9 条合格，仍需暂缓试用/);
-  assert.match(approval.result, /9 条合格，建议小范围试用/);
-  assert.ok(code.href.endsWith('sample=code') && approval.href.endsWith('sample=approval'));
-  assert.ok(code.steps[3][1].includes(defaultThreshold + '%'));
-  assert.deepEqual(samples.map(s => s.b), before);
+test('小关区分云端通话和本地渲染，交代模型选择、打断和口型估算的限制', () => {
+  const [call, motion] = pathsFor('companion');
+  assert.equal(motion.href, '#/apps/companion?flow=motion');
+  assert.deepEqual([call.key, motion.key], ['call', 'motion']);
+  assert.match(copy(call), /LiveKit.*主动开麦.*Nova-3.*GPT-6\.3 Astra.*直连 DeepSeek V4\.1 Flash.*ElevenLabs/);
+  assert.match(copy(call), /插话.*中止.*挂断.*停止采集.*退出房间/);
+  assert.match(copy(motion), /LivePortrait.*6 种口型.*Web Audio.*音量.*频谱.*逐帧混合.*停顿/);
+  assert.match(copy(motion), /估算口型.*音素.*无需建立通话/);
 });
 
 test('应用入口能切换为当前流程的可分享地址，访客的原话不会出现在链接中', async () => {
@@ -112,5 +183,5 @@ test('应用入口能切换为当前流程的可分享地址，访客的原话�
       assert.ok(demoReturn(item.id, item.productTitle, '', key).includes(esc(href)));
     }
   }
-  assert.doesNotThrow(() => linkArchitecture({ closest: () => null }, 'knowledge', 'hours-24'));
+  assert.doesNotThrow(() => linkArchitecture({ closest: () => null }, 'bank', 'transfer'));
 });

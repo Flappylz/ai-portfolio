@@ -1,0 +1,227 @@
+/* Use the site's heading, tab, button, navigation and typography styles. */
+.builder {
+  --bl-padding: clamp(18px, 2.4vw, 32px);
+  --bl-gap: clamp(24px, 4.5vw, 64px);
+  overflow-wrap: anywhere;
+}
+.bl-grid {
+  display: grid; grid-template-columns: clamp(220px, 22vw, 272px) minmax(0, 1fr);
+  align-items: start; gap: var(--bl-gap); margin-top: 28px;
+  padding-top: 28px; border-top: 1px solid var(--line);
+}
+.bl-menu { padding: 16px 12px 12px; background: var(--portfolio-surface); border-radius: var(--portfolio-radius); }
+.bl-progress {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: 10px; padding: 0 12px; margin-bottom: 14px;
+}
+.bl-progress strong { font-size: 17px; }
+.bl-progress span, .bl-heading > span, .bl-hint, .bl-foot { color: var(--muted); font-size: 14px; }
+.bl-progress progress {
+  grid-column: 1 / -1; width: 100%; height: 5px; border: 0; border-radius: 5px;
+  overflow: hidden; background: var(--line); accent-color: var(--accent); appearance: none;
+}
+.bl-progress progress::-webkit-progress-bar { background: var(--line); }
+.bl-progress progress::-webkit-progress-value { background: var(--accent); }
+.bl-progress progress::-moz-progress-bar { background: var(--accent); }
+.bl-days a {
+  display: flex; align-items: center; min-height: 44px; gap: 14px; border-radius: var(--radius-control);
+  color: var(--portfolio-copy); font-size: 15px; font-weight: 540; padding: 8px 12px;
+}
+.bl-days a:first-child { margin-bottom: 8px; }
+.bl-days a > span:first-child { font: 14px var(--mono); color: var(--muted); }
+.bl-days a .bl-ok { margin-left: auto; }
+.bl-days a:hover { color: var(--accent); background: var(--portfolio-hover); }
+.bl-days a[aria-current] { color: var(--accent); background: var(--portfolio-selected); font-weight: 660; }
+.bl-days a[aria-current] > span:first-child { color: inherit; }
+.bl-mobile { display: none; }
+.bl-main { min-width: 0; }
+.bl-eyebrow { color: var(--accent); font-size: 15px; font-weight: 620; }
+.bl-main h2 { font-size: clamp(25px, 2.4vw, 32px); margin: 7px 0 10px; letter-spacing: -.025em; }
+.bl-lead, .bl-box > p:not(.bl-hint, .bl-result) { color: var(--portfolio-copy); }
+.bl-main .tab-links { border-bottom: 1px solid var(--line); margin: 13px 0 22px; }
+.bl-main [data-save-warning] { margin-bottom: 12px; font-size: 14px; }
+.bl-box {
+  background: var(--portfolio-raised); border: 1px solid var(--line);
+  padding: var(--bl-padding); border-radius: var(--portfolio-radius);
+}
+.bl-box, .bl-sub, .bl-confirm { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.bl-heading, .bl-controls, .bl-actions, .bl-foot, .bl-volume {
+  display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap;
+}
+.bl-heading, .bl-controls, .bl-foot, .bl-volume { justify-content: space-between; }
+.bl-heading { gap: 4px 10px; }
+.bl-heading h3, .bl-box > h3, .bl-confirm h3 { font-size: 19px; }
+.bl-heading > span { font-size: 13px; }
+.bl-foot { padding-block: 10px; gap: 0 12px; }
+.bl-foot .text-link { margin-left: auto; }
+.bl-actions { gap: 10px 12px; }
+.bl-actions .text-link { padding-inline: 6px; }
+.bl-sub, .bl-confirm { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 6px; }
+.bl-field { display: grid; gap: 6px; min-width: 0; }
+.bl-field > span { font-weight: 580; font-size: 15px; }
+.builder :is(select, textarea) {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 46px;
+  border: 1px solid var(--line); border-radius: var(--radius-control);
+  padding: 10px 12px; background-color: var(--portfolio-raised);
+  font-size: 16px; line-height: 1.55; text-overflow: ellipsis;
+}
+.builder textarea { resize: vertical; }
+/* Keep the native picker and its keyboard support. Long prompts need to wrap
+   in the closed control, especially on phones. */
+.bl-picker { position: relative; min-width: 0; }
+.bl-picker > span {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 46px; padding: 10px 14px 10px 12px; font-size: 16px; line-height: 1.55;
+  border: 1px solid var(--line); border-radius: var(--radius-control);
+}
+.bl-picker > span::after {
+  content: ""; flex: none; width: 8px; height: 8px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+}
+.builder .bl-picker select { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.bl-picker:hover > span { border-color: var(--accent); }
+.bl-picker:focus-within > span { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .bl-picker > span { display: none; }
+  .builder .bl-picker select { position: static; height: auto; opacity: 1; }
+}
+.builder :is(select, textarea):hover { border-color: var(--accent); }
+.builder button[disabled] { background: var(--portfolio-surface); border-color: var(--line); color: var(--muted); }
+.bl-switch {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-self: start;
+  font-size: 14px; font-weight: 580; padding: 4px; border-radius: var(--radius-control);
+  background: var(--portfolio-surface);
+}
+.bl-switch button {
+  flex: 1 0 auto; min-height: 44px; padding: 5px 14px; line-height: 1.35;
+  border-radius: 7px; color: var(--portfolio-copy);
+}
+.bl-switch button[aria-pressed="true"] {
+  background: var(--portfolio-raised); color: var(--accent); box-shadow: 0 1px 4px rgb(0 35 90 / 12%);
+}
+.bl-switch button:hover { color: var(--accent); }
+.bl-tick, .bl-option {
+  display: flex; align-items: flex-start; min-height: 44px; gap: 10px; padding: 10px 0;
+  font-size: 15px; line-height: 1.6; cursor: pointer;
+}
+.builder input:is([type="radio"], [type="checkbox"]) {
+  width: 18px; height: 18px; margin: 3px 0; flex: none;
+}
+.bl-slider { width: 100%; margin: 0; min-height: 36px; }
+.bl-key { display: flex; align-items: center; gap: 20px; color: var(--portfolio-copy); font-size: 13px; }
+.bl-key span::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  background: var(--line); margin-right: 6px;
+}
+.bl-key span:first-child::before { background: var(--accent); }
+.bl-bars { display: grid; gap: 16px; padding-block: 4px; }
+.bl-meter {
+  display: grid; grid-template-columns: 5em minmax(0, 1fr) 5.7em; gap: 12px;
+  align-items: center; font-size: 15px;
+}
+.bl-meter strong { text-align: right; font: 580 16px var(--portfolio-font); font-variant-numeric: tabular-nums; }
+.bl-track { height: 18px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.bl-track span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.bl-meter.bl-wait { color: var(--muted); }
+.bl-meter.bl-wait strong { font: 13px var(--portfolio-font); }
+.bl-meter.bl-wait .bl-track { background: var(--portfolio-surface); border: 1px dashed var(--line); }
+.bl-meter.bl-alt .bl-track span { background: var(--muted); }
+.bl-result, .bl-paper { padding: 15px 18px; border-radius: var(--radius-control); line-height: 1.7; }
+.bl-result { color: var(--ink); background: var(--portfolio-hover); font-size: 15px; }
+.bl-paper { background: var(--portfolio-surface); }
+.bl-paper p { margin: 4px 0; color: var(--portfolio-copy); font-size: 15px; white-space: pre-wrap; }
+.bl-paper .bl-counter { display: block; float: right; margin: 0 0 8px 14px; color: var(--accent); }
+.bl-counter b { font-size: 26px; }
+.bl-result.bl-warning { color: var(--portfolio-public); background: var(--portfolio-surface); }
+.bl-hint { line-height: 1.7; }
+.bl-box details { border-top: 1px solid var(--line); padding-top: 6px; }
+.bl-box summary { padding: 10px 0; color: var(--portfolio-copy); font-size: 15px; font-weight: 580; }
+.bl-box summary:hover { color: var(--accent); }
+.bl-box details > p { margin: 4px 0 12px; }
+.bl-box details[open] summary { color: var(--accent); }
+.bl-box .bl-list, .bl-box .bl-search { list-style: none; padding: 0; }
+.bl-list li, .bl-search li {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 11px 6px; font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.bl-list li + li, .bl-search li + li { border-top: 1px solid var(--line); }
+.bl-search li { display: grid; grid-template-columns: 22px 4.5em 1fr auto; padding-inline: 10px; }
+.bl-search li > span, .bl-search time { font: 13px var(--mono); }
+.bl-search li.bl-hit { background: var(--portfolio-hover); color: var(--accent); }
+.bl-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.bl-metrics dt { font-size: 13px; color: var(--muted); }
+.bl-metrics dd, .bl-volume b { font-size: 22px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.bl-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.bl-table th, .bl-table td { border-bottom: 1px solid var(--line); text-align: right; padding: 10px 0; }
+.bl-table thead th { color: var(--muted); font-weight: 520; }
+.bl-table th:first-child { text-align: left; }
+.bl-quiz fieldset {
+  padding: 0; border: 0; min-inline-size: 0; margin: 20px 0 28px;
+}
+.bl-practice fieldset { margin: 0; }
+.bl-quiz legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 630; }
+.bl-option {
+  margin: 7px 0; border: 1px solid var(--line); border-radius: var(--radius-control);
+  padding-inline: 14px;
+}
+.bl-option:hover { border-color: var(--accent); }
+.bl-option:has(:checked) { border-color: var(--accent); background: var(--portfolio-hover); }
+.bl-feedback { font-size: 14px; margin-top: 10px; line-height: 1.7; }
+.bl-confirm { gap: 6px; }
+.bl-confirm .bl-actions { margin-top: 12px; }
+.bl-ok { color: var(--portfolio-success); }
+.bl-bad { color: var(--portfolio-error); }
+
+@media (min-width: 861px) and (min-height: 680px) {
+  .bl-grid > [data-menu] { position: sticky; top: 16px; }
+}
+@media (max-width: 860px) {
+  .bl-grid { grid-template-columns: minmax(0,1fr); row-gap: 22px; padding: 0; border: 0; margin-top: 18px; }
+  .bl-menu { display: grid; grid-template-columns: minmax(0,1fr) minmax(190px, 45%); align-items: center; gap: 22px; padding: 12px; }
+  .bl-progress { margin: 0; }
+  .bl-days { display: none; }
+  .bl-mobile { display: block; }
+}
+@media (max-width: 620px) {
+  .builder { --bl-padding: 16px; }
+  .builder .demo-heading p { font-size: 14px; line-height: 1.5; }
+  .bl-grid { margin-top: 16px; row-gap: 18px; }
+  .bl-menu { gap: 12px; padding: 10px; grid-template-columns: minmax(0,1fr) minmax(176px, 55%); }
+  .bl-progress { display: grid; gap: 6px; grid-template-columns: 1fr; padding-left: 4px; padding-right: 2px; }
+  .bl-progress strong { display: none; }
+  .bl-progress span { font-size: 13px; }
+  .bl-mobile select { font-size: 16px; min-height: 44px; padding-inline: 7px; }
+  .bl-eyebrow { font-size: 14px; }
+  .bl-main h2 { font-size: 23px; }
+  .bl-lead { font-size: 15px; }
+  .bl-main .tab-links { justify-content: space-between; gap: 4px; margin: 8px 0 16px; }
+  .bl-main .tab-links a { font-size: 15px; min-height: 44px; }
+  .bl-box, .bl-sub { gap: 13px; }
+  .bl-heading h3, .bl-box > h3, .bl-confirm h3 { font-size: 17px; }
+  .bl-switch { width: 100%; gap: 2px; }
+  .bl-switch button { padding-inline: 8px; font-size: 14px; }
+  .bl-bars { gap: 12px; }
+  .bl-meter { gap: 6px; font-size: 14px; grid-template-columns: 4.25em minmax(0,1fr) 5em; }
+  .bl-meter strong { font-size: 14px; }
+  .bl-track { height: 15px; }
+  .bl-result, .bl-paper { padding: 12px; }
+  .bl-search li { padding-inline: 4px; grid-template-columns: 14px 3.8em 1fr auto; gap: 3px; }
+  .bl-search li > span, .bl-search time { font-size: 12px; }
+  .bl-search li, .bl-list li { font-size: 14px; }
+  .bl-metrics { gap: 6px; }
+  .bl-metrics dd { font-size: 17px; }
+  .bl-metrics dt { font-size: 12px; }
+  .bl-table { font-size: 13px; }
+  .bl-actions .button { padding-inline: 13px; }
+  .bl-actions { gap: 8px; }
+}
+@media (max-width: 365px) {
+  .builder { --bl-padding: 13px; }
+  .bl-switch button { padding-inline: 5px; font-size: 13px; }
+  .bl-main .tab-links a { font-size: 14px; }
+  .bl-menu { grid-template-columns: minmax(0,1fr) 164px; gap: 6px; padding: 8px; }
+  .bl-search li > span, .bl-search time { font-size: 11px; }
+  .bl-list li { padding-inline: 0; font-size: 13px; }
+  .bl-meter { grid-template-columns: 4em minmax(0,1fr) 5em; }
+  .bl-table { font-size: 12px; }
+}

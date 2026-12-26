@@ -5,7 +5,7 @@
 }
 .demo-rationale { min-width: 0; }
 .demo-poster { overflow: hidden; border-radius: 18px; background: #ffcfb3; }
-[data-text-scenario="football"] .demo-poster { background: #c4e4c7; }
+[data-text-scenario="football"] .demo-poster { background: linear-gradient(98deg, #daf2e3de, #e8f8ed4d), #d9efe1 url(./pitch.svg) center / 100% 100%; }
 .demo-poster-copy { padding: clamp(20px,2.45vw,32px) clamp(20px,2.45vw,32px) 0; }
 .text-demo-status, .chat-heading, .demo-answers li {
   display: flex; gap: 10px; justify-content: space-between; align-items: center;
@@ -32,7 +32,7 @@
   min-height: 44px; white-space: nowrap; font-size: 14px;
 }
 .chat-heading button:hover, .demo-tools button:hover, .demo-tools button[aria-pressed="true"] { color: var(--accent); }
-.chat-scroll, .companion-messages, .conversation-thread {
+.chat-scroll, .conversation-thread {
   display: flex; flex-direction: column; gap: 16px;
   min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: 18px 6px 20px 0; scrollbar-width: thin;
 }
@@ -53,14 +53,13 @@
 .demo-reply:focus { outline: 0; }
 .demo-reply:focus-visible p { outline: 2px solid var(--accent); outline-offset: 2px; }
 .demo-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.demo-choices button, .companion-action-chip, .companion-dock-button {
+.demo-choices button {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px;
   min-height: 44px; padding: 8px 13px; font-size: 15px; font-weight: 550;
   border: 1px solid var(--line); border-radius: 10px; background: var(--white);
   transition: background-color .14s, border-color .14s;
 }
-.demo-choices button:hover, .companion-action-chip:hover, .companion-dock-button:hover,
-.companion-action-chip.active, .companion-dock-button[aria-pressed=true], .companion-dock-button[aria-expanded=true] {
+.demo-choices button:hover {
   border-color: #b1c4ff; background: var(--portfolio-selected); color: var(--accent);
 }
 .demo-input, .companion-input-row {
@@ -125,7 +124,7 @@
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 18px 22px 22px; background: #ffddc5; border-radius: 18px;
 }
-[data-direction="outbound"] .call-visual { background: #d5eed6; }
+[data-direction="outbound"] .call-visual { background: #d9efe1 url(./pitch.svg) center / 100% 100%; border-radius: 10px; }
 .call-session-strip {
   display: flex; align-self: stretch; gap: 18px; justify-content: space-between;
   color: #343e46; font-size: 14px; font-weight: 550;

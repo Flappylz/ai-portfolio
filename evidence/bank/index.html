@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>把 200 元改成 20 元，最后扣多少？ · 对话式银行 · 冯良泽</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <script type="module" src="/src/record-page.js"></script>
+  </head>
+  <body class="mission-control-route">
+    <div id="app">
+      <a class="skip-link" href="#main-content">跳至正文</a>
+      <main id="main-content" tabindex="-1">
+        <article class="section-pad portfolio-page record-page">
+          <header class="folio-page-head">
+            <div class="case-nav"><a class="case-back" href="../../#/projects/bank">← 返回案例</a><span>2026.12.26 · 对话式银行</span></div>
+            <h1>把 200 元改成 20 元，最后扣多少？</h1>
+            <p class="folio-lede">我用同一份模拟账本验证了两个容易出错的场景。用户改口后，旧的确认请求还能生效吗？再次提交，会不会多扣一笔？</p>
+          </header>
+          <dl class="record-stats">
+            <div><dt>最初填写</dt><dd>200 元</dd></div>
+            <div><dt>确认后扣除</dt><dd>20 元</dd></div>
+            <div><dt>重复提交后的回执总数</dt><dd>1 张</dd></div>
+          </dl>
+          <div class="record-notes">
+            <section><h2>先查账，试试追问</h2>
+              <p>我问「近七天的餐饮支出」，再追问「第一笔呢」。客服沿用了刚才的交易列表，展示第一笔餐饮消费的明细。</p></section>
+            <section><h2>改口后，旧的请求失效</h2>
+              <p>我说「给林晓转 200 元」，再说「改成 20 元」。卡片上的金额随之更新。我用最初那张卡片的编号尝试确认，余额仍为 28643.86 元。</p></section>
+            <section><h2>重复提交也只扣一次</h2>
+              <p>确认新金额后，余额变为 28623.86 元。再次提交同一笔操作，账单只新增了一笔 20 元支出，回执也只有一张。</p>
+              <p>这次验证直接运行了演示中的对话和记账代码，使用虚构账户和联系人。没有连接任何银行或支付渠道。</p></section>
+          </div>
+          <div class="case-card-actions">
+            <a class="text-link" href="../../#/apps/bank">试试模拟转账 →</a>
+            <a class="text-link" href="./observations.json" download>下载验证数据（JSON） ↓</a>
+          </div>
+        </article>
+      </main>
+    </div>
+  </body>
+</html>
