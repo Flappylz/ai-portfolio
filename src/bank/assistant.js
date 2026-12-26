@@ -145,22 +145,101 @@ function freeEdge(scroll, dock, base) {
   return restPosition({ height: base.height, size: dock.offsetHeight }, occupied)
 }
 
-// Prefer the free end of a section heading. Only resolve a fallback at rest,
-// never on each scroll event or after a user has deliberately placed the dock.
-export function watchDock(scroll) {
+// Retain the chosen edge. Search the gaps on that edge in both directions,
+// including space for the fold control above the mascot.
+export function nearestDockTop(height, size, preferred, intervals) {
+  let start = 8
+  let best = null
+  const consider = end => {
+    if (start > end) return
+    const candidate = Math.min(end, Math.max(start, preferred))
+    if (best == null || Math.abs(candidate - preferred) < Math.abs(best - preferred)) best = candidate
+  }
+  for (const [top, bottom] of intervals.slice().sort((a, b) => a[0] - b[0])) {
+    if (bottom <= 0 || top >= height) continue
+    consider(top - size - 4)
+    start = Math.max(start, bottom + 9)
+  }
+  consider(height - size - 8)
+  return best
+}
+
+function parkDock(scroll, dock, state, base) {
+  const left = state.side === 'left'
+  const { width, height } = dock.getBoundingClientRect()
+  const inset = state.folded ? 0 : 8
+  const edge = left ? base.left + width + inset : base.right - width - inset
+  const preferred = 8 + state.position * Math.max(0, base.height - height - 16)
+  const controls = []
+  const priority = []
+  const grids = []
+  const reserve = (box, important = false, shift = 0) => {
+    if (!box.width || !box.height || (left ? box.left - shift >= edge + 4 : box.right - shift <= edge - 4)) return
+    const interval = [box.top - base.top, box.bottom - base.top]
+    controls.push(interval)
+    if (important) priority.push(interval)
+  }
+  // Measure the whole service grid, whose outer bounds stay fixed even when
+  // a very short viewport needs a gutter on the chosen edge.
+  for (const el of scroll.querySelectorAll('button:not(.lw-service), input, select, .lw-due-card em, .lw-due-copy, .lw-primary-grid, .lw-service-grid')) {
+    const box = el.getBoundingClientRect()
+    const grid = el.matches('.lw-primary-grid, .lw-service-grid')
+    const important = grid || el.matches('em, input, select, .lw-primary, .lw-secondary, .lw-link, .lw-mini, .lw-due-copy, .lw-task')
+    if (grid) grids.push({ el, box })
+    if (important || box.width <= base.width * .55 || el.matches('.lw-news')) reserve(box, important)
+  }
+  // The visible campaign action is much smaller than its full-bleed button.
+  // Measure its unshifted location so repeated layout passes give the same result.
+  const movable = Array.from(scroll.querySelectorAll('.lw-story > span, .lw-bank-head h3, .lw-news > svg:first-child'), copy => {
+    const box = copy.getBoundingClientRect()
+    const shift = parseFloat(copy.style.marginLeft) || 0
+    const action = copy.querySelector('em')
+    if (action) reserve(action.getBoundingClientRect(), false, shift)
+    return { copy, box, naturalLeft: box.left - shift }
+  })
+  // Avoid jumping across the screen for a label that can move sideways.
+  let top = nearestDockTop(base.height, height, preferred, controls)
+  if (top == null || Math.abs(top - preferred) > height) {
+    top = nearestDockTop(base.height, height, preferred, priority) ?? top ?? preferred
+  }
+  dock.style.top = top + 'px'
+  const adjacent = box => box.bottom > base.top + top - 8 && box.top < base.top + top + height + 4
+  for (const { el, box } of grids) {
+    if (adjacent(box) && (left ? box.left < edge + 4 : box.right > edge - 4)) el.dataset.dockSide = state.side
+    else delete el.dataset.dockSide
+  }
+  for (const { copy, box, naturalLeft } of movable) {
+    const beside = left && adjacent(box)
+    const shift = beside ? Math.max(0, Math.ceil(edge + 10 - naturalLeft)) : 0
+    const margin = shift ? shift + 'px' : ''
+    if (copy.style.marginLeft !== margin) copy.style.marginLeft = margin
+  }
+}
+
+// Only read layout when a gesture has settled or the viewport changes.
+export function watchDock(scroll, state = initialDock()) {
   const region = scroll.parentElement
   const dock = region?.querySelector('.lw-floating')
-  if (!dock) return () => {}
+  if (!dock) return null
   const anchor = scroll.querySelector('.lw-dock-place')
   const search = scroll.querySelector('.lw-search-slot')
-  const remember = () => {
+  let idle
+  function remember() {
     region.toggleAttribute('data-scrolled', scroll.scrollTop > 8)
-    region.toggleAttribute('data-scrolling', scroll.scrollTop > 8)
+    region.toggleAttribute('data-scrolling', true)
+    if (!('onscrollend' in scroll)) {
+      clearTimeout(idle)
+      idle = setTimeout(position, 120)
+    }
   }
   function position() {
-    if (dock.dataset.moved === 'true' || dock.dataset.folded === 'true' || dock.dataset.dragging) return
-    if (!dock.offsetHeight) return
+    if (dock.dataset.dragging || !dock.offsetHeight) return
+    region.removeAttribute('data-scrolling')
     const base = region.getBoundingClientRect()
+    if (state.moved || state.folded) {
+      parkDock(scroll, dock, state, base)
+      return
+    }
     const slot = anchor?.getBoundingClientRect()
     const room = base.height - dock.offsetHeight
     const offset = slot && slot.top - base.top + (slot.height - dock.offsetHeight) / 2
@@ -180,7 +259,6 @@ export function watchDock(scroll) {
     if (rest != null) dock.style.setProperty('--rest-y', rest + 'px')
     else dock.style.removeProperty('--rest-y')
     dock.toggleAttribute('data-busy', !fits && (rest == null || rest < room - 8 || scroll.scrollHeight > scroll.clientHeight + 1))
-    region.removeAttribute('data-scrolling')
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(position) : null
   observer?.observe(region)
@@ -188,14 +266,16 @@ export function watchDock(scroll) {
   scroll.addEventListener('scroll', remember, { passive: true })
   scroll.addEventListener('scrollend', position)
   globalThis.addEventListener?.('resize', position)
-  remember()
+  region.toggleAttribute('data-scrolled', scroll.scrollTop > 8)
   position()
-  return () => {
+  function disconnect() {
+    clearTimeout(idle)
     observer?.disconnect()
     scroll.removeEventListener('scroll', remember)
     scroll.removeEventListener('scrollend', position)
     globalThis.removeEventListener?.('resize', position)
   }
+  return { position, disconnect }
 }
 
 const clamp = (v, max = 1) => Math.max(0, Math.min(v, max))
@@ -209,7 +289,7 @@ export function dockPoint(box, width, height, x, y) {
   return { side: left + width / 2 < box.width / 2 ? 'left' : 'right', position, left }
 }
 
-export function pointerControls(root, ui, dispatch) {
+export function pointerControls(root, ui, dispatch, settle = () => {}) {
   let drag, preventTap
   function down(e) {
     preventTap = null
@@ -236,6 +316,7 @@ export function pointerControls(root, ui, dispatch) {
     const { width, height } = d.box
     d.point = dockPoint(d.dock.parentElement.getBoundingClientRect(), width, height, d.x + dx, d.y + dy)
     d.dock.dataset.dragging = 'true'
+    d.dock.style.removeProperty('top')
     d.dock.style.left = d.point.left + 'px'
     d.dock.style.setProperty('--dock-y', d.point.position)
   }
@@ -262,6 +343,7 @@ export function pointerControls(root, ui, dispatch) {
     d.dock.style.removeProperty('left')
     delete d.dock.dataset.dragging
     if (ui.dock.moved) d.dock.querySelector('.lw-guide')?.remove()
+    settle()
   }
   function consumeClick(e) {
     const ignore = preventTap && preventTap.contains(e.target) && e.detail !== 0
@@ -292,6 +374,7 @@ export function pointerControls(root, ui, dispatch) {
     dock.dataset.side = ui.dock.side
     dock.dataset.moved = 'true'
     dock.style.setProperty('--dock-y', ui.dock.position)
+    settle()
     return true
   }
   return { keyboard, consumeClick, handlers: { pointerdown: down, pointermove: move, pointerup: finish, pointercancel: finish, lostpointercapture: finish } }

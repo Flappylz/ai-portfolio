@@ -1,11 +1,12 @@
 import { bankBoundary } from '../bank-policy.js'
 import {
-  actions, cards, storageKey, utilities, offers, until, commit, problem, has, createLedger,
+  clock, dateKey, actions, cards, storageKey, utilities, offers, until, commit, problem, has, createLedger,
   persist, restore, moneyAction, searchRows, totals, periods, cycleNames, cash, isDebit, cardName,
 } from './ledger.js'
 import { classify, parseIntent, cents } from './intent.js'
 
 const guide = {
+  payees: '只能核对本演示账户与林晓、陈宇、周宁的往来。可以说「查我转给林晓的记录」。',
   safety: '可先在卡片管理中冻结模拟卡。这里不能挂失、重置密码或核验身份，请勿发送卡号、证件或验证码。',
   branch: '演示网点「岚湾港支行」在海风路 6 号，模拟营业时间为工作日 9:00–17:00。这里的银行和地址均为虚构。',
   fees: '本演示只支持向三位样例联系人转账。确认后模拟即时到账，不收手续费。你可以在「我的」查看每一笔回执。',
@@ -36,8 +37,9 @@ function allowCloud(storage) {
 }
 
 export function createSession({ storage, resolveIntent, timeout = 5200, now } = {}) {
+  const currentTime = () => typeof now === 'function' ? now() : now ?? new Date()
   const a = {
-    ledger: restore(storage, now), messages: [], context: {}, pending: null, dialog: null,
+    ledger: restore(storage, currentTime()), messages: [], context: {}, pending: null, dialog: null,
     usesClassifier: typeof resolveIntent === 'function',
     cloud: typeof resolveIntent === 'function' && allowCloud(storage),
     toggleCloud() {
@@ -46,7 +48,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
       a.cloud = !a.cloud
       try { storage?.setItem('lanwan.cloud', a.cloud ? 'on' : 'off') } catch { /* Memory only */ }
     },
-    confirm, cancel, review, edit, ask, show, clear, reset, interrupt, markRead, inputAmount,
+    syncDay, confirm, cancel, review, edit, ask, show, clear, reset, interrupt, markRead, inputAmount,
   }
   let serial = 0
   const message = entry => {
@@ -65,10 +67,21 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
   }
   function reset() {
     clear()
-    a.ledger = createLedger(now)
+    a.ledger = createLedger(currentTime())
     try { storage?.removeItem(storageKey) } catch { /* Private mode. */ }
   }
+  // The demo resets every local day. Never apply a pre-midnight authorisation
+  // to a new day's seed balance, even when a tab has slept through midnight.
+  function syncDay() {
+    const date = currentTime()
+    if (a.ledger.today === dateKey(date)) return false
+    clear()
+    a.ledger = restore(storage, date)
+    reply('已切换到今天的模拟账本。昨天的操作不会延续，需要办理的业务请重新核对。', 'help')
+    return true
+  }
   function markRead(i) {
+    if (syncDay()) return
     a.ledger.notices.forEach((notice, j) => { if (i === undefined || i === j) notice.read = true })
     persist(a.ledger, storage)
   }
@@ -104,12 +117,15 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     if (intent === 'unfreeze' && !d.card && s.frozen.length === 1) d.card = s.frozen[0]
     const issue = problem(s, d)
     const incomplete = issue.startsWith('请选择') || (issue.startsWith('请输入') && d.amount === undefined)
-    const ready = latest.nonce ? '信息已更新，请再核对一次。' : '请核对办理信息。想改哪里，直接告诉我就好。'
+    const revised = intent === 'transfer' && latest.amount > 0 && d.amount !== latest.amount && !issue
+    const ready = revised ? '金额已从 ' + cash(latest.amount) + ' 改为 ' + cash(d.amount) +
+      (latest.contact === d.contact ? '，收款人仍是' : '，收款人是') + d.contact + '。请再核对一次。' : latest.nonce ? '信息已更新，请再核对一次。' : '请核对办理信息。想改哪里，直接告诉我就好。'
     const text = !issue ? ready : incomplete ? choices[intent] : issue
     a.context = { intent, draft: d, card: d.card, item: d.item, contact: d.contact }
     reply(text, 'draft', { nonce: d.nonce, title: actions[intent] })
   }
   function edit(patch) {
+    if (syncDay()) return
     const d = a.context.draft
     if (!d || a.dialog) return
     // A changed field invalidates even a previously dismissed confirmation sheet.
@@ -123,6 +139,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     edit({ raw, amount: raw === '' ? undefined : cents(raw) })
   }
   function review() {
+    if (syncDay()) return
     const { draft } = a.context
     if (!draft) return reply(noDraft)
     const error = problem(a.ledger, draft)
@@ -130,10 +147,11 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     a.dialog = { kind: 'review', draft: { ...draft } }
   }
   function confirm(nonce) {
+    if (syncDay()) return
     const { draft } = a.dialog || {}
     if (!draft || nonce !== draft.nonce || a.context.draft?.nonce !== nonce) return
     a.dialog = null
-    const result = commit(a.ledger, draft)
+    const result = commit(a.ledger, draft, clock(currentTime()))
     if (result.error) {
       a.context = {}
       reply(result.error)
@@ -198,17 +216,47 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
           filter, current: current[key], previous: previous[key],
         })
       }
+      case 'transferStatus': {
+        // Match the actual outbound row and its receipt. An old seeded debit
+        // alone says nothing about settlement at the other end.
+        const f = { period: 'recent', ...slots }
+        const rows = searchRows(s, f)
+        const ids = rows.map(row => row.id)
+        a.context = { intent, ids, filter: f, card, suspended, contact: f.keyword }
+        if (!ids.length) {
+          const message = suspended?.intent === 'transfer'
+            ? '没有查到匹配的入账或转出记录。待核对的转账还没提交，没有扣款。'
+            : '没查到匹配的转账记录。可以换个时间、收款人或金额再查。'
+          return reply(message, 'bills', { filter: f, ids })
+        }
+        const paid = s.receipts.filter(r => r.intent === 'transfer' && ids.includes(r.id))
+        if (paid.length > 1 || (!paid.length && ids.length > 1)) {
+          return reply('查到 ' + ids.length + ' 笔转账。请点开一笔核对时间和金额。', 'bills', { filter: f, ids })
+        }
+        const tx = paid.length ? rows.find(r => r.id === paid[0].id) : rows[0]
+        a.context.index = ids.indexOf(tx.id) + 1
+        a.context.contact = tx.title
+        if (paid.length) {
+          return reply('你在 ' + tx.time + ' 转给' + tx.title + '的 ' + cash(-tx.amount) + ' 已模拟到账。', 'receipt', { receiptId: tx.id })
+        }
+        const status = tx.amount > 0 ? tx.title + '转来的 ' + cash(tx.amount) + ' 已记入演示账户。'
+          : '这笔 ' + cash(-tx.amount) + ' 已转出。只有历史账单，没有收款方的到账回单。'
+        return reply(status, 'detail', { txId: tx.id })
+      }
       case 'stats':
       case 'bills': {
         const f = { period: intent === 'stats' ? 'month' : 'recent', ...slots }
         const rows = searchRows(s, f)
         const ids = rows.map(r => r.id)
         const { income, expenses } = totals(rows)
-        const text = !ids.length ? '这个范围里没有匹配的交易。可以换个时间或清除筛选。' :
+        const noRows = f.category === '转账' ? [periods[f.period], f.keyword].filter(Boolean).join(' · ') +
+          (f.flow === 'out' ? '没有匹配的转出记录。' : f.flow === 'in' ? '没有匹配的转入记录。' : '没有匹配的转账记录。')
+          : '这个范围里没有匹配的交易。可以换个时间或清除筛选。'
+        const text = !ids.length ? noRows :
           [cycleNames[f.cycle] || periods[f.period], f.category, f.keyword].filter(Boolean).join(' · ') + '共 ' + ids.length + ' 笔。' +
           (f.flow !== 'out' ? '收入 ' + cash(income) + '。' : '') + (f.flow !== 'in' ? '支出 ' + cash(expenses) + '。' : '')
         a.context = { intent, filter: f, ids, card, suspended }
-        return reply(text, intent, { filter: f, ids })
+        return reply(text + (f.spending ? '消费不含转账和信用卡还款。' : ''), intent, { filter: f, ids })
       }
       case 'detail': {
         const ids = c.ids || s.rows.map(r => r.id)
@@ -249,11 +297,13 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     }
   }
   function show(result, label = labels[result.intent]) {
+    if (syncDay()) return
     interrupt()
     if (label) message({ user: true, text: label })
     answer(result)
   }
   async function ask(raw) {
+    if (syncDay()) return
     const text = raw.trim().slice(0, 100)
     if (!text || a.pending || a.dialog) return
     const refusal = bankBoundary(text)
@@ -269,7 +319,7 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
       const timer = setTimeout(() => ctrl.abort(), timeout)
       try { result = await classify(resolveIntent, text, a.context, ctrl.signal) }
       finally { clearTimeout(timer) }
-      if (a.pending !== ctrl) return
+      if (a.pending !== ctrl || syncDay()) return
       a.pending = null
     }
     answer(result)

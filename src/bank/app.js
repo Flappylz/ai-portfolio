@@ -21,6 +21,21 @@ export function controller(options = {}, paint = () => {}) {
   const ui = initialUI()
   const stack = []
   let closed = false
+  let displayedDay = a.ledger.today
+
+  // A background tab may still show yesterday's dialog when the clock rolls
+  // over. Drop its navigation snapshots together with draft and lookup state.
+  function syncDay() {
+    if (closed) return false
+    const needsNotice = ui.page === 'chat' || a.dialog || a.pending || a.context.draft || a.context.suspended
+    a.syncDay()
+    if (displayedDay === a.ledger.today) return false
+    displayedDay = a.ledger.today
+    stack.length = 0
+    Object.assign(ui, newPage(), { text: '', page: needsNotice ? 'chat' : 'home' })
+    paint(needsNotice ? 'end' : 'start')
+    return true
+  }
 
   function navigate(page, key = '', tab = false) {
     if (page === 'chat' && ui.page === page) return
@@ -43,7 +58,7 @@ export function controller(options = {}, paint = () => {}) {
     ui.topic = null
   }
   function ask(text, refocus = false) {
-    if (closed || !text.trim() || a.dialog) return
+    if (closed || syncDay() || !text.trim() || a.dialog) return
     a.interrupt()
     navigate('chat')
     if (ui.topic && !isPrivate(text)) {
@@ -55,7 +70,7 @@ export function controller(options = {}, paint = () => {}) {
     const response = a.ask(text)
     paint('end', refocus)
     if (a.pending) response.then(() => {
-      if (!closed && ui.page === 'chat' && !a.pending) paint('end')
+      if (!closed && !syncDay() && ui.page === 'chat' && !a.pending) paint('end')
     })
     return response
   }
@@ -84,7 +99,7 @@ export function controller(options = {}, paint = () => {}) {
     show({ intent, ...fields }, label)
   }
   function dispatch(action, value = '', tab = false) {
-    if (closed) return
+    if (closed || syncDay()) return
     const [key, arg] = String(value).split('|')
     const s = a.ledger
     if (a.pending && ['cancel','choose','review'].includes(action)) a.interrupt()
@@ -215,6 +230,7 @@ export function controller(options = {}, paint = () => {}) {
       case 'filter':
         if (!['card', 'period', 'flow', 'category'].includes(key)) return
         if (key === 'period' || key === 'card') delete ui.filter.cycle
+        if (key === 'category' || key === 'flow') delete ui.filter.spending
         ui.filter[key] = arg
         ui.panel = ''
         break
@@ -278,36 +294,77 @@ export function controller(options = {}, paint = () => {}) {
     }
     paint(mode === 'start' && ui.page === 'chat' && a.messages.length ? 'end' : mode)
   }
-  return { a, ui, dispatch, ask, close() { closed = true; a.interrupt() } }
+  return { a, ui, dispatch, ask, syncDay, close() { closed = true; a.interrupt() } }
 }
 
-// Follow the message tail only while the reader is there. No document scrolling:
-// the host already follows the visible viewport when a keyboard opens.
+const atEnd = scroll => scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 3
+
+// Adjust the bank's own scroller. A keyboard can change its height several
+// times while it opens. Keep the amount and its actions together when possible.
+function revealField(scroll, field) {
+  const box = scroll.getBoundingClientRect()
+  const input = field.getBoundingClientRect()
+  const actions = field.closest?.('.lw-amount-actions')?.getBoundingClientRect()
+  const bottom = actions && actions.bottom - input.top <= box.height ? Math.max(input.bottom, actions.bottom) : input.bottom
+  // Preserve a pinned tail if the field, feedback and actions are already visible.
+  if (input.top >= box.top - .5 && bottom <= box.bottom + .5) return
+  const gap = Math.min(12, Math.max(0, (box.height - (bottom - input.top)) / 2))
+  if (bottom > box.bottom) scroll.scrollTop += bottom - box.bottom + gap
+  else scroll.scrollTop -= box.top + gap - input.top
+}
+
+// Layout can fire scroll before ResizeObserver, even with no user input.
+// Compare against the *previous* viewport before treating that as reading up.
 export function trackScroll(scroll, chat) {
-  if (typeof ResizeObserver !== 'function') return () => {}
-  const atEnd = () => scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 3
-  let pinned = chat && atEnd()
-  const remember = () => { pinned = chat && atEnd() }
-  const resized = new ResizeObserver(() => {
-    const field = document.activeElement
-    if (scroll.contains(field) && field.matches('input, select')) {
-      const box = scroll.getBoundingClientRect()
-      const input = field.getBoundingClientRect()
-      const gap = Math.min(12, Math.max(0, (box.height - input.height) / 2))
-      const actions = field.closest?.('.lw-form')?.querySelector('.lw-pair')?.getBoundingClientRect()
-      const bottom = actions && actions.bottom - input.top <= box.height - gap * 2 ? actions.bottom : input.bottom
-      if (bottom > box.bottom - gap) scroll.scrollTop += bottom - box.bottom + gap
-      else if (input.top < box.top + gap) scroll.scrollTop -= box.top + gap - input.top
-    } else if (pinned) scroll.scrollTop = scroll.scrollHeight
-  })
-  scroll.addEventListener('scroll', remember, { passive: true })
-  resized.observe(scroll)
-  const content = scroll.querySelector('.lw-feed')
-  if (content) resized.observe(content)
-  return () => {
-    resized.disconnect()
-    scroll.removeEventListener('scroll', remember)
+  const content = scroll.querySelector?.('.lw-feed')
+  let pinned = chat && atEnd(scroll)
+  let height = scroll.clientHeight
+  let width = scroll.clientWidth
+  let length = scroll.scrollHeight
+  let lastTop = scroll.scrollTop
+  function remember() {
+    const reflow = height !== scroll.clientHeight || width !== scroll.clientWidth || length !== scroll.scrollHeight
+    if (!reflow || scroll.scrollTop < Math.min(lastTop, scroll.scrollHeight - scroll.clientHeight) - 3) {
+      pinned = chat && atEnd(scroll)
+    }
+    lastTop = scroll.scrollTop
   }
+  function resized() {
+    const field = document.activeElement
+    height = scroll.clientHeight
+    width = scroll.clientWidth
+    length = scroll.scrollHeight
+    if (pinned && !atEnd(scroll)) scroll.scrollTop = length
+    if (scroll.contains(field) && field.matches('input, select')) revealField(scroll, field)
+    lastTop = scroll.scrollTop
+  }
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resized) : null
+  scroll.addEventListener?.('scroll', remember, { passive: true })
+  observer?.observe(scroll)
+  if (content) observer?.observe(content)
+  // Resize events can precede the first observer delivery on a keyboard change.
+  globalThis.addEventListener?.('resize', resized)
+  globalThis.visualViewport?.addEventListener?.('resize', resized)
+  return () => {
+    observer?.disconnect()
+    scroll.removeEventListener?.('scroll', remember)
+    globalThis.removeEventListener?.('resize', resized)
+    globalThis.visualViewport?.removeEventListener?.('resize', resized)
+  }
+}
+
+// Keep a visible message as the reading anchor when changing frame widths.
+// At the tail, resolve the new scroll height in the same task as the toggle.
+export function resizeChat(scroll, change) {
+  const feed = scroll.querySelector?.('.lw-feed')
+  if (!feed) return change()
+  const top = scroll.getBoundingClientRect().top
+  const pinned = atEnd(scroll)
+  const anchor = !pinned && Array.from(feed.children).find(el => el.getBoundingClientRect().bottom > top)
+  const offset = anchor && anchor.getBoundingClientRect().top - top
+  change()
+  if (pinned) scroll.scrollTop = scroll.scrollHeight
+  else if (anchor) scroll.scrollTop += anchor.getBoundingClientRect().top - scroll.getBoundingClientRect().top - offset
 }
 
 // CSS owns all frame breakpoints. The handle has a non-zero height only when
@@ -370,20 +427,22 @@ export function mount(host, options) {
   const phone = watchFrame(root)
   const expand = root.querySelector('.lw-expand')
   const intro = root.querySelector('.lw-intro')
-  const { a, ui, dispatch, ask, close } = controller({ storage, ...options }, paint)
+  const { a, ui, dispatch, ask, syncDay, close } = controller({ storage, ...options }, paint)
   let disposed = false
-  let untrack
+  let untrack, dock
   const gestures = pointerControls(root, ui, (action, value) => {
     remember()
     dispatch(action, value)
     if (action === 'fold') app.querySelector('.lw-tab-handle')?.focus({ preventScroll: true })
-  })
+  }, () => dock?.position())
   function toggleDisplay() {
     if (a.dialog) return
     // Keep the same DOM, navigation stack, scroll owner and live form.
-    const expanded = root.toggleAttribute('data-expanded')
-    expand.setAttribute('aria-pressed', String(expanded))
-    phone.sync()
+    resizeChat(app.querySelector('.lw-scroll'), () => {
+      const expanded = root.toggleAttribute('data-expanded')
+      expand.setAttribute('aria-pressed', String(expanded))
+      phone.sync()
+    })
   }
 
   function paint(mode, refocus) {
@@ -400,11 +459,11 @@ export function mount(host, options) {
     const pin = mode === 'end' || (mode === 'keep' && ui.page === 'chat' && ui.atEnd)
     scroll.scrollTop = pin ? scroll.scrollHeight : mode === 'keep' ? ui.scroll : 0
     ui.scroll = scroll.scrollTop
-    const stopTracking = trackScroll(scroll, ui.page === 'chat')
-    const releaseDock = watchDock(scroll)
+    const stopTracking = trackScroll(scroll, ui.page === 'chat' && Boolean(scroll.querySelector?.('.lw-feed')))
+    dock = watchDock(scroll, ui.dock)
     untrack = () => {
       stopTracking()
-      releaseDock()
+      dock?.disconnect()
     }
     if (a.dialog) {
       app.querySelector('.lw-modal button')?.focus({ preventScroll: true })
@@ -425,7 +484,7 @@ export function mount(host, options) {
   function remember() {
     const scroll = app.querySelector('.lw-scroll')
     ui.scroll = scroll?.scrollTop || 0
-    ui.atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - ui.scroll <= 3
+    ui.atEnd = scroll && atEnd(scroll)
   }
   function click(e) {
     if (gestures.consumeClick(e)) return
@@ -460,6 +519,8 @@ export function mount(host, options) {
       ui.searchDraft = isPrivate(e.target.value) ? undefined : e.target.value
     }
     if (e.target.matches('[data-amount]')) {
+      const scroll = app.querySelector('.lw-scroll')
+      const pinned = atEnd(scroll)
       a.inputAmount(e.target.value)
       const form = e.target.closest('.lw-form')
       const issue = issueText(a.ledger, a.context.draft)
@@ -472,6 +533,8 @@ export function mount(host, options) {
       reviewButton.dataset.v = a.context.draft.nonce
       reviewButton.disabled = Boolean(problem(a.ledger, a.context.draft))
       form.querySelectorAll('[data-v^="amount|"]').forEach(b => b.setAttribute('aria-pressed', 'false'))
+      if (pinned && !atEnd(scroll)) scroll.scrollTop = scroll.scrollHeight
+      if (e.target === document.activeElement) revealField(scroll, e.target)
     }
   }
   function formatInput(e) {
@@ -479,6 +542,7 @@ export function mount(host, options) {
     if (!draft || !e.target.matches('[data-amount]')) return
     const value = displayAmount(a.ledger, draft, e.type === 'focusin')
     if (value !== e.target.value) e.target.value = value
+    if (e.type === 'focusin') revealField(app.querySelector('.lw-scroll'), e.target)
   }
   function change(e) {
     if (e.target.dataset.filter) {
@@ -530,6 +594,10 @@ export function mount(host, options) {
   }
   const handlers = { click, input, change, submit, keydown, focusin: formatInput, focusout: formatInput, ...gestures.handlers }
   for (const [event, handler] of Object.entries(handlers)) root.addEventListener(event, handler)
+  const page = root.ownerDocument
+  const resume = () => { if (!page.hidden) syncDay() }
+  page?.addEventListener('visibilitychange', resume)
+  page?.defaultView?.addEventListener('pageshow', resume)
   if (options?.scenario === 'transfer') ask('给林晓转 200 元')
   else paint()
   return () => {
@@ -538,6 +606,8 @@ export function mount(host, options) {
     close()
     untrack?.()
     phone.dispose()
+    page?.removeEventListener('visibilitychange', resume)
+    page?.defaultView?.removeEventListener('pageshow', resume)
     for (const [event, handler] of Object.entries(handlers)) root.removeEventListener(event, handler)
     root.remove()
   }

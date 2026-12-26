@@ -138,6 +138,7 @@ export function searchRows(s, f = {}) {
     if (f.card && row.card !== f.card) return false
     if (f.cycle && (row.card !== 'credit' || (row.date > s.statement) !== (f.cycle === 'pending'))) return false
     if (f.category && row.category !== f.category) return false
+    if (f.spending && (row.amount > 0 || row.category === '还款' || row.category === '转账')) return false
     if (f.flow && (row.amount > 0 ? 'in' : 'out') !== f.flow) return false
     if (f.amount != null && Math.abs(row.amount) !== f.amount) return false
     if (f.keyword && ![row.title, row.category, row.id, cards[row.card].number, cards[row.card].title, yuan(Math.abs(row.amount)).replace(/,/g, '')]

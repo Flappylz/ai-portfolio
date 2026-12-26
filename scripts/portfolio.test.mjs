@@ -198,8 +198,15 @@ test('按银行案例原文逐句操作，核对页面保留修改后的金额�
   const view = () => renderApp(demo.a, demo.ui);
   const ledger = structuredClone(demo.a.ledger);
   const proof = projectsView('bank').split('class="case-proof"')[1].split('</section>')[0];
-  const steps = [...proof.matchAll(/「([^」]+)」/g)].map(match => match[1]);
-  assert.ok(view().includes(steps.shift()));
+  const [guide, dialogue] = proof.split('<dl class="case-dialogue">');
+  const labels = [...guide.matchAll(/「([^」]+)」/g)].map(match => match[1]);
+  assert.deepEqual(labels, ['AI 客服', '我的', '小岚 AI 客服']);
+  assert.ok(view().includes(labels[0]) && view().includes(labels[1]));
+  demo.dispatch('go', 'me', true);
+  assert.ok(view().includes(labels[2]));
+  demo.dispatch('go', 'chat');
+  assert.equal(demo.ui.page, 'chat');
+  const steps = [...dialogue.matchAll(/「([^」]+)」/g)].map(match => match[1]);
   const cancel = steps.pop();
   const kinds = [];
   for (const text of steps) {

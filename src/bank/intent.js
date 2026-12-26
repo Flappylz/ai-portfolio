@@ -65,7 +65,7 @@ function amountIn(text) {
   const clean = text.replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1')
     .replace(/(?:尾号|尾数|卡号|用|换)?(?:6218|9036|8172)(?!\d|元|块)/g, '')
     .replace(/第?[一二两三四五六七八九十\d]+(?:笔|条|个|张|项|家|次|天|周|月|号|日)/g, '')
-    .replace(/一[下共]|一[份起]|再来一|第一|同一|另[一外]/g, '')
+    .replace(/一[下共份起直个]|再来一|第一|同一|另[一外]/g, '')
   const values = [...clean.matchAll(/[-+]?(?:[\d.]+[万千]?|[零一二两三四五六七八九十百千万]+(?:点[零一二两三四五六七八九]+)?)(?:[元块毛角分])?/g)].map(m => m[0])
   if (!values.length) return undefined
   function parsePart(value) {
@@ -93,6 +93,47 @@ const indexOf = text => {
   return match ? Number(/\d/.test(match) ? match : chineseNumber(match)) : undefined
 }
 
+function stopsPayment(t) {
+  if (/改[成为给]|换[成为给]/.test(t)) return false
+  const negation = /(?:不想|没想|不准备|不要|不打算|别再|先别|先不|暂时不|不需要|不用|别|取消|停止).{0,14}(?:转|汇|打钱|打款|支付|扣款|还款|交费|缴费)/
+  const stop = /不(?:给.{0,6})?(?:转|汇|打款|付|还款|交费|缴费)(?:账|款|钱)?了/
+  const suffix = /(?:这笔|那笔|转账|汇款|转给).{0,14}(?:算了|取消|不办|不用|不要了|作废|撤销|撤回)/
+  const withdrawal = /[，,。!！]?(?:算了|不用了|不办了|先取消|取消吧|别转了)[。!！?？]*$/
+  return negation.test(t) || stop.test(t) || suffix.test(t) || withdrawal.test(t)
+}
+
+// Keep payment investigations local and read-only. A transfer can be named
+// without a verb ("刚才给林晓的 20 元到账了吗") or during a different draft.
+function readTransfer(t, { contact, card, period, amount }, context) {
+  const transfer = /转(?!人工|接|换)|汇[给款了过出入]|打[给款钱了]|给.+(?:打款|打钱|汇)/.test(t)
+  const other = /工资|奖金|利息|退[款费]|卡片?状态|冻结|信用卡|缴费|水费|电费/.test(t)
+  if (other && !transfer) return
+  const pending = /到账|到没到|到了吗|收到了?[没吗么?]|收到了没有|成功|失败|转出去了?没|[转汇打]了?没/.test(t)
+  const check = /状态|进度|是否已?转|转出去了|有没有转|没转账|扣款了没|凭证/.test(t)
+  const referred = /这笔|那笔|他|她|刚刚|刚才|上一笔/.test(t)
+  const related = transfer || contact || referred || context.intent === 'transfer' ||
+    context.intent === 'transferStatus' || context.filter?.category === '转账'
+  const summary = /多少|哪些|几笔|汇总|一共|总额|统计|明细|流水|记录/.test(t)
+  const history = /查|看|哪笔|账单|以前|之前|上次|刚才|刚刚|历史|[转汇打][了过]|有没有|是否|支付过|转出|转入|收到/.test(t)
+  const status = (pending || check) && related && !summary
+  if (!status && !(transfer && (summary || history || period))) return
+  if (!status && /改成|改为|改给|重新转|再转|换成|设为/.test(t)) return
+
+  // Only named demo contacts can narrow the ledger. Never silently turn
+  // an unknown recipient into a search for all recipients.
+  const unknown = /(?:转给|汇给|给|向)[\u4e00-\u9fa5]{2,3}/.test(t) &&
+    !contact && !/给我|给了谁|给谁|给他|给她|向他|向她|向我/.test(t)
+  if (unknown) return { intent: 'info', item: 'payees' }
+  const incoming = /(?:林晓|周宁|陈宇|他|她|对方|别人|转|汇|打)给我|向我|我收到了?|转入|转来|转过来|汇入|转进/.test(t) ||
+    (/收(?:到|了|过)/.test(t) && !/对方|她|他|转给|给.+转|向.+转/.test(t))
+  const outgoing = /[转汇打][给了过]|转出|汇出|给.+[转汇打]|向.+[转汇打]|转(?:账)?(?:共|了)?多少/.test(t)
+  const keyword = contact || (referred ? context.contact : undefined)
+  const flow = incoming ? 'in' : outgoing || status ? 'out' : undefined
+  const selected = amount > 0 && (/[元块角毛分]/.test(t) || status) ? amount : undefined
+  const f = cleanSlots({ card, period, flow, category: '转账', keyword, amount: selected })
+  return status ? { intent: 'transferStatus', period: 'today', ...f } : { intent: 'bills', ...f }
+}
+
 export function parseIntent(input, context = {}) {
   if (isPrivate(input)) return { intent: 'private' }
   const t = input.normalize('NFKC').replace(/\s+/g, '').replace(/帐/g, '账')
@@ -100,7 +141,8 @@ export function parseIntent(input, context = {}) {
   const previous = draft?.intent || context.intent
   const just = intent => ({ intent })
   if (!t) return just('unknown')
-  if (context.suspended && /继续|接着|刚才那笔|回来办/.test(t)) return just('resume')
+  if (stopsPayment(t)) return just('cancel')
+  if (context.suspended && /^(?:请|帮我|我想)?(?:继续|接着|回来办)/.test(t)) return just('resume')
   if (/^(?:我想|我|请|还是|先)?(?:先取消|帮我取消|不办了|别办|先算了|不要转|不要冻结|不想转|先别|不了|不用了|算了|不用办了|不需要了|先不[做办转交缴还]|取消|撤销|停止|退出|放弃|不要了|别转|不转了|取消操作|不[交缴还]了)/.test(t) && !/改[成为]|换[成为]|取消冻结/.test(t)) return just('cancel')
   if (/^(?:好[的啊]?|是的?|可以|确认|确定|没问题|对[的啊]?|继续|就这样|直接)(?:吧|的|了|,|[，,]?确认|办理|提交|支付|转账|还款|缴费|执行|操作|发送|转|冻结|解冻|领券|报名|兑换|一下|[。!！])*$/.test(t)) return just('review')
   if (draft?.intent === 'ticket') {
@@ -119,7 +161,7 @@ export function parseIntent(input, context = {}) {
   const faq = pick({
     safety: /忘记|换绑|修改手机|丢了|丢失|挂失|安全|诈骗/,
     branch: /网点|营业厅|营业时间|地址|ATM|柜台/i,
-    fees: /手续费|服务费|收费|多久到|到账时间|多久到账/,
+    fees: /手续费|服务费|收费|多久到|到账时间|多久到账|转账费用|汇款费用|转账要钱|转账免费/,
     rates: /利率|存款利息|定期存款|贷款|理财|外汇|汇率|基金/,
   }, t)
   if (faq) return { intent: 'info', item: faq }
@@ -152,6 +194,10 @@ export function parseIntent(input, context = {}) {
   const change = /换|改|调|设置|设为|提到|降到|提高|降低|不对|说错|不是|应该是/.test(t)
   const limit = (previous === 'limits' && change) || (card !== 'credit' && /额度/.test(t) && (change || isDebit(card))) || /限额|转账额度|最多.*转|(?:以|能)转多少|转多少(?:钱)?[啊吗]?\?|还能转|上限/.test(t)
   const creditQuery = /账单日|还款日|几号还|欠|待还|应还|还多少|还款额|要还|还剩多少额度|最低还款|额度|可用信用|未出账|什么时候还/.test(t)
+  if (!limit && !/对比|环比|转人工|转接|信用卡还款|限额|能转/.test(t)) {
+    const read = readTransfer(t, { contact, card, period, amount }, context)
+    if (read) return read
+  }
   const history = query && !/确认|帮我还|替我还|还清|还掉/.test(t)
   if (ids && !period && /是谁扣的|谁扣的|在哪(?:里)?消费|交易时间|哪天付的|什么时候付的|给谁转的|转给谁|哪(?:个|张)卡扣|哪(?:个|张)卡付|什么时间|几点付的|什么时候扣|用什么付/.test(t)) {
     return { intent: 'detail', index: index || context.index || 1 }
@@ -219,7 +265,8 @@ export function parseIntent(input, context = {}) {
     if (/最大/.test(t)) return { intent: 'detail', largest: true }
     return { intent: 'detail', index: /最后/.test(t) ? (ids?.length || 1) : /下一?笔/.test(t) ? (context.index || 1) + 1 : /上一?笔/.test(t) ? (context.index || 2) - 1 : index ?? context.index ?? 1 }
   }
-  const flow = /收入|入账|进账|转入|进了|到账|收了|赚了|工资/.test(t) ? 'in' : /支出|花|消费|开销|转出|付了|扣款|用掉|用了|花销/.test(t) ? 'out' : undefined
+  const both = /收入.{0,3}支出|支出.{0,3}收入|收支/.test(t)
+  const flow = both ? undefined : /收入|入账|进账|转入|进了|到账|收了|赚了|工资/.test(t) ? 'in' : /支出|花|消费|开销|转出|付了|扣款|用掉|用了|花销/.test(t) ? 'out' : undefined
   const category = pick(labels, t)
   const keyword = contact || t.match(/海风咖啡|咖啡|地铁|出租车|电影|超市|山茶|书店|餐厅|电费|水费|燃气费|话费|酒店|利息|奖金|供电|水务|花店|灯塔/)?.[0]
   const compare = /对比上(?:个)?月|比上(?:个)?月|和上(?:个)?月比|跟上(?:个)?月比|两个月对比|环比|跟本月比|上月和本月|本月和上月/.test(t)
@@ -238,7 +285,9 @@ export function parseIntent(input, context = {}) {
     }
     if (/所有卡|全部卡|信用卡还款/.test(t)) delete f.card
     if (period || compare || billCard && billCard !== 'credit' || !f.card) delete f.cycle
-    if (/收支|全部类型/.test(t)) delete f.flow
+    if (both || /全部类型/.test(t)) delete f.flow
+    if (/收支|全部类型|支出|收入|还款|转账|流水|账单/.test(t) || category) delete f.spending
+    if (/消费/.test(t) && !/还款|转账/.test(t)) f.spending = true
     if (/最新|时间顺序/.test(t)) delete f.sort
     const rank = /最大|最高|最贵|哪.*笔.*最多|最多.*笔/.test(t)
     const stats = !rank && /分析|统计|占比|最多|去哪|花在哪|汇总|分类/.test(t) || previous === 'stats' && follow && !/明细|流水|账单/.test(t)

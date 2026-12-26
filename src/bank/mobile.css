@@ -57,7 +57,9 @@
 }
 .lw-bank .lw-primary-grid .lw-symbol { width: 75%; height: auto; stroke-width: 2.65; }
 .lw-bank .lw-primary-grid .lw-accent { stroke: #2361ed; }
-.lw-bank .lw-promo { position: relative; }
+/* The dots' entire touch row stays below the campaign button, even when
+   a left-docked assistant moves its text toward the middle of the screen. */
+.lw-bank .lw-promo { position: relative; --lw-indicator-height: 28px; }
 .lw-bank .lw-story, .lw-bank .lw-event-image {
   width: 100%; min-height: clamp(110px, 35.5cqw, 227px);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
@@ -68,7 +70,7 @@
 .lw-bank .lw-slide .lw-story {
   touch-action: pan-y pinch-zoom;
   background-image: linear-gradient(var(--lw-horizon), transparent 17%), var(--lw-picture);
-  padding-block: 12px 22px;
+  padding-block: clamp(6px, 10cqw - 26px, 12px) var(--lw-indicator-height);
 }
 .lw-bank .lw-story > span { display: flex; flex-direction: column; align-items: flex-start; }
 .lw-bank .lw-story strong, .lw-bank .lw-event-image h3 {
@@ -88,7 +90,7 @@
   box-shadow: 0 2px 5px #00185333; color: #70320d;
 }
 .lw-bank .lw-indicators { display: flex; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%); }
-.lw-bank .lw-indicators button { min-height: 28px; min-width: 25px; border-radius: 14px; }
+.lw-bank .lw-indicators button { min-height: var(--lw-indicator-height); min-width: 25px; border-radius: 14px; }
 .lw-bank .lw-indicators button span { background: #ffffff9c; width: 6px; height: 5px; border-radius: 5px; }
 .lw-bank .lw-indicators [aria-pressed=true] span { background: white; width: 17px; }
 
@@ -229,7 +231,7 @@
   .lw-bank .lw-primary-grid { padding-block: 3px 0; }
   .lw-bank .lw-primary-grid .lw-service { gap: 3px; }
   .lw-bank .lw-primary-grid i { width: 30px; }
-  .lw-bank .lw-slide .lw-story { padding-block: 7px 16px; min-height: 100px; }
+  .lw-bank .lw-slide .lw-story { min-height: 100px; }
   .lw-bank .lw-service-grid { padding-block: 6px 4px; row-gap: 4px; }
   .lw-bank .lw-service-grid .lw-service { padding-block: 3px; }
   .lw-bank .lw-news { min-height: 36px; }

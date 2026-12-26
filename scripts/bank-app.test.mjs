@@ -264,6 +264,8 @@ test('mount and repeated dispose release exactly the bound listeners without a b
     removeEventListener:(key,fn)=>{assert.equal(fn,listeners.get(key)); listeners.delete(key)},
     remove:()=>{removed++},
   }
+  const pageListeners = { addEventListener:root.addEventListener, removeEventListener:root.removeEventListener }
+  root.ownerDocument = { ...pageListeners, defaultView:pageListeners }
   try {
     globalThis.document = {activeElement:null}
     globalThis.setTimeout = () => { timers++ }
@@ -271,6 +273,10 @@ test('mount and repeated dispose release exactly the bound listeners without a b
     assert.match(app.innerHTML,/储蓄总额/)
     assert.equal(device.dataset.page,'home')
     assert.ok(listeners.has('submit'))
+    assert.ok(listeners.has('pageshow'))
+    assert.ok(listeners.has('visibilitychange'))
+    listeners.get('visibilitychange')()
+    listeners.get('pageshow')()
     dispose()
     dispose()
     assert.equal(listeners.size,0)

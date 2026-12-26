@@ -66,7 +66,7 @@ function caseStudyView(item, flow) {
 function bankCaseView(sections) {
   return `<section class="case-proof" aria-labelledby="case-proof-title">
     <h2 id="case-proof-title">从一杯咖啡查起</h2>
-    <p>在岚湾银行点右侧的「AI 客服」气泡，试试下面几句话。只用演示数据，不要输入真实卡号或密码。</p>
+    <p>打开岚湾银行，点「AI 客服」气泡，试试下面几句话。如果气泡收起来了，可以点屏幕边缘的小岚头像，或从「我的」进入「小岚 AI 客服」。请使用演示数据，不要输入真实卡号或密码。</p>
     <dl class="case-dialogue">
       <div><dt>查一笔消费</dt><dd>问「近七天的餐饮支出」，再问「第一笔呢」。对照明细里的商户和金额，看看客服找的是哪笔消费。</dd></div>
       <div><dt>查优惠</dt><dd>问「有哪些活动」，找找海风咖啡日。只看活动详情，报名状态会变吗？</dd></div>

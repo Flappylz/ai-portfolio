@@ -110,8 +110,9 @@ function bills(s, ui) {
   return `<div class="lw-pad">
     <div class="lw-search-slot"><form class="lw-search" data-search>${icon('search', 18)}<input aria-label="搜索账单" maxlength="30" enterkeyhint="search" placeholder="商户、分类、卡尾号或金额" autocomplete="off" value="${esc(ui.searchDraft ?? f.keyword)}"><button type="submit">搜索</button></form></div>
     <div class="lw-filters">${select('period', '时间范围', periods)}${select('flow', '收支类型', flowLabel, '全部收支')}${select('category', '交易分类', categoriesList, '全部分类')}${select('card', '银行卡', Object.fromEntries(Object.keys(cards).map(k => [k, cards[k].number])), '全部卡')}</div>
-    ${head((cycleNames[f.cycle] ? cycleNames[f.cycle] + ' · ' : '') + '共 ' + items.length + ' 笔' + (f.amount ? ' · ' + cash(f.amount) : ''), button('sort', f.sort ? '按时间' : '按金额', 'lw-link') + button('resetFilter', '清空筛选', 'lw-link'))}
+    ${head((f.spending ? '消费 · ' : '') + (cycleNames[f.cycle] ? cycleNames[f.cycle] + ' · ' : '') + '共 ' + items.length + ' 笔' + (f.amount ? ' · ' + cash(f.amount) : ''), button('sort', f.sort ? '按时间' : '按金额', 'lw-link') + button('resetFilter', '清空筛选', 'lw-link'))}
     <div class="lw-report">
+      ${f.spending ? '<div class="lw-scope">消费不含转账和信用卡还款</div>' : ''}
       <div class="lw-month"><span>收入（元）<b>${yuan(income)}</b></span><span>支出（元）<b>${yuan(expenses)}</b></span></div>
       <div class="lw-net">结余 ${income < expenses ? '−' : ''}${cash(Math.abs(income - expenses))}${button('analyse', '小岚分析' + arrow, 'lw-link')}</div>
       ${spendPanel(data, ui)}
@@ -347,14 +348,15 @@ function draft(s, d, reviewing) {
   if (intent === 'repay') code.push(chooser(d, 'amount', '还款方式', [
     ['full', '全额'], ...(minimum(s) ? [['minimum', '最低 ' + cash(minimum(s))]] : []),
   ]))
+  const amountFields = []
   if (['transfer', 'repay', 'setLimit'].includes(intent)) {
     const label = intent === 'setLimit' ? '每日转账限额' : intent === 'repay' ? '还款金额' : '转账金额'
     const value = displayAmount(s, d)
-    code.push(`<label class="lw-amount">${label}（元）<span><b aria-hidden="true">¥</b><input inputmode="decimal" enterkeyhint="done" maxlength="10" data-amount aria-label="${label}" aria-invalid="${Boolean(issueText(s, d))}" value="${esc(value)}" placeholder="${intent === 'setLimit' ? '100 至 50,000' : '0.00'}" autocomplete="off"></span></label>`)
+    amountFields.push(`<label class="lw-amount">${label}（元）<span><b aria-hidden="true">¥</b><input inputmode="decimal" enterkeyhint="done" maxlength="10" data-amount aria-label="${label}" aria-invalid="${Boolean(issueText(s, d))}" value="${esc(value)}" placeholder="${intent === 'setLimit' ? '100 至 50,000' : '0.00'}" autocomplete="off"></span></label>`)
   }
   if (['transfer','repay'].includes(intent)) {
     const amount = payable(s, d)
-    code.push('<output class="lw-words">' + (amount && !problem(s, d) ? capitalAmount(amount) : '') + '</output>')
+    amountFields.push('<output class="lw-words">' + (amount && !problem(s, d) ? capitalAmount(amount) : '') + '</output>')
   }
   if (['join', 'claim'].includes(intent)) {
     code.push(select('选择活动', offers))
@@ -374,8 +376,11 @@ function draft(s, d, reviewing) {
   return `<div class="lw-form">
     <h3>${actions[intent]}</h3>
     ${code.join('')}
-    <p class="lw-error" role="status">${issueText(s, d)}</p>
-    <div class="lw-pair">${reviewing ? '<span aria-hidden="true"></span>' : button('cancel', abandon[intent], 'lw-secondary')}${button('review', '核对信息', 'lw-primary', d.nonce, problem(s, d) ? 'disabled' : '')}</div>
+    <div class="${amountFields.length ? 'lw-amount-actions' : 'lw-form-actions'}">
+      ${amountFields.join('')}
+      <p class="lw-error" role="status">${issueText(s, d)}</p>
+      <div class="lw-pair">${reviewing ? '<span aria-hidden="true"></span>' : button('cancel', abandon[intent], 'lw-secondary')}${button('review', '核对信息', 'lw-primary', d.nonce, problem(s, d) ? 'disabled' : '')}</div>
+    </div>
   </div>`
 }
 
@@ -447,6 +452,10 @@ function chat(a, ui) {
   }).join('')}${a.pending ? '<p class="lw-hint" role="status">小岚正在理解你的问题…</p>' : ''}${contextPrompt(ui.topic)}</div>`
 }
 
+function cloudNotice(a) {
+  return a.usesClassifier ? button('cloud', a.cloud ? '疑难问句发至云端 AI' : '仅本机处理', 'lw-cloud', '', 'aria-label="云端 AI 辅助识别疑难问句" aria-pressed="' + a.cloud + '"') : '模拟服务'
+}
+
 function composer(a, ui) {
   const last = a.messages.at(-1)
   const receiptIntent = last?.kind === 'receipt' && a.ledger.receipts.find(r => r.id === last.receiptId)?.intent
@@ -469,7 +478,7 @@ function composer(a, ui) {
   return `<div class="lw-compose">
     <div class="lw-chips">${suggestions.map(t => ask(t)).join('')}${stop}</div>
     <form data-chat><input type="text" aria-label="对小岚说" enterkeyhint="send" maxlength="100" autocomplete="off" value="${esc(ui.text)}" placeholder="${a.context.draft ? '可以补充或修改信息' : '问小岚，或直接说要办的事'}"><button type="submit" aria-label="发送" ${a.pending ? 'disabled' : ''}>${icon('send', 21)}</button></form>
-    <small>${a.usesClassifier ? button('cloud', a.cloud ? '疑难问句发至云端 AI' : '仅本机处理', 'lw-cloud', '', 'aria-label="云端 AI 辅助识别疑难问句" aria-pressed="' + a.cloud + '"') : '模拟服务'}<span>请勿输入个人信息</span></small>
+    <small>${cloudNotice(a)}<span>请勿输入个人信息</span></small>
   </div>`
 }
 // Label, icon, destination, local synonyms and optional form action.
@@ -496,7 +505,8 @@ const otherServices = [
   ['扫一扫', 'search', 'scan', '收款码 电费单 优惠码 扫码'],
 ]
 
-function directory(s, query, searchDraft) {
+function directory(a, query, searchDraft) {
+  const s = a.ledger
   const match = ([label, , , terms]) => !query || (label + ' ' + terms).toLowerCase().includes(query.toLowerCase())
   const money = shortcuts.filter(match)
   const extras = otherServices.filter(match)
@@ -508,7 +518,8 @@ function directory(s, query, searchDraft) {
   const search = `<div class="lw-search-slot"><form class="lw-search" data-lookup>${icon('search', 18)}<input type="search" aria-label="搜索服务和账单" placeholder="服务、商户、卡尾号" maxlength="30" enterkeyhint="search" value="${esc(searchDraft ?? query)}" autocomplete="off"><button type="submit">搜索</button></form></div>`
   const hot = '<div class="lw-topics"><span>常用搜索</span>' + ['还款', '限额', '咖啡'].map(k => button('lookup', k, 'lw-link', k)).join('') + '</div>'
   const askMore = query ? button('ask', symbol('spark', 19) + '<span>问小岚「' + esc(query) + '」</span>' + arrow,
-    'lw-search-ask', query) : ''
+    'lw-search-ask', query) + (a.usesClassifier
+      ? '<div class="lw-search-consent">' + cloudNotice(a) + '<span>请勿输入个人信息</span></div>' : '') : ''
   return search + (query ? askMore : hot) + (query ? head('服务 · ' + (money.length + extras.length) + ' 项', button('lookup', '清空', 'lw-link')) : head('日常金融')) +
     (money.length ? '<div class="lw-tiles">' + money.map(([label, symbol, key, , action]) => tile(key, label, symbol, !action)).join('') + '</div>' : '') +
     (query ? '' : '<div class="lw-head lw-dock-place"><h3>账户与服务</h3></div>') + extras.map(([label, symbol, key, , action]) =>
@@ -550,7 +561,7 @@ function extraPage(a, ui) {
       ${hint('全模拟体验，不涉及真实资金。业务记录仅在当前标签页内保留，当日有效。')}`
     case 'safety': return safety(s)
     case 'scan': return scanner(s, ui)
-    case 'more': return directory(s, ui.query, ui.searchDraft)
+    case 'more': return directory(a, ui.query, ui.searchDraft)
     default: return ''
   }
 }
