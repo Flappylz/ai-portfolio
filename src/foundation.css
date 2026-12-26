@@ -101,7 +101,6 @@ input::placeholder, textarea::placeholder { color: var(--portfolio-muted); opaci
 .brand-mark { color: var(--accent); width: 32px; height: 32px; }
 .brand strong { font-size: 22px; font-weight: 700; letter-spacing: -.05em; }
 .brand-role { font-size: 15px; font-weight: 500; border-left: 1px solid var(--line); color: var(--muted); margin-left: 5px; padding-left: 14px; line-height: 1.2; }
-@media (max-width: 880px) { .brand-role { display: none; } }
 .site-nav { gap: clamp(16px, 2.8vw, 42px); }
 .site-nav a { justify-content: center; min-width: 44px; min-height: 48px; font-weight: 550; font-size: 16px; transition: color .16s; }
 .site-nav a[aria-current], .site-nav a:hover, .footer-links a:hover { color: var(--accent); }
@@ -152,11 +151,9 @@ input::placeholder, textarea::placeholder { color: var(--portfolio-muted); opaci
 .display-title::after { content: ""; display: inline-block; width: .205em; height: .205em; border-radius: 100%; background: var(--accent); margin-left: .105em; }
 .folio-lede { margin-top: 10px; color: var(--portfolio-copy); font-size: clamp(16px, 1.44vw, 18px); line-height: 1.65; }
 @media (max-width: 740px) {
-  .portfolio-header { column-gap: 6px; min-height: 66px; }
   .site-nav { gap: clamp(2px, 1.6vw, 12px); }
   .site-nav a { font-size: 15px; }
   .brand { gap: 6px; }
-  .brand-mark { width: 27px; height: 27px; }
   .brand strong { font-size: 19px; }
   .portfolio-header .button { padding: 8px 10px; font-size: 14px; }
   .section-pad { padding-block: 10px 38px; }
@@ -169,17 +166,11 @@ input::placeholder, textarea::placeholder { color: var(--portfolio-muted); opaci
   .footer-links { gap: 14px; }
 }
 @media (max-width: 540px) {
-  .portfolio-header { grid-template-columns: 1fr auto auto; }
-  .portfolio-header .resume-download { color: var(--accent); min-width: 44px; border: 0; padding: 0; }
-  .portfolio-header .resume-download .icon { width: 20px; height: 20px; }
-  .portfolio-header .resume-download span { display: none; }
   .site-nav { gap: 0; }
   .tab-links a { font-size: 15px; }
 }
 @media (max-width: 374px) {
-  .portfolio-header { column-gap: 0; min-height: 60px; }
   .brand { gap: 4px; }
-  .brand-mark { width: 22px; height: 22px; }
   .brand strong { font-size: 16px; }
   .site-nav a { min-width: 40px; font-size: 14px; }
   .portfolio-header .resume-download { justify-content: flex-end; min-width: 34px; }
@@ -204,20 +195,17 @@ input::placeholder, textarea::placeholder { color: var(--portfolio-muted); opaci
 .portfolio-header .resume-download:hover { border-color:var(--accent); }
 .display-title::after { border-radius:0; background:#ff7746; clip-path:polygon(45% 0,100% 23%,86% 88%,16% 100%,0 38%); }
 .portfolio-footer .footer-brand::before { content:""; display:block; width:24px; height:24px; background:url('/favicon.svg') center/contain no-repeat; }
-@media(max-width:1010px){.brand-role {display:none}}
-@media(max-width:880px){
+@media(max-width:1010px){
+  .brand-role {font-size:13px; padding-left:9px; margin-left:2px}
   .portfolio-header {grid-template-columns:auto 1fr auto; column-gap:14px;min-height:68px}
   .site-nav {justify-self:center;gap:clamp(4px,1.9vw,16px)}
 }
-@media(max-width:710px){
+@media(max-width:740px){
   .portfolio-header {grid-template-columns:1fr auto; grid-template-rows:54px 44px;column-gap:8px;}
   .brand-mark {width:28px; height:28px}
-  .brand-role {display:inline-block; font-size:13px; padding-left:10px; margin-left:4px}
   .site-nav {grid-column:1/-1; grid-row:2; width:100%; justify-content:space-between; gap:0}
   .site-nav a {min-height:44px; font-size:15px}
   .portfolio-header .resume-download {border:0; min-height:44px; background:none; padding:0; color:var(--accent); gap:5px;}
-  .portfolio-header .resume-download span {display:inline}
   .portfolio-header .resume-download .icon {width:16px; height:16px}
   .portfolio-footer .footer-brand::before {display:none}
 }
-@media(max-width:350px){.brand-role {display:none}}

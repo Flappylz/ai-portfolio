@@ -1,3 +1,4 @@
+import { productNames } from '../data/product-names.js';
 import { lessons, number } from './lessons.js';
 import { questions } from './questions.js';
 
@@ -85,7 +86,7 @@ export function change(record, day, action, item, value) {
 }
 
 export function noteText({ records, criteria }) {
-  const lines = ['Agent 实验课 · 我的笔记', ''];
+  const lines = [productNames.builder + ' · 我的笔记', ''];
   records.forEach((record, day) => {
     lines.push(number(day) + ' ' + lessons[day].name + (record.done ? '（已确认完成）' : ''));
     if (day) lines.push('自测答对 ' + score(day, record) + ' / 3');

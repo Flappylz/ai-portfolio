@@ -25,6 +25,12 @@ const errors = {
 const states = { idle: '麦克风已关闭', connecting: '正在接通…', listening: '已接通',
   hearing: '小关在听', thinking: '小关在想…', speaking: '小关在说话', ended: '对话已结束' };
 
+// Clean only unambiguous restarts at clause boundaries in the displayed ASR.
+// Keep deliberate repetition, quoted speech, typed input and gesture detection intact.
+export function displayTranscript(text = '') {
+  return text.trim().replace(/(^|[，,。！？!?；;]\s*)(你|我|您|我们|你们)\2(?=能|可以|想|需要|准备|打算|觉得|希望)/gu, '$1$2');
+}
+
 export function bindCompanionEvents(stage) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
@@ -38,7 +44,7 @@ export function bindCompanionEvents(stage) {
   const base = import.meta.env.VITE_VOICE_RUNTIME_URL || window.__VOICE_RUNTIME_URL;
   const prepare = () => prepareCompanion(base, signal).catch(() => '');
   let runtime = prepare();
-  let call, audio, model, timer, waitHint, connectedAt, phase, remote, local, pendingInput;
+  let call, audio, model, timer, waitHint, connectedAt, phase, remote, pendingInput;
   let micRequest, hasMic = false, sending = false, stopped = false;
 
   function notice(message = '') {
@@ -64,6 +70,7 @@ export function bindCompanionEvents(stage) {
       $('video-error').hidden = false;
       if (!name) {
         $('rate').textContent = '';
+        stage.toggleAttribute('data-video-failed', true);
         $('motion').hidden = true;
         $('reload').hidden = false;
         for (const button of poseButtons) button.disabled = true;
@@ -76,6 +83,7 @@ export function bindCompanionEvents(stage) {
 
   function motion(paused) {
     portrait.pause(paused);
+    stage.toggleAttribute('data-paused', paused);
     const label = paused ? '继续播放画面' : '暂停画面';
     $('motion').title = label;
     $('motion').setAttribute('aria-label', label);
@@ -84,6 +92,7 @@ export function bindCompanionEvents(stage) {
     else $('rate').textContent = '';
   }
   $('reload').onclick = () => {
+    stage.toggleAttribute('data-video-failed', false);
     $('reload').hidden = $('video-error').hidden = true;
     $('motion').hidden = false;
     for (const button of poseButtons) button.disabled = false;
@@ -102,7 +111,10 @@ export function bindCompanionEvents(stage) {
   function refresh(next = phase) {
     phase = portrait.phase = next;
     stage.dataset.phase = next;
-    $('status').textContent = next === 'listening' && hasMic ? '开麦中' : states[next];
+    const openingMic = Boolean(micRequest && !call);
+    stage.toggleAttribute('data-opening-mic', openingMic);
+    $('status').textContent = openingMic ? '正在打开麦克风…'
+      : next === 'listening' && hasMic ? '开麦中' : states[next];
     $('time').hidden = !connectedAt;
     $('end').hidden = !call && !micRequest;
     $('stop').hidden = !call || !['speaking', 'thinking'].includes(next);
@@ -110,18 +122,19 @@ export function bindCompanionEvents(stage) {
     send.disabled = !input.value.trim() || sending || Boolean(micRequest);
     mic.disabled = Boolean(micRequest || sending);
     mic.setAttribute('aria-pressed', String(hasMic));
-    mic.innerHTML = icon(hasMic ? 'mute' : 'mic') + (hasMic ? '关闭麦克风' : micRequest ? '正在开麦…' : '开麦聊天');
+    mic.innerHTML = icon(hasMic ? 'mute' : 'mic') + (hasMic ? '关闭我的麦克风' : micRequest ? '正在开麦…' : call ? '打开麦克风' : '开麦聊天');
+    mic.title = hasMic ? '只关闭你的麦克风，小关会继续说话' : '打开麦克风和小关说话';
     for (const b of stage.querySelectorAll('[data-starter]')) b.disabled = Boolean(sending || micRequest);
   }
 
-  function line(who, text, partial) {
+  function line(who, text, partial, label = who === 'user' ? '你' : '小关') {
     if (!text) return;
     const nearEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 64;
     if (!partial) {
       partial = document.createElement('div');
       partial.className = 'companion-message ' + who;
       const name = document.createElement('span');
-      name.textContent = who === 'user' ? '你' : '小关';
+      name.textContent = label;
       partial.append(name, document.createElement('p'));
       log.append(partial);
       log.hidden = false;
@@ -132,11 +145,20 @@ export function bindCompanionEvents(stage) {
     return partial;
   }
 
+  function markUnfinished(reason) {
+    if (!remote) return;
+    const nearEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 64;
+    const note = document.createElement('small');
+    note.textContent = reason;
+    remote.append(note);
+    remote = null;
+    if (nearEnd) log.scrollTop = log.scrollHeight;
+  }
+
   function stopReply() {
     stopped = true;
     audio?.silence(true);
-    if (remote) remote.firstChild.textContent = '小关 · 已打断';
-    remote = null;
+    markUnfinished('这条回复已打断');
     captions.clear();
   }
 
@@ -152,13 +174,10 @@ export function bindCompanionEvents(stage) {
       else captions.clear();
       refresh('hearing');
     }
-    if (type === 'partial_transcript' || type === 'final_transcript') {
-      local = line('user', transcript, local);
-      if (type === 'final_transcript') {
-        local = null;
-        const action = requestGesture(transcript || '');
-        if (action && !portrait.paused) void portrait.gesture(action);
-      }
+    if (type === 'final_transcript' && transcript) {
+      line('user', displayTranscript(transcript), null, '你（语音）');
+      const action = requestGesture(transcript);
+      if (action && !portrait.paused) void portrait.gesture(action);
     }
     if (type === 'speech_stopped' && phase === 'hearing') refresh('listening');
     if (type === 'thinking') {
@@ -201,9 +220,8 @@ export function bindCompanionEvents(stage) {
     audio?.close();
     audio = null;
     previous?.close();
-    if (remote && !stopped) remote.firstChild.textContent = '小关 · 未说完';
+    markUnfinished('通话结束，这条未播完');
     hasMic = sending = false;
-    local = remote = null;
     $('play').hidden = true;
     $('active').textContent = '';
     captions.clear();

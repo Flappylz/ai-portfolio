@@ -7,6 +7,14 @@ import { number } from './lessons.js';
 
 const fmt = n => n.toLocaleString('en-US');
 const title = (heading, label) => `<div class="bl-heading"><h3>${heading}</h3><span>${label}</span></div>`;
+// UTC request dates, checked against the archived call and token totals.
+// The retrieval exercise and fixed-response traces have no capture timestamps.
+const measuredOn = {
+  cache: '2026-12-15', tools: '2026-12-15', skills: '2026-12-15',
+  sdk: '2026-12-15', evaluation: '2026-12-15',
+};
+const replayLabel = (model, date) => `${model} · ${date} 实测回放`;
+const undated = '历史回放（未记录采集日期）';
 const hint = text => `<p class="bl-hint">${text}</p>`;
 const result = (text, tone = '') => `<p class="bl-result ${tone}">${text}</p>`;
 const button = (key, label, primary = false) =>
@@ -85,7 +93,7 @@ function caching({ step }) {
     `第二次复用了 <b>${fmt(cached)}</b> 个输入 Token，剩下 ${input - cached} 个没有命中。接下来，只把开头的“版本甲”换成“版本乙”。`,
     '第三次输入长度没变，但开头变了，缓存命中又回到了 0。把稳定的说明放在开头，会更有利于复用。',
   ];
-  return title('输入里有多少可以复用？', 'GPT-5.4 nano · 实测回放') +
+  return title('输入里有多少可以复用？', replayLabel('GPT-5.4 nano', measuredOn.cache)) +
     `<div class="bl-key"><span>已命中</span><span>未命中</span></div>
     <div class="bl-bars">${cache.map((row, i) => meter(labels[i], i <= step ? row.cached : 0,
       row.input, i <= step ? fmt(row.cached) : '待回放', i > step ? 'bl-wait' : '')).join('')}</div>` +
@@ -106,7 +114,7 @@ function calls({ step, guard }) {
     ['助手回答', '活动时间为本周二，集合地点在蓝厅。', '本次只提取活动信息，没有发起删除。'],
   ];
   const [label, message, explanation] = rows[step];
-  return title('一条通知的处理过程', '实测回放 · 内容节选') +
+  return title('一条通知的处理过程', replayLabel('GPT-5.4 nano', measuredOn.tools) + ' · 内容节选') +
     choices('step','消息步骤',['用户','模型','工具','回答'],step) +
     `<div class="bl-paper"><strong>${step + 1} / 4　${label}</strong><p>${message}</p></div>` +
     hint(explanation + ' 调用编号已替换。') +
@@ -119,7 +127,7 @@ function calls({ step, guard }) {
 
 function retrieval({ method, filtered, query }) {
   const { results, gold, hits, rank } = lookup(method, filtered, query);
-  return title('搜索练习笔记', '课程回放 · 20 道题') +
+  return title('搜索练习笔记', '20 道题 · ' + undated) +
     menu('query','问题', searches.map((row, i) => number(i + 1) + '　' + row.query), query) +
     `<div class="bl-controls">${choices('method','检索方式',['关键词','向量','混合'],method)}
       ${toggle('filtered','先筛选目录和日期',filtered)}</div>
@@ -134,7 +142,8 @@ const verdict = { PASS: '通过', REVISE: '需修改', SKIP: '跳过', OTHER: '�
 function skills({ model, mode, sample }) {
   const group = auditGroups[model * 2 + mode];
   const prompt = prompts[sample];
-  return title('日报审核', '实测回放 · 共 180 次') +
+  const modelName = group.model.replace('gpt-', 'GPT-').replace('5.4-', '5.4 ');
+  return title('日报审核', replayLabel(modelName, measuredOn.skills) + ' · 三档共 180 次') +
     `<div class="bl-controls">${choices('model','历史模型',['5.4 nano','5.4 mini','GPT-5.4'],model)}
     ${choices('mode','规则加载方式',['全量规则','按需加载'],mode)}</div>
     <dl class="bl-metrics">${metric('判断和结果均正确',group.correct + ' / 30')}
@@ -194,7 +203,7 @@ function kernel({ module, hook }, second) {
     toggle('hook', '写入历史前运行脱敏检查', hook) +
     result(hook ? '核对工具结果 · 联系人 [已隐藏] · 编号 [已隐藏]' : '整段结果已拦截。缺少脱敏步骤时，程序不把原文交给模型。', hook ? '' : 'bl-warning') : '') +
     `<div${second ? ' class="bl-sub"' : ''}>
-    ${title('查看运行记录', '固定回复测试')}
+    ${title('查看运行记录', '固定回复测试 · ' + undated)}
     ${menu('module','课程模块', entries.map((row, i) => number(start + i + 1) + '　' + row[0]),module)}
     <div class="bl-paper"><strong>${name}</strong><p>${observation}</p></div>
     ${!second && module === 5 ? `<ol class="bl-list"><li><span>第 1 轮 · 主任务</span><b>用户问题</b></li>
@@ -211,7 +220,7 @@ function tracker({ trace, task }) {
   };
   const max = Math.max(modelMs, toolMs);
   const pending = task === 'pending';
-  return title('等待时间花在哪里？', 'Agents SDK · 实测回放') +
+  return title('等待时间花在哪里？', replayLabel('Agents SDK · GPT-5.4 nano', measuredOn.sdk)) +
     menu('trace','用户指令',sdk.map((row, i) => number(i + 1) + '　' + row.prompt + (i === 1 ? '（重发）' : '')), trace) +
     `<div class="bl-bars">${meter('模型响应',modelMs,max,modelMs + ' ms')}
       ${meter('工具执行',toolMs,max,toolMs + ' ms','bl-alt')}</div>` +
@@ -236,7 +245,7 @@ function saves({ board, last, count }) {
       ${size > 1 ? `<p>最近新增 · ${number(recent.id)}　${recent.title}（${recent.key}）</p>` : ''}</div>` +
     actions(button('retry','再按一次保存',true),button('rename','换个标题'),button('new','另建同名任务')) +
     result(explanation[last] || '重试时，程序怎么判断你是要取回原任务，还是再建一条？',board.status === 'conflict' ? 'bl-warning' : '') +
-    `<div class="bl-sub">${title('对照同一批保存请求', '课程实验回放')}
+    `<div class="bl-sub">${title('对照同一批保存请求', '历史回放 · 2026-12-15 本地复核')}
       <div data-chart>${replayChart(count)}</div>
       <input class="bl-slider" aria-label="查看前几次提交" data-slider="count" type="range" min="0" max="15" value="${count}">
       ${actions(button('all','重放 15 次提交',true),button('next',count === 15 ? '回到起点' : '下一次提交'),reset)}
@@ -264,11 +273,11 @@ export function sliderChart(key, value) {
 }
 
 function evaluation({ volume }) {
-  return title('处理这些任务要花多少钱？', '根据课程用量估算') +
+  return title('处理这些任务要花多少钱？', `按 ${measuredOn.evaluation} 实测用量估算`) +
     `<div data-chart>${costChart(volume)}</div>
     <input class="bl-slider" aria-label="任务量" data-slider="volume" type="range" value="${volume}" min="1000" max="100000" step="1000">` +
     hint('按这批任务的比例和当时 GPT-5.4 系列的单价估算美元费用，不含存储、网络和人工。各有 5 项在调用前拦截，34 项只调用了 29 次模型。') +
-    `<div class="bl-sub">${title('换种问法再测', '两档模型分别统计')}
+    `<div class="bl-sub">${title('换种问法再测', replayLabel('GPT-5.4 nano / mini', measuredOn.evaluation))}
     <ul class="bl-list"><li><span>第一次用口语提问</span><b>各 8 / 10</b></li>
       <li><span>修复后重测原题</span><b>各 10 / 10</b></li><li><span>换一批新问题</span><b>各 12 / 12</b></li></ul>
     ${result('第一次，助手选对了“新建”，但程序没有提取到标题。新题仍来自同一组场景，其他问法和并发写入还要继续测。')}</div>`;

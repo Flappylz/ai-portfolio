@@ -31,7 +31,7 @@ function caseLink(item) {
 }
 
 export function applicationLinks(item) {
-  const open = `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">打开应用 ${icon('open',17)}</a>`;
+  const open = `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">打开应用 ${icon('arrow',17)}</a>`;
   const architecture = `<a class="text-link architecture-open" href="${item.caseRoute}?view=architecture" aria-label="查看${esc(item.productTitle)}的技术架构">技术架构 ${icon('arrow',16)}</a>`;
   return caseLink(item) + architecture + open;
 }
@@ -41,7 +41,7 @@ function experienceCard(item) {
   return `<article class="work-tile" data-app="${item.id}">
     <div class="tile-image">${cover(item.id, 'tile')}</div>
     <div class="tile-copy">
-      <h2><a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">${esc(item.productTitle)}${icon('open',20)}</a></h2>
+      <h2><a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">${esc(item.productTitle)}${icon('arrow',20)}</a></h2>
       <p>${esc(item.invitation)}</p>
       <div class="tile-links">${caseLink(item)}</div>
     </div>
@@ -92,13 +92,13 @@ export function directoryFallback([section = '', slug, child], query = new URLSe
 }
 
 export function appLauncher() {
-  const intro = '选一个应用试试，或从案例了解设计取舍。';
+  const intro = '我是冯良泽，专注对话式 AI 产品设计。试着让银行客服改个金额，或打断正在说话的小关。';
   return `<section class="portfolio-home section-pad">
     ${collection(experienceCard, false, intro)}
     <section class="method-preview" aria-labelledby="home-method-title">
       <div class="work-heading"><h2 id="home-method-title">为什么这样设计</h2><a class="text-link" href="#/method">查看方法 ${icon('arrow')}</a></div>
       <div class="method-questions">${methods.map(([, , route, question]) =>
-        `<a href="${route}">${esc(question)} ${icon('open',16)}</a>`).join('')}</div>
+        `<a href="${route}">${esc(question)} ${icon('arrow',16)}</a>`).join('')}</div>
     </section>
   </section>`;
 }

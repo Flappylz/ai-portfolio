@@ -32,7 +32,8 @@ const eventTitles = {
   browser_tts_start: '浏览器开始朗读', browser_tts_error: '朗读失败',
 };
 
-export function eventTitle(type) {
+export function eventTitle(type, scenario) {
+  if (scenario === 'football' && type === 'agent_joined') return 'Leo 已接通';
   return Object.hasOwn(eventTitles, type) ? eventTitles[type] : type || '会话事件';
 }
 
@@ -45,6 +46,32 @@ export function voiceHeadline({ runtimeMode, voiceCallStatus, voiceStatus }, dir
   if (voiceCallStatus === 'connecting') return '正在连接语音服务';
   if (voiceStatus === 'listening') return '正在听你说';
   if (voiceStatus === 'thinking') return '正在准备回答';
-  if (voiceStatus === 'speaking') return '助手正在说话';
+  if (voiceStatus === 'speaking') return direction === 'outbound' ? 'Leo 正在说话' : '助手正在说话';
+  if (direction === 'outbound' && voiceCallStatus === 'idle') return '等待接听';
   return voiceCallStatus === 'connected' ? '已接通，可以说话了' : '点「拨号」联系小岚';
+}
+
+// The football invitation and readiness check can overlap. Announce just the
+// current step, keeping the action and the microphone disclosure separate.
+export function footballCallLabels(state, { probing, progress, active, ready }) {
+  const { mic, transport } = voiceSessionLabels(state, 'outbound');
+  const checking = probing && !active && state.voiceCallStatus === 'ringing';
+  const headline = checking ? '正在检查语音服务'
+    : (active && progress) || (state.voiceCallStatus === 'ringing' ? transport : voiceHeadline(state, 'outbound'));
+  const permission = state.voiceApiState === 'requesting microphone permission' && !state.voiceLocalTrack;
+  return {
+    headline, canAnswer: ready && !probing && !active,
+    micHint: state.voiceCallStatus === 'ended' ? '麦克风已关闭。再次接听时会申请麦克风权限。'
+      : !active ? '实时语音通话，点「接听」后申请麦克风权限。'
+      : permission ? '请在浏览器中允许使用麦克风。' : mic,
+  };
+}
+
+export function footballCaptionLines(state) {
+  if (!state.voiceSubtitleVisible) return [];
+  const user = state.voicePartial || state.voiceConversation.findLast(item => item.role === 'user')?.text;
+  return [
+    { role: 'user', speaker: state.voicePartial ? '你 · 正在转写' : '你', text: user },
+    { role: 'assistant', speaker: 'Leo', text: state.voiceTtsPartial || state.voiceTtsText },
+  ].filter(line => typeof line.text === 'string' && line.text.trim());
 }

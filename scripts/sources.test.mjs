@@ -93,6 +93,10 @@ test('完整播放器提供跳转、听读与可展开资料，首页试听保�
   assert.match(full, /<details class="source-panel">\s*<summary>原始来源/);
   assert.match(full, /<details class="source-notes">\s*<summary>节目资料/);
   assert.match(full, /data-audio-duration>05:00/);
+  assert.match(full, /<button type="button" class="rate-control" data-rate aria-label="播放速度" aria-describedby="podcast-speed">1×/);
+  assert.match(full, /id="podcast-speed" role="status"/);
+  assert.doesNotMatch(full, /<select data-rate|data-skip/);
+  assert.doesNotMatch(full, /data-show-chapters|data-show-sources/);
   const cover = transport(latest.podcast, '试听', 300, '<span class="episode-wave"></span>');
   assert.doesNotMatch(cover, /data-jump|data-seek|data-rate/);
   assert.match(cover, /data-audio-time>00:00 \/ 05:00/);
@@ -184,7 +188,7 @@ test('播客案例把响应时长标明为假设，区分有原片的晨报和�
 });
 
 test('播放器有完整的播放与讲稿控制，双入口都能返回作品集', () => {
-  const html = playerView({ data: { ...latest, chapters: [], items: [] }, lines: [],
+  const html = playerView({ data: { ...latest, chapters: [{ start_seconds: 0 }, { start_seconds: 30 }], items: [] }, lines: [],
     urls: { audio: sourceOrigin + latest.podcast }, duration: 400 });
   for (const feature of ['data-seek','data-rate','data-caption-toggle','data-caption-size','data-skip','data-episode-toggle']) {
     assert.ok(html.includes(feature), feature);
@@ -244,4 +248,49 @@ test('有逐句稿时能定位当前句，没有分句时不显示无效按钮',
   assert.match(view([{ speaker: '主持人', start_seconds: 0, text: '今天聊客服。' }]),
     /data-follow-line aria-controls="caption-lines">定位当前句/);
   assert.doesNotMatch(view([]), /data-follow-line/);
+});
+
+test('小屏下字幕框底部超出视口时仍能看见当前句，用户翻稿时保持原位', () => {
+  const list = Object.assign(new EventTarget(), {
+    ownerDocument: { defaultView: { innerHeight: 740 } },
+    clientHeight: 240, clientTop: 0, scrollTop: 0, scrollHeight: 2400,
+    getBoundingClientRect: () => ({ top: 560, bottom: 800 }),
+  });
+  const line = top => ({ getBoundingClientRect: () => ({
+    top: top - list.scrollTop, bottom: top + 46 - list.scrollTop,
+  }) });
+  const follow = followCaptions(list);
+  follow.update(line(694));
+  assert.equal(list.scrollTop, 128);
+  list.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: -30 }));
+  follow.update(line(880));
+  assert.equal(list.scrollTop, 128);
+  follow.resume();
+  assert.equal(list.scrollTop, 314);
+  follow.destroy();
+});
+
+test('逐句来源、实测章节频道、无对应来源的整期入口区分展示，不把同频道多个视频猜成单句引用', () => {
+  const items = [
+    { title: '对谈 A', source_name: "Lenny's Podcast", url: 'https://example.org/a' },
+    { title: '对谈 B', source_name: '频道二', url: 'https://example.org/b' },
+    { title: '录音一', source_name: '同名频道', source_id: 'c', url: 'https://example.org/c' },
+    { title: '录音二', source_name: '同名频道', source_id: 'c' },
+  ];
+  const lines = [
+    { text: '开场', start_seconds: 0 },
+    { text: '本章对谈', start_seconds: 10 },
+    { text: '逐句原文', start_seconds: 15, source_url: items[1].url },
+    { text: '同名', start_seconds: 20, source_id: 'c' },
+    { text: '同名但提供了原文链接', start_seconds: 25, source_id: 'c', source_url: items[2].url },
+  ];
+  const chapters = ['开场', 'Lenny’s Podcast、频道二', '同名频道'].map((subtitle, i) => ({
+    subtitle, title: '话题', timing_mode: 'measured_turns', start_seconds: i * 10, end_seconds: i * 10 + 10,
+  }));
+  const data = { ...latest, items, chapters, transcript_timing: 'measured_turns' };
+  const render = () => playerView({ data, lines, urls: { audio: '/podcast.mp3' }, duration: 30 });
+  const shortcuts = [...render().matchAll(/data-line-source="([^"]*)"[^>]*>([^<]+)/g)].map(match => match.slice(1));
+  assert.deepEqual(shortcuts, [['', '本期来源'], ['0,1', '本章来源'], ['1', '本句来源'], ['', '本期来源'], ['2', '本句来源']]);
+  data.transcript_timing = 'estimated';
+  assert.doesNotMatch(render(), /本章来源/);
 });

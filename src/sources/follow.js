@@ -14,7 +14,11 @@ export function followCaptions(list, locate) {
     if (!automatic || !current || !list.clientHeight) return;
     const frame = list.getBoundingClientRect();
     const line = current.getBoundingClientRect();
-    if (force || line.top < frame.top || line.bottom > frame.bottom) {
+    // A short phone may show only the top of the scrollport. Keep the active
+    // turn above the fold, without moving the page or following a hidden list.
+    const height = list.ownerDocument?.defaultView?.innerHeight;
+    const bottom = height - frame.top >= 96 ? Math.min(height - 6, frame.bottom) : frame.bottom;
+    if (force || line.top < frame.top || line.bottom > bottom) {
       // The start of a long turn is more useful than its middle, especially
       // on narrow screens and when the listener has enlarged the transcript.
       list.scrollTop += line.top - frame.top - list.clientTop - 6;

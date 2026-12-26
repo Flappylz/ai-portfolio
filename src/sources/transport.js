@@ -17,14 +17,26 @@ function jumpButton(offset) {
   </button>`;
 }
 
-export function transport(url, title, duration, cover = '') {
+function chapterButton(step) {
+  const label = step < 0 ? '上一章' : '下一章';
+  return `<button type="button" class="track-skip" data-skip="${step}" aria-label="${label}" title="${label}">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M5 4h2.5v16H5zm14 0L8.5 12 19 20z"/>
+    </svg>
+  </button>`;
+}
+
+const rates = [1, 1.25, 1.5, 2, 0.75];
+
+export function transport(url, title, duration, cover = '', hasChapters = false) {
   const name = escape(title);
   const time = `<span data-audio-time>00:00 / ${clock(duration)}</span>`;
   const toggle = `<button type="button" data-episode-toggle aria-label="播放 ${name}" class="episode-toggle"><span class="play-symbol" aria-hidden="true"></span></button>`;
   return `<div data-duration="${duration}" class="player-track${cover ? ' player-cover' : ''}">
     <audio preload="none" data-ai-sources-audio aria-label="${name}" src="${escape(url)}"></audio>
-    ${cover ? cover + toggle + time : `<div class="track-controls" role="group" aria-label="播放控制">
+    ${cover ? cover + toggle + time : `<div class="track-controls${hasChapters ? ' with-chapters' : ''}" role="group" aria-label="播放控制">
       ${toggle}
+      ${hasChapters ? chapterButton(-1) : ''}
       ${jumpButton(-15)}
       <div class="seek-controls">
         <span data-audio-time>00:00</span>
@@ -32,7 +44,9 @@ export function transport(url, title, duration, cover = '') {
         <span data-audio-duration>${clock(duration)}</span>
       </div>
       ${jumpButton(15)}
-      <select data-rate aria-label="播放速度" title="播放速度">${[0.75, 1, 1.25, 1.5, 2].map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}×</option>`).join('')}</select>
+      ${hasChapters ? chapterButton(1) : ''}
+      <button type="button" class="rate-control" data-rate aria-label="播放速度" aria-describedby="podcast-speed">1×</button>
+      <span class="sr-only" id="podcast-speed" role="status" aria-atomic="true"></span>
     </div>`}
     <span role="status" class="episode-feedback"></span>
   </div>`;
@@ -45,6 +59,8 @@ export function attachTransport(root, onTime) {
   const name = audio.getAttribute('aria-label');
   const slider = root.querySelector('[data-seek]');
   const speed = root.querySelector('[data-rate]');
+  const speedLabel = root.querySelector('#podcast-speed');
+  let rate = 1;
   const time = root.querySelector('[data-audio-time]');
   const total = root.querySelector('[data-audio-duration]');
   const back = root.querySelector('[data-jump="-15"]');
@@ -59,8 +75,8 @@ export function attachTransport(root, onTime) {
     const saved = storageKey ? Number(sessionStorage.getItem(storageKey)) : 0;
     if (saved > 0 && saved < duration) desired = saved;
     if (speed) {
-      speed.value = localStorage.getItem('podcast-rate') || '1';
-      if (!speed.value) speed.value = '1';
+      const stored = Number(localStorage.getItem('podcast-rate'));
+      if (rates.includes(stored)) rate = stored;
     }
   } catch { /* Playback does not require storage. */ }
   let pendingSeek = desired > 0;
@@ -76,7 +92,7 @@ export function attachTransport(root, onTime) {
   }
   function error() {
     if (!audio.isConnected || destroyed) return;
-    feedback.textContent = '暂时无法播放，请重试。';
+    feedback.textContent = '没能播放，请点播放键重试。';
     loading(false);
     sync();
   }
@@ -139,7 +155,16 @@ export function attachTransport(root, onTime) {
     }
   }
   function setRate() {
-    audio.defaultPlaybackRate = audio.playbackRate = Number(speed?.value) || 1;
+    audio.defaultPlaybackRate = audio.playbackRate = rate;
+    if (speed && (!speed.title || speed.value !== String(rate))) {
+      speed.value = String(rate);
+      speed.textContent = rate + '×';
+      speed.title = '当前 ' + rate + ' 倍速，点击切换至 ' + nextRate() + ' 倍速';
+      if (speedLabel) speedLabel.textContent = speed.title;
+    }
+  }
+  function nextRate() {
+    return rates[(rates.indexOf(rate) + 1) % rates.length];
   }
   function metadata() {
     if (Number.isFinite(audio.duration) && audio.duration > 0) duration = audio.duration;
@@ -157,7 +182,8 @@ export function attachTransport(root, onTime) {
     attempt++;
     audio.pause();
   }
-  listen(speed, 'change', () => {
+  listen(speed, 'click', () => {
+    rate = nextRate();
     setRate();
     try { localStorage.setItem('podcast-rate', speed.value); } catch { /* optional */ }
   });
@@ -172,7 +198,7 @@ export function attachTransport(root, onTime) {
   listen(audio, 'waiting', () => loading(!audio.paused));
   listen(audio, 'playing', () => loading(false));
   listen(audio, 'play', sync);
-  listen(audio, 'pause', () => { readPosition(); sync(); });
+  listen(audio, 'pause', () => { readPosition(); showTime(); sync(); });
   listen(audio, 'timeupdate', () => {
     readPosition();
     showTime();

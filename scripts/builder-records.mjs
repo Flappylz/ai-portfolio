@@ -67,7 +67,7 @@ const html = `<!doctype html>
               <a class="text-link" href="../../${route}?day=01">回看三次调用 →</a>
             </section>
           </div>
-          <div class="case-card-actions"><a class="text-link" href="../../${route}">打开${productTitle} →</a>
+          <div class="case-card-actions"><a class="text-link" href="../../${route}">打开 ${productTitle} →</a>
             <a class="text-link" href="./observations.json" download>下载验证数据（JSON） ↓</a></div>
         </article>
       </main>

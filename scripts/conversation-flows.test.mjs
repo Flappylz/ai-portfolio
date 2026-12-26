@@ -4,6 +4,7 @@ import { groundedReply } from '../runtime/agent/grounded-replies.mjs';
 import { voiceDetails } from '../src/voice-details.js';
 import { voiceScenarios } from '../src/data/projects.js';
 import { nextVoiceStep } from '../src/voice-progress.js';
+import { footballCallLabels, footballCaptionLines } from '../src/session-labels.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn } from '../src/text-demo.js';
 const football = (...inputs) => inputs.reduce((state, input) => submitTextTurn('football', state, input), startTextDemo('football'));
 
@@ -19,6 +20,10 @@ test('足球只计明确动作，先后动作、拒绝项、情境和反问不�
   for (const [input, expected] of [
     ['我先回防，再和队友沟通', '稳健防守型'],
     ['我先回防和队友沟通', '稳健防守型'],
+    ['先回防后传球', '稳健防守型'],
+    ['就地反抢后回防', '主动进攻型'],
+    ['冷静下来后突破', '冷静决策型'],
+    ['和队友沟通后再回防', '团队协作型'],
     ['不想和队友商量，先回防', '稳健防守型'],
     ['我不想主动进攻，稳住比分', '稳健防守型'],
     ['不传给队友，自己射门', '主动进攻型'],
@@ -44,10 +49,81 @@ test('足球只计明确动作，先后动作、拒绝项、情境和反问不�
   }
 });
 
+test('计分提示引用真实动作，区分序号、否定、先后顺序和向教练提问', () => {
+  for (const [input, fragment, label] of [
+    ['先回防', '先回防', '稳健防守型'],
+    ['我不会贸然上抢，先回防再找机会传球', '先回防', '稳健防守型'],
+    ['我不传球自己射门', '自己射门', '主动进攻型'],
+    ['不会贸然反抢，然后先 回 防', '先 回 防', '稳健防守型'],
+    ['我先冷静，然后带球突破', '我先冷静', '冷静决策型'],
+    ['跟队友配合之后射门', '跟队友配合', '团队协作型'],
+  ]) {
+    const state = football(input);
+    assert.equal(state.answers[0].text, input);
+    assert.equal(state.answers[0].fragment, fragment);
+    assert.ok(input.includes(fragment));
+    assert.ok(state.note.includes(`「${fragment}」`));
+    assert.ok(state.note.includes(label + '加 1 分'));
+    assert.match(state.note, /只计最先做的动作/);
+  }
+  const second = football('选第二个');
+  assert.match(second.note, /「选第二个」对应「就地反抢」.*主动进攻型/);
+  assert.equal(second.answers[0].text, '选第二个');
+  for (const input of ['传给队友还是自己射门', '射门还是传球？']) {
+    const ask = submitTextTurn('football', second, input);
+    assert.match(ask.note, /问我.*没有计分/);
+    assert.equal(ask.answers, second.answers);
+    assert.equal(ask.choices, second.choices);
+  }
+});
+
+test('撤回时点评上一道有效选择，答错序号不前进，连续撤回可回到首题', () => {
+  const two = football('先回防后传球', '第二项');
+  assert.deepEqual(two.answers.map(a => a.action), ['先回防', '自己射门']);
+  assert.equal(football('在后场回防之后传球').answers[0].action, '在后场回防');
+  const second = reviseFootballAnswer(two);
+  assert.match(second.text, /^已撤回第 2 题的「自己射门」。第 1 题，你会马上回防。第二题/);
+  assert.doesNotMatch(second.text, /你会自己射门|主动进攻型/);
+  assert.deepEqual(second.choices, ['传给队友', '自己射门']);
+  assert.equal(two.answers.length, 2);
+  const retry = submitTextTurn('football', second, '第三项');
+  assert.deepEqual(retry.answers, second.answers);
+  assert.equal(retry.text, second.text);
+  const first = reviseFootballAnswer(retry);
+  assert.match(first.text, /^已撤回第 1 题的「先回防」。第一题/);
+  assert.deepEqual(first.choices, football().choices);
+  assert.deepEqual(first.answers, []);
+  assert.equal(reviseFootballAnswer(first), first);
+  const replaced = submitTextTurn('football', first, 'Ｃ');
+  assert.deepEqual(replaced.answers.map(a => a.action), ['和队友沟通']);
+  assert.match(replaced.text, /第二题/);
+  assert.doesNotMatch(replaced.text, /撤回/);
+});
+
+test('前四题改选后按新动作点评并继续，原答案的标签不带到下一题', () => {
+  let state = football();
+  const revisions = [
+    ['先回防', '就地反抢', /把球抢回来。第二题/],
+    ['自己射门', '传给队友', /传给了队友。第三题/],
+    ['向前突破', '冷静控制节奏', /控制节奏。第四题/],
+    ['主动进攻', '稳住比分', /守住领先优势。第五题/],
+  ];
+  for (const [original, replacement, expected] of revisions) {
+    const old = submitTextTurn('football', state, original);
+    const undo = reviseFootballAnswer(old);
+    assert.ok(undo.text.endsWith(state.text));
+    state = submitTextTurn('football', undo, replacement);
+    assert.match(state.text, expected);
+    assert.ok(!state.note.includes(old.answers.at(-1).label));
+    assert.equal(state.answers.at(-1).text, replacement);
+  }
+});
+
 test('足球每一轮的序号与点击结果一致，改选后只保留有效票', () => {
   let paths = 0;
   function walk(byButton, byOrdinal) {
     assert.deepEqual(byOrdinal.answers.map(a => a.label), byButton.answers.map(a => a.label));
+    assert.deepEqual(byOrdinal.answers.map(a => a.action), byButton.answers.map(a => a.text));
     assert.equal(byOrdinal.text, byButton.text);
     if (byButton.done) {
       paths += 1;
@@ -72,6 +148,47 @@ test('足球每一轮的序号与点击结果一致，改选后只保留有效�
     assert.equal(reviseFootballAnswer(state), state);
     assert.doesNotMatch(state.text, /风格/);
   }
+});
+
+test('球风来电只显示当前步骤，就绪前禁止接听，检查和重连不遮住挂断结果', () => {
+  const ringing = { voiceCallStatus: 'ringing', runtimeMode: 'ready' };
+  const checking = footballCallLabels(ringing, { probing: true, ready: false, active: false });
+  assert.equal(checking.headline, '正在检查语音服务');
+  assert.equal(checking.canAnswer, false);
+  assert.match(checking.micHint, /接听.*麦克风权限/);
+  const ready = footballCallLabels(ringing, { probing: false, ready: true, active: false });
+  assert.equal(ready.headline, '等待接听');
+  assert.equal(ready.canAnswer, true);
+  const active = { active: true, ready: true };
+  const connecting = footballCallLabels({ voiceCallStatus: 'connecting' }, { ...active, progress: '正在创建通话' });
+  assert.equal(connecting.headline, '正在创建通话');
+  assert.equal(connecting.canAnswer, false);
+  assert.equal(footballCallLabels({ voiceCallStatus: 'connecting', voiceStatus: 'reconnecting' }, active).headline, '正在重新连接');
+  const live = footballCallLabels({
+    voiceCallStatus: 'connected', voiceStatus: 'speaking', voiceLocalTrack: true, voiceMuted: true,
+  }, active);
+  assert.equal(live.headline, 'Leo 正在说话');
+  assert.equal(live.micHint, '麦克风已静音');
+  const ended = footballCallLabels({ voiceCallStatus: 'ended', voiceStatus: 'speaking' },
+    { active: false, ready: true, progress: '正在创建通话' });
+  assert.equal(ended.headline, '通话已结束');
+  assert.equal(ended.canAnswer, true);
+  assert.match(ended.micHint, /麦克风已关闭/);
+});
+
+test('球风实时字幕只显示真实发言，转写中、单方发言和隐藏字幕都有明确结果', () => {
+  const state = { voiceSubtitleVisible: true, voiceConversation: [], voiceTtsText: ' ' };
+  assert.deepEqual(footballCaptionLines(state), []);
+  state.voiceTtsText = '现在方便吗？';
+  assert.deepEqual(footballCaptionLines(state), [{ role: 'assistant', speaker: 'Leo', text: '现在方便吗？' }]);
+  state.voiceConversation.push({ role: 'user', text: '可以' });
+  state.voicePartial = '我想';
+  assert.deepEqual(footballCaptionLines(state)[0], { role: 'user', speaker: '你 · 正在转写', text: '我想' });
+  state.voicePartial = '';
+  state.voiceTtsPartial = '第一题';
+  assert.deepEqual(footballCaptionLines(state).map(item => item.text), ['可以', '第一题']);
+  state.voiceSubtitleVisible = false;
+  assert.deepEqual(footballCaptionLines(state), []);
 });
 
 test('语音足球按真实规则事件推进，授权不计票，五轮结算后才进入结果解释', () => {

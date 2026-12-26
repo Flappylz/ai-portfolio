@@ -17,21 +17,66 @@ const book = workbook();
 // and back should keep the current experiment, without persisting it to disk.
 const labs = lessons.map((_, day) => experimentState(day));
 const attempts = lessons.map(() => null);
+let catalogExpanded = false;
 
-function progressCount(records) {
-  return records.slice(1).filter(row => row.done).length;
+function progressBar(records) {
+  const complete = records.slice(1).filter(row => row.done).length;
+  return `<span>已完成 ${complete} / 10</span>
+    <progress max="10" value="${complete}" aria-label="课程进度"></progress>`;
+}
+
+const evidenceLink = `<a class="text-link" href="./evidence/builder/">查看实验记录 ${icon('arrow',16)}</a>`;
+
+function catalog(crumbs, records) {
+  const notes = lessons.flatMap((lesson, day) => records[day].notes.some(text => text.trim())
+    ? [`<a class="text-link" href="${courseLink(day, 'notes')}">${number(day)} ${lesson.name} ${icon('arrow',16)}</a>`] : []);
+  return `<section class="portfolio-page section-pad builder" data-builder data-day="catalog">
+    ${crumbs}
+    <div class="demo-heading">${demoThumbnail('builder')}<div>
+      <h1>${productNames.builder}</h1>
+      <p>10 堂课，30 道自测题。从查资料到调用工具，亲手搭一个 AI 助手。</p>
+      <p class="bl-source">实验数据为当时实测回放，模型版本以各卡标注为准。</p>
+    </div></div>
+    <div class="bl-main bl-catalog">
+      <div class="bl-catalog-head">
+        <nav class="tab-links" aria-label="课程导航">
+          <h2><a href="#/course" aria-current="page">课程目录</a></h2>
+          <a class="text-link" href="${courseLink(0)}">课前摸底 ${icon('arrow',16)}</a>
+          ${evidenceLink}
+        </nav>
+        <div class="bl-progress">${progressBar(records)}</div>
+        <button type="button" class="button bl-expand" aria-controls="bl-questions" aria-expanded="${catalogExpanded}">${catalogExpanded ? '收起目录' : '展开全部 10 课'}</button>
+      </div>
+      <nav id="bl-questions" class="bl-questions" aria-label="按问题进入实验">
+        ${lessons.slice(1).map(({ title }, i) => `<a href="${courseLink(i + 1)}">
+          <span>${number(i + 1)}</span><strong>${title}</strong>
+          ${records[i + 1].done ? `<span class="bl-ok">${icon('check')}<span class="sr-only">已完成</span></span>` : icon('arrow')}
+        </a>`).join('')}
+      </nav>
+      <section class="bl-samples">
+        <h2>随堂自测</h2>
+        <div>${[3, 10].map(day => `<a href="${courseLink(day, 'quiz')}">
+          <span>第 ${number(day)} 课 · ${lessons[day].name}</span>
+          <strong>${questions[day][0][0]}</strong>${icon('arrow',17)}
+        </a>`).join('')}</div>
+      </section>
+      ${notes.length ? `<nav class="bl-saved" aria-label="我的笔记"><h2>我的笔记</h2>${notes.join('')}</nav>` : ''}
+    </div>
+  </section>`;
 }
 
 function courseMenu(day, records) {
-  const complete = progressCount(records);
+  const label = i => `${number(i)}　${lessons[i].name}${records[i].done ? ' · 已完成' : ''}`;
   return `<nav class="bl-menu" aria-label="课程目录">
-    <div class="bl-progress">
-      <strong>课程目录</strong><span>已完成 ${complete} / 10</span>
-      <progress max="10" value="${complete}" aria-label="课程进度"></progress>
-    </div>
-    <label class="bl-mobile"><span class="sr-only">选择课程</span><select data-lessons>
-      ${lessons.map((item, i) => `<option value="${i}"${day === i ? ' selected' : ''}>${number(i)}　${item.name}${records[i].done ? ' · 已完成' : ''}</option>`).join('')}
-    </select></label>
+    <div class="bl-progress"><strong>课程目录</strong>${progressBar(records)}</div>
+    <label class="bl-mobile"><span class="sr-only">选择课程</span>
+      <span class="bl-picker">
+        <span aria-hidden="true">${label(day)}</span>
+        <select data-lessons>
+          ${lessons.map((_, i) => `<option value="${i}"${day === i ? ' selected' : ''}>${label(i)}</option>`).join('')}
+        </select>
+      </span>
+    </label>
     <div class="bl-days">${lessons.map((item, i) => `<a href="${courseLink(i)}"${day === i ? ' aria-current="page"' : ''}>
       <span>${number(i)}</span>${item.name}${records[i].done ? `<span class="bl-ok">${icon('check')}<span class="sr-only">已完成</span></span>` : ''}
     </a>`).join('')}</div>
@@ -124,15 +169,16 @@ function content(day, tab, progress) {
 }
 
 export function builderView(crumbs = '', query = new URLSearchParams(), store = book) {
+  if (!query.has('day') && !query.has('tab')) return catalog(crumbs, store.state.records);
   const { day, tab } = readRoute(query);
   const lesson = lessons[day];
   return `<section class="portfolio-page section-pad builder" data-builder data-day="${day}" data-tab="${tab}">
     ${crumbs}
-    <div class="demo-heading">${demoThumbnail('builder')}<div>
+    <div class="course-tools">
       <h1>${productNames.builder}</h1>
-      <p>10 堂课，30 道自测题。从查资料到调用工具，亲手搭一个 AI 助手。</p>
-    </div></div>
-    <div class="course-tools"><a class="text-link" href="#/course?day=00">先做课前摸底 ${icon("arrow",16)}</a><a class="text-link" href="./evidence/builder/">查看实验记录 ${icon("open",16)}</a></div>
+      <a class="text-link" href="#/course">课程目录 ${icon('arrow',16)}</a>
+      ${evidenceLink}
+    </div>
     <div class="bl-grid">
       <div data-menu>${courseMenu(day,store.state.records)}</div>
       <div class="bl-main">
@@ -153,7 +199,7 @@ export function builderView(crumbs = '', query = new URLSearchParams(), store = 
 function downloadNotes(document, progress) {
   const url = URL.createObjectURL(new Blob([noteText(progress)], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
-  link.download = 'Agent 实验课-我的笔记.txt';
+  link.download = productNames.builder + '-我的笔记.txt';
   link.href = url;
   document.body.append(link);
   link.click();
@@ -163,6 +209,15 @@ function downloadNotes(document, progress) {
 
 export function bindBuilder(host, store = book) {
   const root = host.querySelector('[data-builder]');
+  const expand = root.querySelector('.bl-expand');
+  if (expand) {
+    expand.addEventListener('click', () => {
+      catalogExpanded = !catalogExpanded;
+      expand.setAttribute('aria-expanded', String(catalogExpanded));
+      expand.textContent = catalogExpanded ? '收起目录' : '展开全部 10 课';
+    });
+    return;
+  }
   const { tab } = root.dataset;
   const day = Number(root.dataset.day);
   const panel = root.querySelector('[data-content]');

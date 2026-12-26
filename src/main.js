@@ -9,7 +9,7 @@ import { asset, esc } from './template.js';
 import { appLauncher, directoryFallback, portraitSources } from './portfolio.js';
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { newVoiceSettings } from './voice-defaults.js';
-import { eventTitle, voiceHeadline, voiceSessionLabels } from './session-labels.js';
+import { eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
 import { voiceDetails } from './voice-details.js';
 import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
@@ -185,7 +185,22 @@ async function openBank(host, flow) {
       import('./bank/index.js'), import('./bank-assistant.js'),
     ]);
     if (!host.isConnected) return;
-    stopBank = mountBank(host, { resolveIntent, scenario: flow });
+    const unmount = mountBank(host, { resolveIntent, scenario: flow });
+    // Mobile keyboards can cover the layout viewport. Follow the keyboard, but
+    // let browser pinch zoom pan a full-size UI instead of resizing the app.
+    const viewport = window.visualViewport;
+    const fit = () => {
+      if (viewport?.scale === 1 && viewport.height < window.innerHeight - 70) {
+        app.style.setProperty('--bank-viewport', viewport.height + 'px');
+      } else app.style.removeProperty('--bank-viewport');
+    };
+    viewport?.addEventListener('resize', fit);
+    fit();
+    stopBank = () => {
+      viewport?.removeEventListener('resize', fit);
+      app.style.removeProperty('--bank-viewport');
+      unmount();
+    };
     document.title = productNames.bank + ' · ' + brandName;
   } catch {
     if (!host.isConnected) return;
@@ -423,7 +438,6 @@ function voiceScenarioView(id) {
   const slowModel = isDemo() ? activeModels?.slowModel || demoPreferences.slowModel : state.voiceSlowModel;
   const asrModel = isDemo() ? activeModels?.asrModel || demoPreferences.asrModel : state.voiceAsrModel;
   const ttsModel = isDemo() ? activeModels?.ttsModel || demoPreferences.ttsModel : state.voiceModel;
-  const messages = state.voiceConversation.length ? state.voiceConversation.map((item) => '<div class="voice-message ' + item.role + '"><span>' + (item.role === 'user' ? '你' : '助手') + '<small>' + esc(item.time) + '</small></span><p>' + esc(item.text) + '</p></div>').join('') : '<div class="voice-empty">' + (scenario.direction === 'outbound' ? '接通后，教练会先问你是否方便参加测试。' : '接通后，小岚会先跟你打招呼。') + '</div>';
   if (textSession) {
     const dialogue = textDemoView({
       scenario, session: textSession, notice: state.voiceApiState, messages: state.voiceConversation,
@@ -432,6 +446,10 @@ function voiceScenarioView(id) {
       ${demoReturn(scenario.id, scenario.title, '', scenario.id === 'football' ? 'score' : 'text')}
       ${conversationHeading(scenario, true)}${dialogue}</section>`);
   }
+  const messages = state.voiceConversation.map(item => {
+    const user = item.role === 'user';
+    return `<div class="voice-message ${user ? 'user' : 'assistant'}"><span>${user ? '你' : 'Leo'}<small>${esc(item.time)}</small></span><p>${esc(item.text)}</p></div>`;
+  }).join('') || '<div class="voice-empty">还没有对话记录。</div>';
   const logs = state.voiceLogs.slice(-6).reverse().map((item) => '<li><time>' + item.time + '</time><b class="event-dot ' + item.tone + '"></b><span>' + esc(item.label) + '</span></li>').join('');
   const currentWorkflowIndex = state.voiceStep > 0 ? Math.min(state.voiceStep - 1, scenario.workflow.length - 1) : -1;
   const steps = scenario.workflow.map((step, index) => '<div role="listitem" class="voice-step ' + (state.voiceStep >= index + 1 ? 'active ' : '') + (currentWorkflowIndex === index ? 'current' : '') + '"' + (currentWorkflowIndex === index ? ' aria-current="step"' : '') + '><b>0' + (index + 1) + '</b><span>' + step + '</span></div>').join('');
@@ -439,7 +457,7 @@ function voiceScenarioView(id) {
     '<li><div><b>' + title + '</b><small>' + description + '</small></div></li>').join('');
   const metric = (value, unit) => Number.isFinite(value) ? '<b>' + value + ' <small>' + unit + '</small></b>' : '<b class="metric-null">—</b>';
   const pipelineStages = [
-    ['01', '建立连接', 'LiveKit / ICE', '打开麦克风，进入通话房间，等待助手接听'],
+    ['01', '建立连接', 'LiveKit / ICE', '打开麦克风，进入通话房间，等待 Leo 接听'],
     ['02', '采集语音', '麦克风', '检测你是否开始说话'],
     ['03', '实时识别', '语音识别', '把你说的话转成文字'],
     ['04', '理解问题', '对话模型', '判断能否直接回答，还需问清哪些细节'],
@@ -461,16 +479,16 @@ function voiceScenarioView(id) {
   const pipelineCurrent = pipelineStages[pipelineIndex] || pipelineStages[0];
   const pipelineStrip = '<div class="architecture-live-strip" role="group" aria-label="通话处理进度"><div class="architecture-live-head"><span>当前处理阶段</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>这一步做什么</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><b>' + stage[0] + '</b><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
   const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
+  // Scope the coach's name to static headings and roles in the shared template.
+  // Model names, traces and the user's actual words must stay untouched.
   const detailPages = voiceDetails({
     scenario, fastModel: dialogueName(fastModel), asrModel, ttsModel, transport, micStatus, session: state.voiceSession,
-  });
-  const captionRow = (who, text, placeholder, type) =>
-    '<div class="live-subtitle ' + type + (text ? ' has-text' : ' placeholder') + '"><span>' + who + '</span><p>' + esc(text || placeholder) + '</p></div>';
-  const latestUser = state.voiceConversation.findLast((item) => item.role === 'user')?.text;
-  const demoCaptions = '<div class="voice-captions-area" role="group" aria-label="双向实时字幕">' +
-    captionRow('你' + (state.voicePartial ? ' · 正在转写' : ''), state.voicePartial || latestUser, '你说的话会显示在这里', 'user') +
-    captionRow('语音助手', state.voiceTtsPartial || state.voiceTtsText, '这里会显示助手的回复', 'assistant') + '</div>';
-  const liveCaption = state.voiceSubtitleVisible ? demoCaptions : '';
+  }).replace('<h2>语音助手怎样', '<h2>Leo 怎样')
+    .replaceAll('class="sequence-path">语音助手<span', 'class="sequence-path">Leo<span')
+    .replace('插话后助手是否停下</span>', '插话后 Leo 是否停下</span>');
+  const captionRows = footballCaptionLines(state).map(({ role, speaker, text }) =>
+    `<div class="live-subtitle ${role} has-text"><span>${esc(speaker)}</span><p>${esc(text)}</p></div>`).join('');
+  const liveCaption = captionRows ? `<div class="voice-captions-area" role="group" aria-label="双向实时字幕">${captionRows}</div>` : '';
   const avatar = scenario.avatar || { image: '', roleCode: 'VOICE / 00', shortRole: 'Voice Agent', alt: scenario.title, accent: 'cyan', signal: 'Realtime voice' };
   const traceSource = state.voiceTraceEvents.length ? state.voiceTraceEvents : isDemo() && state.voiceSession ? traceBatches.get(state.voiceSession.sessionId)?.display || [] : state.voiceLogs.map((item) => ({ type: 'ui', ts: item.time, label: item.label, tone: item.tone }));
   const traceQuery = state.voiceLogQuery.trim().toLowerCase();
@@ -481,27 +499,25 @@ function voiceScenarioView(id) {
   });
   const traceRows = filteredTrace.slice().reverse().map((event) => '<li><time>' + esc(traceEventTime(event)) + '</time><b class="event-dot ' + (event.type === 'error' ? 'orange' : event.type === 'ended' ? 'quiet' : 'cyan') + '"></b><span>' + esc(traceEventLabel(event)) + '</span></li>').join('') || '<li class="trace-empty">暂无符合条件的记录</li>';
   const tracePanel = '<details class="observe-detail trace-query-panel" data-detail-key="trace"><summary>' + (isDemo() ? '会话日志' : 'SESSION LOG QUERY') + ' <span>' + filteredTrace.length + ' / ' + traceSource.length + '</span></summary><div class="trace-query-tools"><input type="search" placeholder="搜索事件、文本或错误码" value="' + esc(state.voiceLogQuery) + '" data-voice-log-query aria-label="搜索会话日志"><select data-voice-log-scope aria-label="按事件筛选日志"><option value="all" ' + (state.voiceLogScope === 'all' ? 'selected' : '') + '>全部事件</option><option value="partial_transcript" ' + (state.voiceLogScope === 'partial_transcript' ? 'selected' : '') + '>实时转写（ASR）</option><option value="final_transcript" ' + (state.voiceLogScope === 'final_transcript' ? 'selected' : '') + '>最终转写</option><option value="tts_text" ' + (state.voiceLogScope === 'tts_text' ? 'selected' : '') + '>播报文本（TTS）</option><option value="knowledge_hit" ' + (state.voiceLogScope === 'knowledge_hit' ? 'selected' : '') + '>知识库命中</option><option value="error" ' + (state.voiceLogScope === 'error' ? 'selected' : '') + '>错误</option></select><button type="button" class="trace-refresh" data-voice-trace-load ' + (!state.voiceSession?.sessionId ? 'disabled' : '') + '>刷新日志</button></div><div class="trace-query-status">' + esc(state.voiceTraceStatus === 'not loaded' ? '尚未载入' : state.voiceTraceStatus) + ' · 会话 ' + esc(state.voiceSession?.traceId || '尚未建立') + '</div><ul class="voice-log trace-query-results">' + traceRows + '</ul></details>';
-  const conversationArchive = '<details class="observe-detail conversation-archive" data-detail-key="archive"><summary>' + (isDemo() ? '完整对话' : 'FULL CONVERSATION') + ' <span>' + state.voiceConversation.length + ' 条</span></summary><div class="archive-meta">按时间顺序查看你说的话和助手的回复</div><div class="archive-thread">' + messages + '</div></details>';
+  const conversationArchive = '<details class="observe-detail conversation-archive" data-detail-key="archive"><summary>' + (isDemo() ? '完整对话' : 'FULL CONVERSATION') + ' <span>' + state.voiceConversation.length + ' 条</span></summary><div class="archive-meta">按时间顺序查看你和 Leo 的对话</div><div class="archive-thread">' + messages + '</div></details>';
   const callActive = isDemo() ? ['connecting', 'connected'].includes(state.voiceCallStatus) || Boolean(state.voiceRoom) : ['connecting', 'connected', 'error'].includes(state.voiceCallStatus);
   const muteButton = callActive && state.runtimeMode !== 'sandbox' ? '<button class="call-action mute ' + (state.voiceMuted ? 'active' : '') + '" type="button" data-voice-mute' + (!micPublished || micPending ? ' disabled' : '') + ' aria-pressed="' + state.voiceMuted + '" aria-label="' + (state.voiceMuted ? '取消静音' : '静音') + '">' + (state.voiceMuted ? '取消静音' : '静音') + '</button>' : '';
-  const endButton = callActive ? '<button class="call-action end" type="button" data-voice-end aria-label="结束通话">结束</button>' : '';
-  const callButton = probingRuntime && state.runtimeMode !== 'sandbox'
-    ? '<button class="call-action answer" type="button" disabled>正在连接</button>'
-    : !voiceRuntimeUrl() ? '' : scenario.direction === 'outbound'
-      ? (state.voiceCallStatus === 'ringing'
-        ? '<button class="call-action answer" type="button" data-voice-answer aria-label="接听来电">接听</button><button class="call-action reject" type="button" data-voice-reject aria-label="拒接来电">拒接</button>'
-        : '<button class="call-action answer" type="button" data-voice-answer>重新接听</button>')
-      : '<button class="call-action answer" type="button" data-voice-call aria-label="开始拨号">拨号</button>';
-  const callHeadline = connecting ? callProgress(startup.times, scenario.direction) : voiceHeadline(state, scenario.direction);
+  const { headline, canAnswer, micHint } = footballCallLabels(state, {
+    probing: probingRuntime, active: callActive, ready: Boolean(voiceRuntimeUrl()),
+    progress: connecting ? callProgress(startup.times, scenario.direction) : '',
+  });
+  const endButton = callActive ? '<button class="call-action end" type="button" data-voice-end aria-label="挂断通话">挂断</button>' : '';
+  const callButton = `<button class="call-action answer" type="button" data-voice-answer aria-label="接听来电"${canAnswer ? '' : ' disabled'}>接听</button>` +
+    (canAnswer && state.voiceCallStatus === 'ringing' ? '<button class="call-action reject" type="button" data-voice-reject aria-label="拒接来电">拒接</button>' : '');
   const sessionReadout = `<span class="voice-call-timer" role="timer" aria-label="通话时长">${demoCallDuration()}</span>`;
   const modelLabel = state.runtimeMode === 'sandbox' ? '模拟通话设置'
-    : activeModels?.switched ? '本次通话已切换到 DeepSeek V4.1 Flash'
+    : activeModels?.switched ? '本次通话已切换模型'
     : agentConfirmed ? '本次通话使用的模型' : '准备使用的模型';
   const fastDisplay = esc(dialogueName(fastModel));
   const slowDisplay = esc(dialogueName(slowModel));
   const switchNote = activeModels?.switched
     ? '<small>GPT 额度不足或请求受限，本次通话已切换到 DeepSeek V4.1 Flash。' +
-      (activeModels.partialReply ? '上一句可能没说完，可以请助手再说一遍。' : '下次接通时会再试你选的模型。') + '</small>'
+      (activeModels.partialReply ? '上一句可能没说完，可以请 Leo 再说一遍。' : '下次接通时会再试你选的模型。') + '</small>'
     : '';
   const displayVoice = isDemo()
     ? ((activeModels?.voiceId || demoPreferences.voiceId) === scenario.defaultVoiceId ? scenario.defaultVoiceName : settingsPanel?.voiceName(activeModels?.voiceId || demoPreferences.voiceId) || demoPreferences.voiceId)
@@ -517,7 +533,7 @@ function voiceScenarioView(id) {
     <dl class="call-timing-list">${[
       ['mic', '麦克风就绪'], ['credential', '拿到通话凭证'],
       ...(scenario.direction === 'outbound' ? [['answer', '确认接听']] : []),
-      ['room', '连上通话房间'], ['agent', '助手加入'], ['sound', '检测到助手的声音'],
+      ['room', '连上通话房间'], ['agent', 'Leo 加入'], ['sound', '检测到 Leo 的声音'],
     ].map(([key, label]) => `<div><dt>${label}</dt><dd${key === 'sound' ? ' data-start-sound' : ''}>${startup.times[key] == null ? '—' : startup.times[key] + ' ms'}</dd></div>`).join('')}</dl>
     <p class="archive-meta">声音由浏览器检测，不含扬声器的播放延迟。横线表示还没测到。</p>
     <h3>对话与网络</h3>
@@ -529,7 +545,7 @@ function voiceScenarioView(id) {
       <div><span>核验模型</span>${metric(latency.slow, 'ms')}</div>
       <div><span>查询知识库</span>${metric(latency.kb, 'ms')}</div>
       <div><span>合成首段语音</span>${metric(latency.tts, 'ms')}</div>
-      <div><span>等到助手开口</span>${metric(firstSpeech, 'ms')}</div>
+      <div><span>等到 Leo 开口</span>${metric(firstSpeech, 'ms')}</div>
     </div>
     <div class="rtc-status-grid">
       <div><span>网络往返时间</span>${metric(state.voiceMetrics?.rtt, 'ms')}</div>
@@ -537,12 +553,12 @@ function voiceScenarioView(id) {
       <div><span>丢包率</span>${metric(state.voiceMetrics?.packetLoss, '%')}</div>
       <div><span>打断播报用时</span>${metric(state.voiceMetrics?.interrupt, 'ms')}</div>
     </div>
-    <p class="archive-meta">「等到助手开口」从你说完算到服务端开始播报，不含声音传到设备的时间。横线表示暂无数据。</p>
+    <p class="archive-meta">「等到 Leo 开口」从你说完算到服务端开始播报，不含声音传到设备的时间。横线表示暂无数据。</p>
   </details>`;
   const incoming = scenario.direction === 'outbound';
   const hint = '教练会先问你是否方便。说「可以」开始答题，说「不方便」结束测试。';
   const observation = `<section class="voice-observe-panel" aria-label="对话进度与详情">
-    <div class="call-guide"><h2>${callActive ? '通话中' : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
+    <div class="call-guide"><h2>${callActive ? '答题提示' : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
       <p>${state.voiceCallStatus === 'ended' ? (state.voiceConversation.length ? '打开「完整对话」核对双方说了什么，也可以在「会话日志」里搜索关键词。' : '这次没有对话记录。你可以再试一次，或切换到文字体验。') : hint}</p>
       <div class="voice-workflow" role="list" aria-label="${incoming ? '五轮测试' : '来电处理流程'}">${steps}</div>
     </div>
@@ -560,7 +576,7 @@ function voiceScenarioView(id) {
       <section class="voice-stage" aria-label="通话区">
         <div class="call-visual">
           <div class="call-session-strip">
-            <span>${esc(transport)}</span>${sessionReadout}
+            <strong class="voice-state" role="status" aria-live="polite"><span class="avatar-state-dot" aria-hidden="true"></span>${esc(headline)}</strong>${sessionReadout}
           </div>
           <div class="caller-orb ${esc(state.voiceCallStatus)} ${esc(state.voiceStatus)} ${esc(avatar.accent)}">
             <canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><span class="avatar-aura" aria-hidden="true"></span>
@@ -570,9 +586,7 @@ function voiceScenarioView(id) {
             </div>
           </div>
           <div class="call-wave ${esc(state.voiceStatus)}" data-audio-state="${esc(state.voiceStatus)}" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
-          <div class="call-name"><h2>${esc(scenario.agentName)}</h2>
-            <strong class="voice-state" role="status" aria-live="polite"><span class="avatar-state-dot" aria-hidden="true"></span>${esc(probingRuntime ? '正在检查语音服务' : callHeadline)}</strong>
-          </div>
+          <div class="call-name"><h2>${esc(scenario.agentName)}</h2></div>
         </div>
         <div class="call-actions" role="group" aria-label="通话控制">
           ${callActive ? '' : callButton}
@@ -584,9 +598,17 @@ function voiceScenarioView(id) {
           <p>${playbackRecovery === 'retry' ? '请允许浏览器播放声音，然后重试。' : '浏览器暂时没有播放通话声音。你可以手动开启声音，也可以看字幕。'}</p>
           <button class="button" type="button" data-resume-call${playbackRecovery === 'pending' ? ' disabled' : ''}>${icon('speaker',16)}${playbackRecovery === 'retry' ? '重试' : '开启通话声音'}</button>
         </div>` : ''}
-        <p class="mic-hint">${esc(micStatus)}</p>
-        ${!callActive && state.voiceCallStatus !== 'ended' ? '<p class="call-privacy">LiveKit 传输声音，Nova-3 转写，' + fastDisplay + ' 生成回答，ElevenLabs 朗读。' + (fastModel === astra ? 'GPT 受限时改用 DeepSeek V4.1 Flash。' : slowModel === astra ? 'GPT-6.3 Astra 参与核验。' : '') + '请勿提供真实账号或验证码。</p>' : ''}
+        <p class="mic-hint">${esc(micHint)}</p>
         ${liveCaption}
+        <p class="call-privacy">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M12 7v6m0 2v2"/></svg>
+          请勿提供真实账号或验证码。
+        </p>
+        <details class="call-disclosure" data-detail-key="voice-privacy">
+          <summary>查看语音处理方式与服务商</summary>
+          <p>LiveKit 传输声音，${asrModel === speechModel ? 'Deepgram Nova-3' : esc(asrModel)} 转写语音，${fastDisplay} 生成回答，ElevenLabs 合成语音。</p>
+          ${activeModels?.switched ? switchNote : fastModel === astra ? '<p>GPT 额度不足或请求受限时，改用 DeepSeek V4.1 Flash。</p>' : slowModel === astra ? '<p>GPT-6.3 Astra 参与核验。</p>' : ''}
+        </details>
       </section>
       ${observation}
     </div>
@@ -768,7 +790,7 @@ async function loadSessionTrace() {
 }
 function traceEventLabel(event) {
   const value = event?.code || event?.text || event?.transcript || event?.reason || event?.label || '';
-  return event?.type === 'ui' ? String(value || '会话事件').slice(0, 180) : [eventTitle(event?.type), value].filter(Boolean).join(' · ').slice(0, 180);
+  return event?.type === 'ui' ? String(value || '会话事件').slice(0, 180) : [eventTitle(event?.type, state.voiceScenario), value].filter(Boolean).join(' · ').slice(0, 180);
 }
 function traceEventTime(event) {
   if (!event?.ts) return '--:--:--';
@@ -813,7 +835,7 @@ function applyRuntimeEvent(event, source = 'runtime') {
     }
     if (event.type === 'ended') { void finishVoiceCall(event.reason || 'agent'); return; }
   } else if (source === 'room') postRoomTraceEvent(event);
-  if (!['tts_first_byte', 'audio', 'tts_text_delta'].includes(event.type)) voiceLog(eventTitle(event.type) + (event.type === 'error' && event.code ? ' · ' + String(event.code).slice(0, 96) : ''), event.type === 'error' ? 'orange' : 'cyan');
+  if (!['tts_first_byte', 'audio', 'tts_text_delta'].includes(event.type)) voiceLog(eventTitle(event.type, state.voiceScenario) + (event.type === 'error' && event.code ? ' · ' + String(event.code).slice(0, 96) : ''), event.type === 'error' ? 'orange' : 'cyan');
   if (event.type === 'error') {
     const code = String(event.code || event.message || 'runtime error');
     state.voiceStatus = 'error';
@@ -991,7 +1013,7 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
       }
       addVoiceAnalyserForTrack(track, media);
       if (room.canPlaybackAudio === false) { playbackBlocked = true; render(true); }
-      voiceLog('已收到助手的语音', 'lime');
+      voiceLog('已收到 Leo 的语音', 'lime');
     }
   }
   room.on(RoomEvent.TrackSubscribed, attachRemote);
@@ -1000,7 +1022,7 @@ async function connectLiveKit(session, preloadedTrack = null, attempt = callAtte
     if (soundProbe?.track === track) stopSoundProbe();
     if (track.kind === 'audio') {
       track.detach().forEach((element) => { removeVoiceAnalyserForElement(element); element.remove(); });
-      if (state.voiceRoom === room) voiceLog('助手的语音已断开', 'quiet');
+      if (state.voiceRoom === room) voiceLog('Leo 的语音已断开', 'quiet');
     }
   });
   room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
@@ -1147,15 +1169,17 @@ async function createRuntimeSession(mode, attempt = callAttempt) {
   subscribeRuntimeEvents(state.voiceSession.sessionId);
   return state.voiceSession;
 }
-function processVoiceInput(text) {
+function processVoiceInput(text, source) {
   const value = text.trim();
   if (!value || !textSession || textSession.done) return;
   window.speechSynthesis?.cancel();
   const prior = textSession;
   textSession = submitTextTurn(state.voiceScenario, textSession, value);
-  addConversationMessage('user', value, 'text');
+  if (source !== 'control') addConversationMessage('user', value, 'text');
   const ambiguous = !textSession.done && prior.answers && prior.answers.length === textSession.answers.length;
-  addConversationMessage('assistant', ambiguous ? textSession.note : textSession.text, 'text');
+  const cancelled = prior.report === textSession;
+  const reply = cancelled ? '已取消改选，原来的五个答案都保留了。' : ambiguous ? textSession.note : textSession.text;
+  addConversationMessage('assistant', reply, 'text');
   voiceLog(textSession.note, 'cyan');
   render(true);
 }
@@ -1226,7 +1250,7 @@ async function startDemoCall() {
         // deadline does not consume the network connection budget.
         agentJoinTimeout = window.setTimeout(() => {
           if (!current() || (agentConfirmed && micPublished)) return;
-          enterTextSandbox('语音助手没有接听。已切换到文字体验，你可以直接打字。');
+          enterTextSandbox('未能接通 Leo。已切换到文字体验，你可以直接打字。');
         }, agentWaitSeconds * 1000);
         render(true);
         return track;
@@ -1261,54 +1285,59 @@ function bindTextDemo() {
     state.voiceInput = '';
   }
   input?.addEventListener('input', () => input.setCustomValidity(''));
-  const send = (value, typed) => {
+  const send = (value, source) => {
     if (!value?.trim()) {
       input?.setCustomValidity('请先输入内容，或点上方的选项。');
       input?.reportValidity();
       return;
     }
-    processVoiceInput(value);
+    processVoiceInput(value, source);
     const reply = app.querySelector('.demo-reply');
-    const focus = typed && !textSession.done ? app.querySelector('#voice-input') : reply;
+    const focus = source === 'input' && !textSession.done ? app.querySelector('#voice-input') : reply;
     focus?.focus({ preventScroll: true });
     reply?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
   app.querySelectorAll('[data-voice-sample]').forEach(button => {
-    button.addEventListener('click', () => send(button.dataset.voiceSample, false));
+    button.addEventListener('click', () => send(button.dataset.voiceSample, 'choice'));
   });
   app.querySelector('.demo-input')?.addEventListener('submit', event => {
     event.preventDefault();
-    send(input.value, true);
+    send(input.value, 'input');
   });
-  app.querySelector('[data-voice-exit]')?.addEventListener('click', () => send('退出', false));
-  app.querySelector('[data-voice-revise]')?.addEventListener('click', () => {
-    window.speechSynthesis?.cancel();
-    textSession = reviseFootballAnswer(textSession);
-    addConversationMessage('user', '改选上一题', 'text');
-    addConversationMessage('assistant', textSession.text, 'text');
-    render(true);
-    app.querySelector('.demo-reply')?.focus();
+  app.querySelector('[data-voice-exit]')?.addEventListener('click', () => send('退出测试', 'control'));
+  app.querySelector('[data-voice-cancel-revision]')?.addEventListener('click', () => send('取消改选', 'control'));
+  app.querySelectorAll('[data-voice-revise]').forEach(button => {
+    button.addEventListener('click', () => {
+      const revised = reviseFootballAnswer(textSession, Number(button.dataset.voiceRevise));
+      if (revised === textSession) return;
+      window.speechSynthesis?.cancel();
+      textSession = revised;
+      addConversationMessage('assistant', textSession.text, 'text');
+      render(true);
+      app.querySelector('.demo-reply')?.focus();
+    });
   });
   app.querySelector('[data-voice-restart]')?.addEventListener('click', () => {
     enterTextSandbox('文字体验按预设规则回复，无需开启麦克风。');
     app.querySelector('.demo-reply')?.focus();
   });
   const read = app.querySelector('[data-voice-read]');
+  const readLabel = read?.querySelector('span').textContent;
   read?.addEventListener('click', () => {
     if (read.getAttribute('aria-pressed') === 'true') {
       window.speechSynthesis.cancel();
       read.setAttribute('aria-pressed', 'false');
-      read.querySelector('span').textContent = '朗读回复';
+      read.querySelector('span').textContent = readLabel;
       return;
     }
-    const text = state.voiceConversation.at(-1)?.text || textSession.text;
+    const text = textSession.done ? textSession.text : state.voiceConversation.at(-1)?.text || textSession.text;
     read.setAttribute('aria-pressed', 'true');
     read.querySelector('span').textContent = '停止朗读';
     const speech = browserSpeak(text);
     const reset = event => {
       if (!read.isConnected) return;
       read.setAttribute('aria-pressed', 'false');
-      read.querySelector('span').textContent = '朗读回复';
+      read.querySelector('span').textContent = readLabel;
       if (event.error && !['interrupted', 'canceled'].includes(event.error)) {
         app.querySelector('.demo-scope').textContent = '当前浏览器无法朗读，仍可继续文字体验。';
       }

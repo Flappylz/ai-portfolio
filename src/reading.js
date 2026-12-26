@@ -38,13 +38,13 @@ function caseStudyView(item, flow) {
     <nav class="case-nav" aria-label="案例导航">
       <a class="case-back secondary-link" data-collection-back="projects" href="${back}">${icon('back')} ${label}</a>
       <a class="text-link" data-architecture-link href="${item.caseRoute}?view=architecture">技术架构 ${icon('arrow',16)}</a>
-      <a class="text-link" href="${asset('evidence/' + item.id + '/')}">验证记录 ${icon('open',16)}</a>
+      <a class="text-link" href="${asset('evidence/' + item.id + '/')}">验证记录 ${icon('arrow',16)}</a>
     </nav>
     <header class="case-header folio-page-head">
       <div>
         <h1>${esc(item.productTitle)}</h1>
         <p class="case-question folio-lede">${esc(item.question)}</p>
-        <div class="page-actions"><a class="button primary" href="${route}">打开应用 ${icon('open')}</a>
+        <div class="page-actions"><a class="button primary" href="${route}">打开应用 ${icon('arrow')}</a>
           ${item.access === 'call' ? `<a class="text-link" href="${item.callRoute}">${icon('call')} 语音通话</a>` : ''}
           ${sources ? `<a class="text-link" href="${item.route}/topic">生成播客 ${icon('wave')}</a><a class="text-link" href="${item.route}/daily/${episodeDate}">收听本期 ${icon('arrow')}</a>` : ''}
         </div>
@@ -57,7 +57,7 @@ function caseStudyView(item, flow) {
     </dl>
     ${body}
     <nav class="case-method" aria-label="继续阅读">
-      <a class="text-link" href="${methodRoute}">${esc(methodLabel)} ${icon('open',16)}</a>
+      <a class="text-link" href="${methodRoute}">${esc(methodLabel)} ${icon('arrow',16)}</a>
       <a class="text-link" href="${next.caseRoute}">下一个案例 · ${esc(next.productTitle)} ${icon('arrow')}</a>
     </nav>
   </article>`;
@@ -70,7 +70,7 @@ function bankCaseView(sections) {
     <dl class="case-dialogue">
       <div><dt>查一笔消费</dt><dd>问「近七天的餐饮支出」，再问「第一笔呢」。对照明细里的商户和金额，看看客服找的是哪笔消费。</dd></div>
       <div><dt>查优惠</dt><dd>问「有哪些活动」，找找海风咖啡日。只看活动详情，报名状态会变吗？</dd></div>
-      <div><dt>改个金额</dt><dd>先说「查余额」，再说「给林晓转 200 元」。接着发「改成 20 元」，看看卡片上的收款人和金额。还没想好，可以点「取消」。</dd></div>
+      <div><dt>改个金额</dt><dd>先说「查余额」，再说「给林晓转 200 元」。接着发「改成 20 元」，看看卡片上的收款人和金额。决定不转了，可以点「放弃转账」。</dd></div>
     </dl>
   </section>
   ${sections}
@@ -135,7 +135,7 @@ const decisions = {
   bank: {
     situation: '查余额时，我希望客服马上给出数字。给林晓转账时，我希望它慢一步。刚把 200 元改成 20 元，我得先看清这次到底会转出多少钱。',
     facts: [
-      ['信息齐了，先让我核对', '收款人、付款卡和金额放在同一张卡片里。客服可以帮我填，最终确认留给我。点取消后，模拟账户的余额和账单都应保持原样。'],
+      ['信息齐了，先让我核对', '收款人、付款卡和金额放在同一张卡片里。客服可以帮我填，最终确认留给我。点「放弃转账」后，模拟账户的余额和账单都应保持原样。'],
       ['同一笔只记一次', '确认后，用回执编号在账单里找那笔支出，再核对余额。若同一次确认重复提交，系统应认出这个操作编号，避免重复记账。']
     ],
     more: ['哪些要求要直接拒绝？', '比如「替我确认转账」或「查林晓的余额」。即使能识别这句话的意图，客服也没有代为确认或查看他人账户的权限。岚湾银行只演示模拟账户的操作，不涉及真实资金。'],

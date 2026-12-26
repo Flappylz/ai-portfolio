@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { builderView } from '../src/builder/view.js';
+import { builderView, bindBuilder } from '../src/builder/view.js';
 import { productNames } from '../src/data/product-names.js';
 import { lessons, readRoute, courseLink } from '../src/builder/lessons.js';
 import { practice } from '../src/builder/practice.js';
@@ -19,6 +19,105 @@ function memoryStorage() {
     removeItem: key => data.delete(key),
   };
 }
+
+test('the course index links ten questions straight to labs, plus the ungraded exercise and two real quizzes', () => {
+  const index = builderView();
+  assert.match(index, /data-builder data-day="catalog"/);
+  assert.ok(index.includes(`<h1>${productNames.builder}</h1>`));
+  assert.match(index, /实验数据为当时实测回放，模型版本以各卡标注为准/);
+  assert.match(index, /class="bl-main bl-catalog"[\s\S]*?<h2><a href="#\/course" aria-current="page">课程目录/);
+  assert.ok(index.includes(`href="${courseLink(0)}">课前摸底`));
+  const list = index.match(/<nav id="bl-questions"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  const links = [...list.matchAll(/<a href="([^"]+)">[\s\S]*?<strong>(.*?)<\/strong>/g)];
+  assert.deepEqual(links.map(([, href, title]) => [href, title]),
+    lessons.slice(1).map((lesson, i) => [courseLink(i + 1), lesson.title]));
+  assert.doesNotMatch(index, /<select|data-answer|bl-feedback/);
+  for (const day of [3, 10]) {
+    assert.ok(index.includes(`href="${courseLink(day, 'quiz')}"`));
+    assert.ok(index.includes(questions[day][0][0]));
+    assert.ok(!index.includes(questions[day][0][3]));
+  }
+  assert.match(builderView('', new URLSearchParams('tab=quiz')), /data-day="1" data-tab="quiz"/);
+});
+
+test('one toggle expands all ten lessons and the index remembers the choice on return', () => {
+  let click;
+  const button = {
+    addEventListener(type, listener) { assert.equal(type, 'click'); click = listener; },
+    setAttribute(key, value) { this[key] = value; },
+  };
+  const root = { querySelector: selector => selector === '.bl-expand' ? button : null };
+  const collapsed = /aria-controls="bl-questions" aria-expanded="false">展开全部 10 课/;
+  assert.match(builderView(), collapsed);
+  bindBuilder({ querySelector: () => root });
+  click();
+  assert.equal(button['aria-expanded'], 'true');
+  assert.equal(button.textContent, '收起目录');
+  assert.match(builderView(), /aria-controls="bl-questions" aria-expanded="true">收起目录/);
+  click();
+  assert.equal(button['aria-expanded'], 'false');
+  assert.equal(button.textContent, '展开全部 10 课');
+  assert.match(builderView(), collapsed);
+});
+
+test('the index shows completion and saved note links without exposing note text or counting the warm-up', () => {
+  const book = workbook(memoryStorage);
+  const render = () => builderView('', new URLSearchParams(), book);
+  assert.doesNotMatch(render(), /bl-saved/);
+  for (const day of [0, 9]) {
+    const record = book.state.records[day];
+    questions[day].forEach((q, i) => change(record, day, 'answer', i, q[2]));
+    record.checks.fill(true);
+    change(record, day, 'complete');
+  }
+  book.state.records[9].notes[1] = '笔记仅在课内显示';
+  book.state.records[2].notes[0] = '   ';
+  const index = render();
+  assert.match(index, /已完成 1 \/ 10/);
+  assert.match(index, /<progress max="10" value="1"/);
+  assert.ok(index.includes(`href="${courseLink(9, 'notes')}"`));
+  assert.doesNotMatch(index, /笔记仅在课内显示|day=02&tab=notes/);
+  assert.equal((index.match(/class="bl-ok"/g) || []).length, 1);
+  book.reset();
+  assert.doesNotMatch(render(), /bl-saved|class="bl-ok"/);
+});
+
+test('lesson pages keep the native picker, current tab, course return and same-window evidence link', () => {
+  for (const day of lessons.keys()) {
+    const html = builderView('', new URLSearchParams({ day, tab: 'notes' }));
+    assert.match(html, /<a class="text-link" href="#\/course">课程目录 <svg class="icon icon-arrow"/);
+    assert.match(html, /<label class="bl-mobile">[\s\S]*?选择课程[\s\S]*?class="bl-picker"[\s\S]*?<select data-lessons>/);
+    assert.ok(html.includes(`<option value="${day}" selected>`));
+    assert.equal(html.match(/<option /g).length, 11);
+    assert.ok(html.includes(`href="${courseLink(day, 'notes')}" aria-current="page"`));
+    assert.doesNotMatch(html, /id="bl-questions"/);
+  }
+  for (const html of [builderView(), builderView('', new URLSearchParams('day=01'))]) {
+    assert.match(html, /href="\.\/evidence\/builder\/">查看实验记录 <svg class="icon icon-arrow"/);
+    assert.doesNotMatch(html, /icon-open|target=/);
+  }
+});
+
+test('replay labels use the archived run dates and distinguish simulations and undated observations', () => {
+  const panels = lessons.map((_, day) => experiment(day, experimentState(day), normalize()));
+  const measured = panels.flatMap(html => [...html.matchAll(/<h3>[^<]+<\/h3><span>([^<]*实测回放[^<]*)<\/span>/g)]);
+  assert.equal(measured.length, 5);
+  for (const [, label] of measured) assert.match(label, /2026-12-15 实测回放/);
+  assert.match(panels[1], /GPT-5\.4 nano · 2026-12-15 实测回放/);
+  assert.match(panels[2], /GPT-5\.4 nano · 2026-12-15 实测回放 · 内容节选/);
+  for (const [model, name] of ['GPT-5.4 nano', 'GPT-5.4 mini', 'GPT-5.4'].entries()) {
+    for (const mode of [0, 1]) {
+      const html = experiment(4, { ...experimentState(4), model, mode });
+      assert.ok(html.includes(name + ' · 2026-12-15 实测回放 · 三档共 180 次'));
+    }
+  }
+  assert.match(panels[8], /Agents SDK · GPT-5\.4 nano · 2026-12-15 实测回放/);
+  assert.match(panels[9], /历史回放 · 2026-12-15 本地复核/);
+  assert.match(panels[10], /按 2026-12-15 实测用量估算/);
+  for (const day of [3, 6, 7]) assert.match(panels[day], /历史回放（未记录采集日期）/);
+  for (const day of [0, 3, 5, 6, 7, 9]) assert.doesNotMatch(panels[day], /实测回放/);
+  assert.doesNotMatch(panels.join(''), /2026-03-|GPT-6/);
+});
 
 test('11 lesson pages and all 43 public routes resolve to a working view', () => {
   assert.equal(lessons.length, 11);

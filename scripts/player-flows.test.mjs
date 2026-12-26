@@ -45,6 +45,7 @@ function control(props = {}) {
     getAttribute(k) { return this[k]; },
     hasAttribute(k) { return Object.hasOwn(this, k); },
     removeAttribute(k) { delete this[k]; },
+    toggleAttribute(k, on) { if (on) this.setAttribute(k, ''); else this.removeAttribute(k); },
     emit(type) { this.dispatchEvent(new Event(type)); },
   }, props);
 }
@@ -63,6 +64,7 @@ function fixture({ readyState = 4, duration = 300, cover = false, bind = true } 
     '[data-ai-sources-audio]': audio, '[data-episode-toggle]': button, '.episode-feedback': feedback,
     '[data-audio-time]': time, '[data-audio-duration]': cover ? null : total,
     '[data-seek]': cover ? null : slider, '[data-rate]': cover ? null : speed,
+    '#podcast-speed': cover ? null : control(),
     '[data-jump="-15"]': cover ? null : back, '[data-jump="15"]': cover ? null : ahead,
   };
   const root = { querySelector: selector => nodes[selector], querySelectorAll: () => [] };
@@ -142,8 +144,7 @@ test('预加载关闭时能保留待跳转位置，元数据就绪后再应用�
   audio.emit('loadedmetadata');
   assert.equal(audio.currentTime, 62);
   assert.equal(audio.playbackRate, 1.5);
-  speed.value = '2';
-  speed.emit('change');
+  speed.emit('click');
   assert.equal(saved.get('podcast-rate'), '2');
   assert.equal(audio.defaultPlaybackRate, 2);
   assert.equal(audio.playbackRate, 2);
@@ -379,7 +380,7 @@ test('横竖屏切换后重新定位当前句，手动翻稿期间不抢滚动�
 
 // Keep DOM/media stand-ins local to these tests. The router, fetch handling,
 // storage, transport and chapter activation run through the production entry.
-function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
+function playerPage(t, request, { prefix = '#', overview = {}, width = 1280 } = {}) {
   const origin = 'https://example.org';
   const saved = storage(t);
   const doc = { activeElement: null };
@@ -396,6 +397,7 @@ function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
   const node = () => control({
     dataset: {}, ownerDocument: doc, replaceChildren() {}, querySelectorAll: () => [],
     focus() { doc.activeElement = this; },
+    scrollIntoView(options) { this.scroll = options; },
   });
   const routes = {
     week: '2026-12-15', podcast: '/digest/2026-12-15/podcast.mp3', audio_duration: 300, items: [],
@@ -408,7 +410,11 @@ function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
   const calls = t.mock.method(globalThis, 'fetch', async (url, options) =>
     url === origin + '/api/overview' ? Response.json(routes) : request(url, options));
   provide(t, 'location', location);
-  provide(t, 'window', { scrollTo() {}, history });
+  const compact = control({ matches: width <= 760 });
+  provide(t, 'window', { scrollTo() {}, history, matchMedia(query) {
+    assert.equal(query, '(max-width: 760px)');
+    return compact;
+  } });
   let nodes = {};
   let chapters = [];
   const body = {
@@ -416,7 +422,11 @@ function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
       if (selector === '[data-script-retry]' && !this.html.includes('data-script-retry')) return null;
       return nodes[selector] ??= node();
     },
-    querySelectorAll: selector => selector === '[data-chapter-index]' ? chapters : [],
+    querySelectorAll(selector) {
+      if (selector === '[data-chapter-index]') return chapters;
+      if (selector === '[data-source-index]') return Object.values(nodes).filter(item => item?.dataset?.sourceIndex != null);
+      return [];
+    },
     set innerHTML(html) {
       this.html = html;
       chapters = [...html.matchAll(/data-chapter-index="(\d+)"/g)].map(() => node());
@@ -424,6 +434,9 @@ function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
       const media = fixture({ bind: false });
       media.audio.src = html.match(/<audio[^>]*src="([^"]+)"/)?.[1] || '';
       nodes = { ...media.nodes, audio: media.audio };
+      for (const [attr, index] of html.matchAll(/data-source-index="(\d+)"/g)) {
+        this.querySelector('[' + attr + ']').dataset.sourceIndex = index;
+      }
       this.querySelector('.track-title').textContent = html.match(/class="track-title">([^<]+)/)?.[1] || '';
       this.querySelector('[data-script-retry]')?.setAttribute('hidden', true);
     },
@@ -436,7 +449,7 @@ function playerPage(t, request, { prefix = '#', overview = {} } = {}) {
   const player = mountPlayer(host, { origin, prefix, base });
   t.after(() => player.destroy());
   return {
-    saved, doc, header, host, location, replacements, calls, edition, picker,
+    saved, doc, header, host, location, replacements, calls, edition, picker, compact,
     get: selector => body.querySelector(selector), get html() { return body.html; },
     get chapters() { return chapters; },
     select(path) { location.hash = prefix + path; return player.select(path.split('?')[0]); },
@@ -505,6 +518,50 @@ for (const prefix of ['#', '#/apps/ai-sources/']) {
   });
 }
 
+test('晨报标题下可打开章节与来源，保持播放位置和播放状态', async t => {
+  const page = playerPage(t, () => assert.fail(), { overview: { items: [
+    { title: '采访', platform: 'youtube', url: 'https://example.org/interview' },
+  ] } });
+  await page.select('daily');
+  assert.match(page.html, /data-show-chapters.*1 个章节/);
+  assert.match(page.html, /data-show-sources.*1 条来源/);
+  const audio = page.get('audio');
+  await audio.play();
+  audio.currentTime = 48;
+  audio.emit('timeupdate');
+  page.get('[data-index-toggle]').onclick();
+  assert.equal(page.get('#track-chapters').hidden, true);
+  page.get('[data-show-chapters]').onclick();
+  assert.equal(page.get('[data-index-toggle]')['aria-expanded'], 'true');
+  assert.equal(page.get('#track-chapters').hidden, false);
+  assert.equal(page.doc.activeElement, page.get('[data-index-toggle]'));
+  assert.equal(page.get('.track-index').scroll.block, 'nearest');
+  page.get('[data-show-sources]').onclick();
+  assert.equal(page.get('.source-panel').open, true);
+  assert.equal(page.doc.activeElement, page.get('.source-panel > summary'));
+  assert.equal(page.get('.source-panel').scroll.block, 'start');
+  assert.equal(audio.currentTime, 48);
+  assert.equal(audio.paused, false);
+  assert.equal(page.calls.mock.callCount(), 1);
+});
+
+test('往期请求尚未完成或失败时可以直接换日期', async t => {
+  const pending = Promise.withResolvers();
+  const page = playerPage(t, () => pending.promise);
+  await page.select('daily');
+  const request = page.select('daily/2026-12-14');
+  assert.match(page.picker.innerHTML, /value="2026-12-14" selected/);
+  pending.resolve(new Response('', { status: 503 }));
+  await request;
+  assert.match(page.html, /重试/);
+  assert.match(page.picker.innerHTML, /value="2026-12-15"/);
+  page.edition.value = '2026-12-15';
+  page.edition.onchange();
+  assert.equal(page.location.hash, '#daily/2026-12-15');
+  await page.select('daily/2026-12-15');
+  assert.equal(page.get('audio').src, src + '?v=chat1');
+});
+
 test('切回最新一期后丢弃迟到的往期响应，不覆盖音频或日期', async t => {
   const waiting = Promise.withResolvers();
   const page = playerPage(t, () => waiting.promise);
@@ -561,4 +618,102 @@ test('最新一期失败时仅给出有效的重试入口，历史期失败仍�
   assert.doesNotMatch(page.html, /查看最新一期/);
   await page.select('daily/2026-12-14');
   assert.match(page.html, /href="#daily">查看最新一期/);
+});
+
+test('循环倍速显示、读屏文字、实际音频和记忆同步，损坏的设置恢复 1 倍', t => {
+  const saved = storage(t, { 'podcast-rate': '7' });
+  const { audio, speed, nodes, player } = fixture();
+  assert.equal(audio.playbackRate, 1);
+  assert.equal(speed.textContent, '1×');
+  assert.match(nodes['#podcast-speed'].textContent, /当前 1 倍速/);
+  for (const rate of [1.25, 1.5, 2, 0.75, 1]) {
+    speed.emit('click');
+    assert.equal(audio.playbackRate, rate);
+    assert.equal(audio.defaultPlaybackRate, rate);
+    assert.equal(speed.textContent, rate + '×');
+    assert.ok(nodes['#podcast-speed'].textContent.includes('当前 ' + rate + ' 倍速'));
+    assert.equal(saved.get('podcast-rate'), String(rate));
+  }
+  player.destroy();
+  speed.emit('click');
+  assert.equal(saved.get('podcast-rate'), '1');
+});
+
+for (const width of [320, 390, 1280]) {
+  test('晨报 ' + width + ' 宽的章节展开、精确定位与来源直达', async t => {
+    const starts = [0, 39.4, 110.25, 184, 240.75, 296];
+    const page = playerPage(t, () => assert.fail(), { width, overview: {
+      chapters: starts.map((start_seconds, i) => ({ title: '话题 ' + i, start_seconds })),
+      items: Array.from({ length: 11 }, (_, i) => ({ title: '原文 ' + i, url: 'https://example.org/' + i })),
+    } });
+    await page.select('daily');
+    const toggle = page.get('[data-index-toggle]');
+    const list = page.get('#track-chapters');
+    const audio = page.get('audio');
+    const prev = page.get('[data-skip="-1"]');
+    const next = page.get('[data-skip="1"]');
+    assert.equal(list.hidden, width <= 760);
+    assert.equal(toggle['aria-expanded'], String(width > 760));
+    assert.equal(page.get('[data-index-action]').textContent, width > 760 ? '收起' : '展开');
+    assert.match(page.html, /本期章节 <small>6 章/);
+    assert.ok(page.html.indexOf('class="track-index"') < page.html.indexOf('class="caption-section"'));
+    assert.ok(page.html.indexOf('class="source-panel"') < page.html.indexOf('class="caption-section"'));
+    const controls = page.html.split('class="track-controls')[1].split('class="episode-feedback"')[0];
+    for (const attr of ['data-skip="-1"', 'data-skip="1"', 'data-jump="-15"', 'data-jump="15"', 'data-rate']) {
+      assert.ok(controls.includes(attr), attr);
+    }
+    assert.equal(prev.disabled, true);
+    next.onclick();
+    assert.equal(audio.currentTime, starts[1]);
+    prev.onclick();
+    assert.equal(audio.currentTime, 0);
+    if (list.hidden) toggle.onclick();
+    assert.equal(list.hidden, false);
+    page.chapters[2].onclick();
+    assert.equal(audio.currentTime, 110.25);
+    assert.equal(page.chapters[2]['aria-current'], 'true');
+    for (const [i, chapter] of page.chapters.entries()) {
+      chapter.onclick();
+      assert.equal(audio.currentTime, starts[i]);
+      assert.equal(audio.paused, false);
+    }
+    assert.equal(next.disabled, true);
+    page.get('[data-show-sources]').onclick();
+    assert.equal(page.get('.source-panel').open, true);
+    assert.equal([...page.html.matchAll(/data-source-index="/g)].length, 11);
+    assert.equal(audio.currentTime, starts.at(-1));
+    page.compact.matches = width > 760;
+    page.compact.emit('change');
+    assert.equal(list.hidden, width > 760);
+    assert.equal(page.calls.mock.callCount(), 1);
+  });
+}
+
+test('从字幕打开对应来源时高亮并聚焦原文，不会切换播放位置，顶部入口恢复完整列表', async t => {
+  const page = playerPage(t, () => assert.fail(), { width: 390, overview: {
+    transcript: [{ text: '核对这一句', start_seconds: 0, item_id: 'b' }],
+    items: ['a', 'b'].map(id => ({ id, title: id, url: 'https://example.org/' + id })),
+  } });
+  await page.select('daily');
+  assert.match(page.html, /data-line-source="1"[^>]*>本句来源/);
+  const audio = page.get('audio');
+  await audio.play();
+  audio.currentTime = 13;
+  audio.emit('timeupdate');
+  const target = page.get('[data-source-index="1"]');
+  const captions = page.get('#caption-lines');
+  captions.closest = selector => selector === '[data-line-source]' ? { dataset: { lineSource: '1' } } : null;
+  captions.emit('click');
+  assert.equal(page.get('.source-panel').open, true);
+  assert.ok(target.hasAttribute('data-referenced'));
+  assert.equal(page.doc.activeElement, target);
+  assert.equal(target.scroll.block, 'start');
+  assert.equal(audio.currentTime, 13);
+  assert.equal(audio.paused, false);
+  page.get('.source-list').scrollTop = 400;
+  page.get('.source-coverage').open = true;
+  page.get('[data-show-sources]').onclick();
+  assert.equal(page.get('.source-list').scrollTop, 0);
+  assert.equal(page.get('.source-coverage').open, false);
+  assert.equal(target.hasAttribute('data-referenced'), false);
 });

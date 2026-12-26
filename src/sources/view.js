@@ -1,5 +1,6 @@
 import { escape as e, clock, transport } from './transport.js';
-import { externalUrl } from './catalog.js';
+import { icon } from '../icons.js';
+import { currentIndex, externalUrl } from './catalog.js';
 import { excerptStart, issueGuide } from './issue-copy.js';
 
 export function externalLink(url, label, className = 'text-link') {
@@ -102,9 +103,9 @@ function sourceView(episode) {
       <p>${episode.window?.from && episode.window?.to ? e(episode.window.from) + ' 至 ' + e(episode.window.to) + '，' : ''}系统读取了 ${history.filter(row => row.status === 'ok').length} 个频道的更新，本期共收录 ${items.length} 条视频。</p>
       <ul>${history.map(row => `<li>${e(names.get(row.source_id) || row.source_id)} <span>${statuses[row.status] || '未查看'}</span></li>`).join('')}</ul>
     </details>` : ''}
-    <ol class="source-list">${items.map(item => {
+    <ol class="source-list">${items.map((item, index) => {
       const href = externalUrl(item.url);
-      return `<li>
+      return `<li data-source-index="${index}" tabindex="-1">
         <div><span>${e(item.source_name)}</span><span>${e(item.platform === 'bilibili' ? '哔哩哔哩' : item.platform === 'youtube' ? 'YouTube' : item.platform)}</span></div>
         <h3>${externalLink(href, item.title, 'source-title') || e(item.title)}</h3>
         ${item.summary && !editorialReminder.test(String(item.summary).trim()) ? `<p>${e(item.summary)}</p>` : ''}
@@ -144,11 +145,9 @@ function chapterMenu(data) {
   });
   return `<section class="track-index" aria-label="本期章节">
     <header class="index-heading">
-      <h2><button type="button" data-index-toggle aria-expanded="true" aria-controls="track-chapters">本期章节</button></h2>
-      <div class="transport-nav">
-        <button type="button" data-skip="-1" aria-label="上一章" title="上一章"></button>
-        <button type="button" data-skip="1" aria-label="下一章" title="下一章"></button>
-      </div>
+      <h2><button type="button" data-index-toggle aria-expanded="true" aria-controls="track-chapters">
+        本期章节 <small>${entries.length} 章 · <span data-index-action>收起</span></small>
+      </button></h2>
     </header>
     <nav id="track-chapters" aria-label="选择章节">${entries.join('') || '<p>这期节目没有分章。</p>'}</nav>
     ${data.chapters.some(item => item.timing_mode === 'estimated_source_segment')
@@ -156,13 +155,46 @@ function chapterMenu(data) {
   </section>`;
 }
 
-export function captionRows(lines, showSpeaker = false) {
-  return lines.map((line, i) => `<button type="button" data-line="${i}" title="${e(line.speaker)} · 从 ${clock(line.start_seconds)} 播放">
-    <span>${clock(line.start_seconds)}</span><span><span class="${showSpeaker ? 'caption-speaker' : 'listen-sr'}">${e(line.speaker)}　</span>${e(line.text)}</span>
-  </button>`).join('');
+// A chapter's channel list is not evidence of a citation by a specific speaker.
+// Link only unambiguous matches and label the scope of each shortcut.
+function sourceShortcut(line, data) {
+  if (!data?.items?.length) return '';
+  const { items, chapters } = data;
+  const matches = items.flatMap((item, index) => {
+    const match = line.source_url ? line.source_url === item.url :
+      line.item_id != null ? line.item_id === item.id :
+      line.source_id != null && line.source_id === item.source_id;
+    return match ? [index] : [];
+  });
+  let targets = matches.length === 1 ? matches : [];
+  let scope = '本句';
+  if (!targets.length && data.transcript_timing === 'measured_turns') {
+    const chapter = chapters[currentIndex(chapters, line.start_seconds)];
+    if (chapter?.timing_mode === 'measured_turns' && chapter.subtitle && line.start_seconds < chapter.end_seconds) {
+      const normalize = name => String(name || '').replaceAll('’', "'").trim();
+      const channels = String(chapter.subtitle).split('、').map(normalize).filter(Boolean);
+      for (const channel of channels) {
+        const ids = items.flatMap((item, i) => normalize(item.source_name) === channel ? [i] : []);
+        if (ids.length === 1) targets.push(ids[0]);
+      }
+      scope = '本章';
+    }
+  }
+  const label = (targets.length ? scope : '本期') + '来源';
+  return `<button type="button" data-line-source="${targets.join(',')}" aria-label="${clock(line.start_seconds)}，查看${label}">${label}</button>`;
 }
 
-export function captions(lines, measured, { script, showSpeaker = false } = {}) {
+export function captionRows(lines, showSpeaker = false, data) {
+  return lines.map((line, i) => {
+    const play = `<button type="button" data-line="${i}" title="${e(line.speaker)} · 从 ${clock(line.start_seconds)} 播放">
+      <span>${clock(line.start_seconds)}</span><span><span class="${showSpeaker ? 'caption-speaker' : 'listen-sr'}">${e(line.speaker)}　</span>${e(line.text)}</span>
+    </button>`;
+    const shortcut = sourceShortcut(line, data);
+    return shortcut ? `<div class="caption-entry">${play}${shortcut}</div>` : play;
+  }).join('');
+}
+
+export function captions(lines, measured, { script, showSpeaker = false, data } = {}) {
   const hint = measured ? '字幕按录音时间对齐' : '字幕时间为估算值';
   const hasScript = lines.length || script;
   const empty = script
@@ -177,10 +209,10 @@ export function captions(lines, measured, { script, showSpeaker = false } = {}) 
         <button type="button" data-caption-size="1" aria-label="放大字幕" title="放大字幕">+</button>
       </div>
     </div>
+    <div id="caption-hint" class="caption-hint">${hasScript ? `<span${measured ? ' class="listen-sr"' : ''}>${hint}。</span>点一句字幕，从这里开始听。` : ''}</div>
     <div id="caption-lines" tabindex="0" role="region" aria-label="逐句讲稿" aria-describedby="caption-hint">
-      ${lines.length ? captionRows(lines, showSpeaker) : empty}
+      ${lines.length ? captionRows(lines, showSpeaker, data) : empty}
     </div>
-    <div id="caption-hint" class="caption-hint${measured ? ' listen-sr' : ''}">${hasScript ? hint + '。点击句子即可跳转。' : ''}</div>
   </section>`;
 }
 
@@ -214,23 +246,25 @@ export function playerView({ data, lines, urls, duration, topic }) {
   const measured = data.transcript_timing === 'measured_turns' && lines.length > 0;
   const details = [
     urls.original && '试听重新配音的版本',
-    data.chapters.length && `${data.chapters.length} 个章节`,
-    data.items?.length && `${data.items.length} 条来源`,
-  ].filter(Boolean).join(' · ');
+    data.chapters.length && `<button type="button" data-show-chapters aria-controls="track-chapters" aria-label="查看本期章节，共 ${data.chapters.length} 章">${icon('list', 17)}${data.chapters.length} 个章节</button>`,
+    data.items?.length && `<button type="button" data-show-sources aria-label="查看原始来源，共 ${data.items.length} 条">${icon('book', 17)}${data.items.length} 条来源</button>`,
+  ].filter(Boolean).join('');
   return `<section class="current-track" aria-label="当前节目">
       ${studioCover}
       <div class="track-copy">
-        ${details ? `<p class="track-meta">${details}</p>` : ''}
+        ${details ? `<p class="track-meta track-shortcuts">${details}</p>` : ''}
         <h2 class="track-title">${e(title)}</h2>
       </div>
-      ${transport(urls.audio, label, duration)}
+      ${transport(urls.audio, label, duration, '', data.chapters.length > 0)}
     </section>
     <div class="listening-layout">
-      ${captions(lines, measured, { script: urls.script })}
-      ${chapterMenu(data)}
+      <div class="episode-sidebar">
+        ${chapterMenu(data)}
+        ${sourceView(data)}
+      </div>
+      ${captions(lines, measured, { script: urls.script, data })}
     </div>
     <div class="track-materials">
-      ${sourceView(data)}
       <details class="source-notes">
         <summary>节目资料</summary>
         <div class="track-links">

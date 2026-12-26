@@ -6,5 +6,5 @@ export const productNames = Object.freeze({
   companion: '小关面对面',
   football: '球风鉴定所',
   'ai-sources': podcastName,
-  builder: 'Agent 实验课',
+  builder: 'AI 实验课',
 });

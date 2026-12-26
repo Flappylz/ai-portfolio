@@ -10,7 +10,7 @@
 - [球风鉴定所](https://flappylz.github.io/ai-portfolio/#/projects/football)有文字和实时语音两种入口。文字版可以改选，实时通话需要浏览器的麦克风权限。
 - [小关面对面](https://flappylz.github.io/ai-portfolio/#/projects/companion)可打字或开麦聊天。浏览器根据回复音轨驱动口型，并支持点选动作和打断。
 - [AI播客](https://flappylz.github.io/ai-portfolio/#/projects/ai-sources)以 12 月 15 日晨报为例，附 12 条原始更新。[站内应用](https://flappylz.github.io/ai-portfolio/#/apps/ai-sources)和[独立播放器](https://ai-big-bang.760871196.workers.dev/)共用播放器，收听和生成播客与课程相互独立。
-- [Agent 实验课](https://flappylz.github.io/ai-portfolio/#/course)改编自《Builder Lab · 两周 AI 实战课》，共十堂互动课，含一套摸底题和 30 道随堂题。课程使用脱敏的实验记录和本地模拟数据，学习进度只保存在当前浏览器。
+- [AI 实验课](https://flappylz.github.io/ai-portfolio/#/course)改编自《Builder Lab · 两周 AI 实战课》，共十堂互动课，含一套摸底题和 30 道随堂题。课程使用脱敏的实验记录和本地模拟数据，学习进度只保存在当前浏览器。
 
 ## 技术架构
 
@@ -31,6 +31,8 @@
 往期晨报的导读保存在 `src/sources/issue-copy.js`。课程在独立的 `src/builder/` 中维护。音频跳转按本期字幕中的原话和录音时间定位。更换录音后若找不到那句话，页面只显示简报。新节目的标题、讲稿和引用以当期资料为准。
 
 ## 主题播客遇到等待时
+
+选题页会先查询今天还可以生成几次。读取余量和试听都不占次数，提交时服务端会再核对一次。如果额度已经用完，仍可播放晨报。
 
 同一网络已有任务或全站暂时没有空位时，页面会保留原主题和声线，最多等候约三分钟。只有服务端明确返回尚未受理且允许稍后提交时才自动重发。等待时可以取消。开始写稿后，即使连接中断，浏览器也不会擅自再生成一期。配音临时限流由服务端在同一个任务内处理。两个入口共用每日额度，每个网络 5 次、全站 20 次，北京时间零点重置。排队不计次，内部重试不重复计次。
 

@@ -4,11 +4,21 @@
 .player-track audio { display:none; }
 .player-track:not(.player-cover) { container:audio-track / inline-size; }
 .track-controls {
-  display:grid; align-items:center; grid-template-columns:auto 44px minmax(0,1fr) 44px 54px;
-  gap:clamp(6px,1.4vw,18px);
+  display:grid; align-items:center; justify-items:center; gap:2px 4px;
+  grid-template-columns:repeat(3,minmax(0,1fr)) 58px;
+  grid-template-areas:"timeline timeline timeline timeline" "back play forward rate";
 }
+.track-controls.with-chapters {
+  grid-template-columns:repeat(4,minmax(0,1fr)) 58px;
+  grid-template-areas:"timeline timeline timeline timeline rate" "prev back play forward next";
+}
+.track-controls [data-skip="-1"] { grid-area:prev; }
+.track-controls [data-skip="1"] { grid-area:next; }
+.track-controls [data-skip="1"] svg { transform:scaleX(-1); }
+.track-controls [data-jump="-15"] { grid-area:back; }
+.track-controls [data-jump="15"] { grid-area:forward; }
 .track-controls .episode-toggle {
-  display:grid; place-items:center; position:relative; padding:0; width:58px; height:58px;
+  display:grid; place-items:center; position:relative; grid-area:play; padding:0; width:48px; height:48px;
   color:#fff; background:var(--portfolio-accent); border:0; border-radius:50%; cursor:pointer;
   transition:background-color .15s,transform .15s;
 }
@@ -26,22 +36,23 @@
 @keyframes audio-wait { to { transform:rotate(360deg); } }
 .episode-feedback:empty { display:none; }
 .episode-feedback:not(:empty) { display:block; margin-top:8px; color:var(--portfolio-error); font-size:14px; }
-.track-controls :is(.track-jump, select) {
-  display:grid; place-items:center; position:relative; text-align:center; text-align-last:center;
-  appearance:none; min-width:0; min-height:44px; padding:0;
-  color:var(--portfolio-ink); background:transparent; border:0; border-radius:7px;
+.track-controls :is(.track-jump,.track-skip,.rate-control) {
+  display:grid; place-items:center; position:relative; width:44px; height:44px; padding:0;
+  color:var(--portfolio-ink); background:transparent; border:0; border-radius:50%;
   cursor:pointer; font:600 16px/1.25 var(--portfolio-font);
 }
 .track-controls .track-jump svg { width:34px; height:34px; }
 .track-controls .track-jump[data-jump="15"] svg { transform:scaleX(-1); }
 .track-controls .track-jump span { position:absolute; top:52%; transform:translateY(-50%); font-size:13px; }
-.track-controls :is(.track-jump:enabled, select):hover { background:rgb(255 255 255 / 80%); color:var(--portfolio-accent); }
-.track-controls .track-jump:disabled { opacity:.5; cursor:default; }
-.track-controls select { border:1px solid #b7c7d7; background:#f7faff; }
-.track-controls select option { color:var(--portfolio-ink); background:var(--portfolio-bg); }
+.track-controls .rate-control {
+  grid-area:rate; border-radius:24px; width:58px; font-size:15px;
+  background:rgb(255 255 255 / 60%); border:1px solid var(--portfolio-line);
+}
+.track-controls :is(.track-jump,.track-skip,.rate-control):enabled:hover { background:#fff; color:var(--portfolio-accent); }
+.track-controls :is(.track-jump,.track-skip):disabled { opacity:.45; cursor:default; }
 .seek-controls {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(8px,1.2vw,15px);
-  min-width:0; align-items:center; font:400 14px/1.4 var(--mono); font-variant-numeric:tabular-nums;
+  display:grid; grid-area:timeline; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(6px,1.2vw,15px);
+  width:100%; min-width:0; align-items:center; font:400 13px/1.4 var(--mono); font-variant-numeric:tabular-nums;
 }
 .seek-controls input {
   font-size:16px;
@@ -57,32 +68,20 @@
 .seek-controls input::-moz-range-thumb { width:15px; height:15px; border:0; border-radius:50%; background:var(--portfolio-accent); }
 .seek-controls input:is(:hover,:focus-visible)::-webkit-slider-thumb { box-shadow:0 0 0 5px rgb(36 86 235 / 14%); }
 .seek-controls input:is(:hover,:focus-visible)::-moz-range-thumb { box-shadow:0 0 0 5px rgb(36 86 235 / 14%); }
-@container audio-track (max-width:560px) {
-  .track-controls { gap:6px; }
-  .track-controls .episode-toggle { width:48px; height:48px; }
-  .seek-controls { gap:8px; font-size:13px; }
-}
-@container audio-track (max-width:428px) {
+/* Narrow containers and older phones use the two-row layout above. */
+@container audio-track (min-width:560px) {
   .track-controls {
-    grid-template-columns:repeat(3,minmax(0,1fr)) minmax(52px,1fr); gap:2px 8px; justify-items:center;
-    grid-template-areas:"timeline timeline timeline timeline" "back play forward rate";
+    grid-template-areas:"play back timeline forward rate";
+    grid-template-columns:58px 44px minmax(0,1fr) 44px 58px;
+    gap:clamp(6px,1vw,14px);
   }
-  .track-controls .episode-toggle { grid-area:play; }
-  .seek-controls { grid-area:timeline; width:100%; gap:12px; }
-  .track-controls .track-jump { width:44px; }
-  .track-jump[data-jump="-15"] { grid-area:back; }
-  .track-jump[data-jump="15"] { grid-area:forward; }
-  .track-controls select { grid-area:rate; width:100%; }
-}
-/* Older phones without container queries still get a full-width timeline. */
-@supports not (container-type:inline-size) {
-  @media(max-width:900px) {
-    .track-controls { grid-template-columns:repeat(4,minmax(0,1fr)); justify-items:center; gap:4px; }
-    .track-controls .episode-toggle { grid-column:2; grid-row:2; width:48px; height:48px; }
-    .track-controls .track-jump { width:44px; }
-    .seek-controls { grid-row:1; grid-column:1/-1; width:100%; font-size:13px; }
-    .track-controls select { width:100%; }
+  .track-controls.with-chapters {
+    grid-template-areas:"play prev back timeline forward next rate";
+    grid-template-columns:58px 44px 44px minmax(0,1fr) 44px 44px 58px;
+    gap:clamp(5px,.75vw,11px);
   }
+  .track-controls .episode-toggle { width:58px; height:58px; }
+  .seek-controls { font-size:14px; }
 }
 
 .episode-listen .episode-chapters {
@@ -102,6 +101,6 @@
   .track-controls .episode-toggle { transition:none; }
 }
 @media(forced-colors:active) {
-  .seek-controls input { appearance:auto; }
+  .seek-controls input { appearance:auto; padding:0; }
   .track-controls .episode-toggle { outline:1px solid ButtonText; }
 }

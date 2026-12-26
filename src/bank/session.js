@@ -100,7 +100,8 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     if (intent === 'unfreeze' && !d.card && s.frozen.length === 1) d.card = s.frozen[0]
     const issue = problem(s, d)
     const incomplete = issue.startsWith('请选择') || (issue.startsWith('请输入') && d.amount === undefined)
-    const text = !issue ? '请核对下面的信息。想调整的话，直接告诉我就好。' : incomplete ? choices[intent] : issue
+    const ready = latest.nonce ? '信息已更新，请再核对一次。' : '请核对办理信息。想改哪里，直接告诉我就好。'
+    const text = !issue ? ready : incomplete ? choices[intent] : issue
     a.context = { intent, draft: d, card: d.card, item: d.item, contact: d.contact }
     reply(text, 'draft', { nonce: d.nonce, title: actions[intent] })
   }
@@ -138,7 +139,15 @@ export function createSession({ storage, resolveIntent, timeout = 5200, now } = 
     const { card, contact, item, intent } = draft
     a.context = { card, contact, item, intent }
     if (moneyAction(intent)) a.context.ids = [result.receipt.id]
-    reply(intent === 'ticket' ? '模拟工单已受理，记录保存在回执里。' : '已完成' + actions[intent] + '。', 'receipt', { receiptId: result.receipt.id })
+    let resultText = '已完成' + actions[intent] + '。'
+    if (intent === 'ticket') resultText = '模拟工单已受理，记录保存在回执里。'
+    if (intent === 'transfer') resultText = '已转给' + contact + '，款项已模拟到账。'
+    if (intent === 'repay') resultText = a.ledger.due ? '本期还需还款 ' + cash(a.ledger.due) + '。' : '本期信用卡账单已还清。'
+    if (intent === 'pay') {
+      const count = Object.keys(utilities).length - a.ledger.paid.length
+      resultText = count ? utilities[item].title + '已缴清，还剩 ' + count + ' 项待缴。' : '本期生活费用已全部缴清。'
+    }
+    reply(resultText, 'receipt', { receiptId: result.receipt.id })
     return result.receipt
   }
   function answer(result) {

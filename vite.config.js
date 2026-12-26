@@ -34,15 +34,17 @@ export default defineConfig({
     }
   }],
   server: {
-    // For local generation forward only same-origin POSTs from the loopback Vite server.
+    // Local preview uses the same network for the quota read and generation.
     proxy: {
-      '^/listen-data/api/podcast$': {
+      '^/listen-data/api/podcast(/quota)?$': {
         target: sourceDev,
         changeOrigin: true,
-        rewrite: () => '/api/podcast',
+        rewrite: path => path.slice('/listen-data'.length),
         bypass(req) {
           const { host, origin } = req.headers;
-          if (req.method !== 'POST' || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(host) || origin !== 'http://' + host) return false;
+          const read = req.url.endsWith('/quota');
+          if (req.method !== (read ? 'GET' : 'POST') || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(host)) return false;
+          if (read && !origin ? req.headers['sec-fetch-site'] !== 'same-origin' : origin !== 'http://' + host) return false;
           req.headers.origin = new URL(sourceDev).origin;
           delete req.headers.cookie;
           delete req.headers.authorization;

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { esc } from '../src/template.js';
+import { header } from '../src/site-frame.js';
+import { noteText, workbook } from '../src/builder/workbook.js';
 import { cover } from '../src/cover.js';
 import { appLauncher, directoryFallback, methods } from '../src/portfolio.js';
 import { projectsView, methodView } from '../src/reading.js';
@@ -22,6 +24,16 @@ const fallback = link => {
   const [path, params] = link.split('?');
   return directoryFallback(path.split('/').filter(Boolean).slice(1), new URLSearchParams(params));
 };
+
+test('首页说明设计方向，写实封面带有数字人标识，公开课程名称一致', () => {
+  const home = appLauncher();
+  assert.match(home, /我是冯良泽，专注对话式 AI 产品设计/);
+  assert.equal((home.match(/class="portrait-label"/g) || []).length, 1);
+  assert.match(cover('companion', 'tile'), /aria-label="小关，原创 AI 数字人"/);
+  assert.match(cover('companion', 'detail'), /AI 数字人/);
+  assert.ok(header('course').includes('>' + productNames.builder + '</a>'));
+  assert.ok(noteText(workbook().state).startsWith(productNames.builder));
+});
 
 test('四款应用、案例、方法与下一篇的顺序相同，语音场景只保留足球教练', () => {
   assert.deepEqual(apps.map(item => item.id), ids);
@@ -175,7 +187,7 @@ test('对话式银行区分查询和转账，说明拒绝越权、取消操作�
   for (const phrase of ['岚湾银行', '样例账单', '查询余额', '优惠活动', '卡片', '收款人', '付款卡', '金额', '越权', '拒绝', '不涉及真实资金', '模拟验证结果']) {
     assert.ok(detail.includes(phrase), phrase);
   }
-  assert.match(method, /取消后.*余额和账单/);
+  assert.match(method, /放弃转账」后.*余额和账单/);
   assert.match(method, /没有代为确认或查看他人账户的权限/);
   assert.ok(method.includes('#/projects/bank?view=architecture&amp;flow=transfer'));
   assert.doesNotMatch(detail + method, /成功率|准确率|转化率|[0-9]%|平均耗时|毫秒/);
@@ -290,5 +302,15 @@ test('独立播放器跨站访问简历另开窗口，本页下载链接保留�
   ]) {
     assert.match(view, /download="冯良泽-AI应用产品经理-简历\.pdf"/);
     assert.ok(view.includes('href="' + prefix + href + '"'));
+  }
+});
+
+test('小屏页眉保留职业说明，作品站内入口使用向右箭头', async () => {
+  const css = await readFile('src/foundation.css', 'utf8');
+  assert.doesNotMatch(css, /\.brand-role\s*\{[^}]*display\s*:\s*none/);
+  assert.match(header('apps'), /class="brand-role">AI 产品经理</);
+  for (const module of ['reading', 'portfolio', 'site-frame']) {
+    const source = await readFile('src/' + module + '.js', 'utf8');
+    assert.doesNotMatch(source, /icon\(['"]open['"]/);
   }
 });

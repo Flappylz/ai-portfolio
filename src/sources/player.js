@@ -151,11 +151,43 @@ function bindPlayer(container, model, signal) {
   if (forward) forward.onclick = () => step(1);
   decrease.onclick = () => resize(-1);
   increase.onclick = () => resize(1);
-  if (indexToggle) indexToggle.onclick = () => {
-    chapterList.hidden = !chapterList.hidden;
-    indexToggle.setAttribute('aria-expanded', String(!chapterList.hidden));
-    if (!chapterList.hidden) keepVisible(chapterList.querySelector('[aria-current]'), true);
+  function showChapters(open) {
+    chapterList.hidden = !open;
+    indexToggle.setAttribute('aria-expanded', String(open));
+    query('[data-index-action]').textContent = open ? '收起' : '展开';
+    if (open) keepVisible(chapterButtons[selectedChapter], true);
+  }
+  if (indexToggle) {
+    const compact = window.matchMedia?.('(max-width: 760px)');
+    const layout = () => showChapters(!compact?.matches);
+    layout();
+    compact?.addEventListener?.('change', layout, { signal });
+    indexToggle.onclick = () => showChapters(chapterList.hidden);
+  }
+  const chapterLink = query('[data-show-chapters]');
+  if (chapterLink) chapterLink.onclick = () => {
+    showChapters(true);
+    indexToggle.focus({ preventScroll: true });
+    query('.track-index').scrollIntoView({ block: 'nearest' });
   };
+  function showSources(indices = '') {
+    const panel = query('.source-panel');
+    panel.open = true;
+    const targets = indices ? indices.split(',') : [];
+    container.querySelectorAll('[data-source-index]').forEach(item => {
+      item.toggleAttribute('data-referenced', targets.includes(item.dataset.sourceIndex));
+    });
+    const first = targets.length && query(`[data-source-index="${targets[0]}"]`);
+    if (!first) {
+      query('.source-list').scrollTop = 0;
+      const coverage = query('.source-coverage');
+      if (coverage) coverage.open = false;
+    }
+    (first || query('.source-panel > summary')).focus({ preventScroll: true });
+    (first || panel).scrollIntoView({ block: 'start' });
+  }
+  const sourceLink = query('[data-show-sources]');
+  if (sourceLink) sourceLink.onclick = () => showSources();
   toggle.onclick = () => {
     collapsed = !collapsed;
     persist('collapsed', collapsed);
@@ -163,7 +195,9 @@ function bindPlayer(container, model, signal) {
   };
   captions.addEventListener('click', event => {
     const row = event.target.closest('[data-line]');
-    if (row) playAt(lines[row.dataset.line].start_seconds);
+    if (row) return playAt(lines[row.dataset.line].start_seconds);
+    const source = event.target.closest('[data-line-source]');
+    if (source) showSources(source.dataset.lineSource);
   });
   // A slow or unavailable script must not block the audio or force a reload.
   async function loadScript() {
@@ -178,7 +212,7 @@ function bindPlayer(container, model, signal) {
       lines = estimateLines(script, model.duration);
       if (!lines.length) throw new Error();
       const restoreFocus = retryScript === captions.ownerDocument.activeElement;
-      captions.innerHTML = captionRows(lines);
+      captions.innerHTML = captionRows(lines, false, data);
       lineButtons = [...captions.querySelectorAll('[data-line]')];
       controls();
       sync(position);
@@ -230,6 +264,11 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
         !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.preventDefault();
   }
   dailyTab.onclick = topicTab.onclick = keepPlaying;
+  function showDates(week) {
+    picker.innerHTML = editionView({ data: { week }, library });
+    const edition = picker.querySelector('select');
+    edition.onchange = () => { location.hash = prefix + 'daily/' + edition.value; };
+  }
   function stop() {
     controller?.abort();
     active?.destroy();
@@ -254,7 +293,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     picker.replaceChildren();
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (isTopic) {
-      active = mountTopic(body, origin, studio, bindPlayer);
+      active = mountTopic(body, origin, studio, bindPlayer, prefix);
       return;
     }
     body.innerHTML = `<div class="player-message loading" role="status"><span>正在加载晨报…</span></div>`;
@@ -265,6 +304,8 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
         library = catalogue(data);
       }
       const { date, item } = selection(route, library);
+      // A slow or unavailable recording must not lock listeners out of the archive.
+      showDates(date || item.week);
       const data = item || await read(origin + '/digest/' + date + '/overview.json', signal);
       if (signal.aborted) return;
       if (date && data.week !== date) throw new Error();
@@ -289,16 +330,12 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       const topic = data.transcript_timing === 'measured_turns' ? data.chapters?.[0]?.title : '';
       const model = { data, lines, duration, urls, topic };
       body.innerHTML = playerView(model);
-      picker.innerHTML = editionView({ data, library });
       dailyTab.href = prefix + 'daily/' + data.week;
-      const edition = picker.querySelector('select');
-      edition.onchange = () => { location.hash = prefix + 'daily/' + edition.value; };
       active = bindPlayer(body, model, signal);
       if (urls.notes) bindNotes(body, urls.notes, signal, data);
       await active.loadScript();
     } catch (error) {
       if (signal.aborted) return;
-      picker.replaceChildren();
       const message = error.message === '没有找到这期节目。' ? error.message : '暂时打不开节目，请检查网络后重试。';
       const latest = route && route !== 'daily' ? `<a class="text-link" href="${prefix}daily">查看最新一期 →</a>` : '';
       body.innerHTML = `<div class="player-message"><p role="alert">${e(message)}</p>

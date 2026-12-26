@@ -4,7 +4,9 @@ export const cards = {
   save: { title: '远帆储蓄卡', number: '9036', tag: '储蓄', balance: 5200000, limit: 500000 },
   credit: { title: '云帆信用卡', number: '8172', tag: '信用', total: 3000000 },
 }
-export const contacts = ['林晓', '陈宇', '周宁']
+// Only fictitious, four-digit account suffixes are available to the client.
+export const contactTail = { 林晓: '3057', 陈宇: '9825', 周宁: '4612' }
+export const contacts = Object.keys(contactTail)
 export const utilities = {
   power: { title: '电费', account: '海湾供电 · 0351', amount: 16840 },
   water: { title: '水费', account: '清泉水务 · 2068', amount: 4250 },
@@ -74,7 +76,9 @@ const seeds = [
   [27, '12:30', '海风咖啡', -3600, '餐饮', 'daily'],
   [29, '09:30', '岚湾设计 · 奖金', 320000, '工资', 'save'],
   [31, '08:20', '海风咖啡', -2600, '餐饮', 'daily'],
-  [32, '09:52', '岚湾设计 · 工资', 1860000, '工资', 'daily'],
+  // Previous payroll was deposited into the savings account. Both cards'
+  // opening balances reconcile with their full transaction histories.
+  [32, '09:52', '岚湾设计 · 工资', 1860000, '工资', 'save'],
   [35, '11:36', '湾畔餐厅', -15800, '餐饮', 'daily'],
   [38, '16:30', '城市地铁', -600, '交通', 'daily'],
   [41, '15:43', '灯塔影城', -6200, '娱乐', 'daily'],
@@ -129,6 +133,9 @@ export function searchRows(s, f = {}) {
   if (f.sort === 'largest') rows.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
   return rows
 }
+
+export const creditCycle = (s, key) => s.rows.filter(row =>
+  row.card === 'credit' && (key === 'pending' ? row.date > s.statement : row.date <= s.statement))
 
 export function totals(rows) {
   const totals = { income: 0, expenses: 0, breakdown: {} }
@@ -192,6 +199,48 @@ export function problem(s, d) {
   return amount > s.balances[card] ? '余额不足，当前卡可用 ' + cash(s.balances[card]) + '。' : ''
 }
 
+// The ledger is newest-first. Use the complete journal, not the filtered list
+// (and not the displayed time, which is only precise to the minute).
+export function balanceAfter(s, id) {
+  const index = s.rows.findIndex(row => row.id === id)
+  const card = s.rows[index]?.card
+  if (!isDebit(card)) return null
+  let balance = s.balances[card]
+  for (let i = 0; i < index; i++) {
+    if (s.rows[i].card === card) balance -= s.rows[i].amount
+  }
+  return balance
+}
+
+// Validated payment and limit amounts never reach 100,000,000 yuan.
+export function capitalAmount(fen) {
+  if (!Number.isSafeInteger(fen) || fen < 0 || fen >= 1e10) return ''
+  const digits = '零壹贰叁肆伍陆柒捌玖'
+  function four(n) {
+    let words = ''
+    let gap = false
+    for (let i = 3; i >= 0; i--) {
+      const digit = Math.floor(n / 10 ** i) % 10
+      if (digit) {
+        words += (gap ? '零' : '') + digits[digit] + ['', '拾', '佰', '仟'][i]
+        gap = false
+      } else if (words) gap = true
+    }
+    return words
+  }
+  const whole = Math.floor(fen / 100)
+  const low = whole % 10000
+  const high = Math.floor(whole / 10000)
+  let words = high ? four(high) + '万' : ''
+  if (high && low && low < 1000) words += '零'
+  words += four(low)
+  if (whole || !fen) words += (whole ? '' : '零') + '元'
+  const jiao = Math.floor(fen / 10) % 10
+  if (jiao) words += digits[jiao] + '角'
+  else if (whole && fen % 10) words += '零'
+  return '人民币' + words + (fen % 10 ? digits[fen % 10] + '分' : '整')
+}
+
 export function summary(s, d) {
   const { intent, item, card, contact } = d
   const amount = payable(s, d)
@@ -202,8 +251,10 @@ export function summary(s, d) {
   if (intent === 'setLimit') return [['卡片', cardName(card)], ['原每日限额', cash(s.limits[card])], ['新每日限额', cash(amount)]]
   if (!moneyAction(intent)) return [['卡片', cardName(card)], ['状态', intent === 'freeze' ? '暂停支出，仍可查询' : '恢复正常使用']]
   const target = intent === 'pay' ? ['缴费项目', utilities[item].title + ' · ' + utilities[item].account] :
-    intent === 'repay' ? ['还款至', cardName('credit')] : ['收款人', contact + ' · 岚湾银行']
-  return [target, ['付款卡', cardName(card)], ['金额', cash(amount)], ['手续费', '¥0.00']]
+    intent === 'repay' ? ['还款至', cardName('credit')] : ['收款人', contact + ' · 岚湾银行 ' + contactTail[contact]]
+  const lines = [target, ['付款卡', cardName(card)], ['金额', cash(amount)]]
+  if (intent === 'transfer') lines.push(['到账方式', '行内实时到账'])
+  return [...lines, ['手续费', '¥0.00']]
 }
 
 // Revision and nonce are checked again at the only mutation boundary.
@@ -215,9 +266,11 @@ export function commit(s, draft, time = clock(new Date())) {
   if (error) return { error }
   const id = 'LB' + (620001 + revision)
   const lines = summary(s, draft)
-  const receipt = { intent, id, time, lines }
+  const receipt = { intent, id, time, lines, item }
   if (moneyAction(intent)) {
+    // Capture "full" and "minimum" before reducing the outstanding amount.
     const amount = payable(s, draft)
+    receipt.amount = amount
     s.balances[card] -= amount
     if (intent === 'transfer') s.used[card] += amount
     if (intent === 'pay') s.paid.push(item)

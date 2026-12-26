@@ -120,17 +120,30 @@ function provide(t, key, value) {
 }
 
 // Exercise both routers and the actual transport with local controls, never a live API.
-async function page(t, request, prefix = '#') {
-  const calls = t.mock.method(globalThis, 'fetch', request);
+function quota(remaining = 3, code = null, resetAt = Date.now() + 3600000) {
+  return Response.json({ remaining, code, resetAt });
+}
+async function page(t, request, prefix = '#', playSample, queryQuota = () => quota()) {
+  const calls = t.mock.fn(request);
+  const quotas = t.mock.fn(queryQuota);
+  t.mock.method(globalThis, 'fetch', (url, options) =>
+    url === origin + '/api/podcast/quota' ? quotas(url, options) : calls(url, options));
   const samples = [], saved = [];
+  const doc = Object.assign(new EventTarget(), { activeElement: null });
   const node = (data = {}) => Object.assign(new EventTarget(), {
     dataset: {}, classList: { toggle() {} }, style: { setProperty() {} },
     setAttribute(k, v) { this[k] = v; }, removeAttribute(k) { delete this[k]; }, getAttribute(k) { return this[k]; },
-    focus() {}, select() {}, replaceChildren() {}, load() {}, pause() { this.paused = true; },
+    ownerDocument: doc, focus() { doc.activeElement = this; }, scrollIntoView(options) { this.scroll = options; },
+    select() {}, replaceChildren() {}, load() {}, pause() { this.paused = true; },
     async play() { this.paused = false; this.dispatchEvent(new Event('play')); },
   }, data);
   provide(t, 'Audio', class {
-    constructor(src) { const audio = node({ src }); samples.push(audio); return audio; }
+    constructor(src) {
+      const audio = node({ src });
+      if (playSample) audio.play = playSample;
+      samples.push(audio);
+      return audio;
+    }
   });
   provide(t, 'location', { hash: prefix + 'topic' });
   provide(t, 'window', { scrollTo() {} });
@@ -168,12 +181,13 @@ async function page(t, request, prefix = '#') {
   const player = mountPlayer(host, { prefix, origin });
   t.after(() => player.destroy());
   await player.select('topic');
+  await drain();
   assert.deepEqual([...host.innerHTML.matchAll(/data-mode="([^"]+)"/g)].map(m => m[1]), ['daily', 'topic']);
   assert.ok(host.innerHTML.includes('href="' + prefix + 'topic"'));
   assert.ok(host.innerHTML.includes('href="' + prefix + 'daily"'));
   assert.equal(get('[data-mode="topic"]')['aria-current'], 'page');
   assert.equal(calls.mock.callCount(), 0);
-  return { player, calls, saved, get, result, input, previews, samples, suggestion, lines,
+  return { player, calls, quotas, saved, get, result, input, previews, samples, suggestion, lines, doc,
     submit: () => form.onsubmit({ preventDefault() {} }) };
 }
 
@@ -204,6 +218,112 @@ test('双入口不依赖晨报目录。建议可编辑，声线试听互斥，�
   assert.equal(p.calls.mock.callCount(), 0);
 });
 
+test('点示例不会抢焦点，输入不合法时把提示和输入框带回视野，且不发请求', async t => {
+  const p = await page(t, () => assert.fail());
+  const editor = p.get('[data-player-body]').innerHTML;
+  assert.ok(editor.indexOf('id="topic-usage"') < editor.indexOf('data-topic-submit'));
+  assert.ok(editor.indexOf('data-topic-error') < editor.indexOf('data-topic-submit'));
+  assert.match(editor, /试听不占次数/);
+  assert.match(editor, /切换到晨报会中断/);
+  p.suggestion.focus();
+  p.suggestion.onclick({ detail: 1 });
+  assert.equal(p.doc.activeElement, p.suggestion);
+  assert.equal(p.input.value, p.suggestion.textContent);
+  p.input.value = '雨';
+  await p.submit();
+  assert.equal(p.doc.activeElement, p.input);
+  assert.match(p.get('#topic-problem').textContent, /至少 2 个字/);
+  assert.equal(p.get('#topic-problem').scroll.block, 'nearest');
+  p.suggestion.onclick({ detail: 0 });
+  assert.equal(p.input['aria-invalid'], 'false');
+  assert.equal(p.calls.mock.callCount(), 0);
+});
+
+test('慢速试听允许停掉或换声音，旧音频的迟到事件不会切断新试听', async t => {
+  const first = Promise.withResolvers();
+  const p = await page(t, () => assert.fail(), '#', function () {
+    return this.src.endsWith('casual.mp3') ? first.promise : Promise.resolve();
+  });
+  const [casual, calm] = p.previews;
+  const pending = casual.onclick();
+  assert.equal(casual.textContent, '加载中');
+  assert.equal(casual['aria-busy'], 'true');
+  const lateEnd = p.samples[0].onended;
+  await casual.onclick();
+  assert.equal(casual['aria-pressed'], 'false');
+  assert.ok(p.samples[0].paused);
+  await calm.onclick();
+  assert.equal(calm.textContent, '停止');
+  lateEnd();
+  first.reject(new Error('late'));
+  await pending;
+  assert.equal(p.get('[data-preview-error]').textContent, '');
+  assert.equal(calm['aria-pressed'], 'true');
+  p.samples[1].onwaiting();
+  assert.equal(calm['aria-busy'], 'true');
+  p.samples[1].onplaying();
+  assert.equal(calm['aria-busy'], 'false');
+  p.samples[1].onended();
+  assert.equal(calm['aria-pressed'], 'false');
+  assert.equal(p.calls.mock.callCount(), 0);
+});
+
+test('生成时展示真实阶段，失败后重试与提示一起可见，原主题和声音继续可用', async t => {
+  let controller;
+  const response = stream(new ReadableStream({ start(reader) { controller = reader; } }));
+  const p = await page(t, () => response);
+  p.input.value = '夜里为什么会做梦？';
+  await p.previews[1].onclick();
+  const request = p.submit();
+  const operation = p.get('.topic-operation');
+  const cancel = p.get('[data-topic-cancel]');
+  assert.equal(p.doc.activeElement, cancel);
+  assert.equal(operation.scroll.block, 'nearest');
+  assert.equal(p.get('[data-topic-submit]').hidden, true);
+  assert.equal(p.get('.topic-progress').hidden, false);
+  const send = event => controller.enqueue(new TextEncoder().encode(JSON.stringify(event) + '\n'));
+  for (const [stage, text] of [['writing', '写播客稿'], ['voicing', '配音']]) {
+    send({ type: 'stage', stage });
+    await drain();
+    assert.ok(p.get('[data-topic-status]').textContent.includes(text));
+  }
+  assert.equal(p.get('[data-wait-daily]').hidden, true);
+  assert.equal(p.quotas.mock.callCount(), 2);
+  operation.scroll = null;
+  send({ type: 'error', code: 'audio_failed' });
+  await request;
+  assert.match(p.get('[data-topic-error]').textContent, /音频不完整/);
+  assert.equal(p.doc.activeElement, p.get('[data-topic-submit]'));
+  assert.equal(p.get('[data-topic-submit] span').textContent, '重新生成');
+  assert.equal(operation.scroll.block, 'nearest');
+  assert.equal(p.get('.topic-progress').hidden, true);
+  assert.equal(p.input.disabled, false);
+  assert.equal(p.input.value, '夜里为什么会做梦？');
+  assert.equal(p.calls.mock.callCount(), 1);
+  p.calls.mock.mockImplementation(() => episode());
+  await p.submit();
+  assert.equal(p.calls.mock.calls[0].arguments[1].body, p.calls.mock.calls[1].arguments[1].body);
+  assert.equal(p.get('[data-topic-error]').textContent, '');
+  assert.ok(p.result.html.includes('沉静对谈'));
+  assert.equal(p.get('[data-topic-result] .current-track').scroll.block, 'nearest');
+});
+
+test('次数用完提示重置时间，阅读次数说明时不夺回焦点', async t => {
+  const p = await page(t, () => Response.json({ code: 'daily_limit' }, { status: 429 }));
+  p.input.value = '雨后散步';
+  const request = p.submit();
+  const summary = p.get('.topic-quota summary');
+  summary.focus();
+  await request;
+  assert.equal(p.doc.activeElement, summary);
+  assert.match(p.get('[data-topic-error]').textContent, /北京时间.*0 点/);
+  assert.equal(p.get('[data-topic-submit] span').textContent, '今日次数已用完');
+  assert.equal(p.get('[data-topic-submit]').disabled, true);
+  assert.equal(p.get('[data-topic-alternatives]').hidden, false);
+  assert.equal(p.quotas.mock.callCount(), 2);
+  assert.equal(p.calls.mock.callCount(), 1);
+});
+
 test('重复提交只发一次，取消后允许重试，迟到的成功结果和退场后的失败都不会改写界面', async t => {
   const pending = [];
   const p = await page(t, (url, options) => new Promise(resolve => pending.push({ options, resolve })));
@@ -215,7 +335,9 @@ test('重复提交只发一次，取消后允许重试，迟到的成功结果�
   p.get('[data-topic-cancel]').onclick();
   assert.equal(p.input.disabled, false);
   assert.ok(pending[0].options.signal.aborted);
+  assert.match(p.get('[data-topic-notice]').textContent, /已停止等待.*已保留/);
   const next = p.submit();
+  assert.equal(p.get('[data-topic-notice]').textContent, '');
   pending[0].resolve(episode());
   await old;
   assert.equal(p.result.html, undefined);
@@ -245,8 +367,8 @@ test('生成后用同一音频播放和下载，跟随、倍速、重试、跨�
   p.get('[data-episode-toggle]').dispatchEvent(new Event('click'));
   assert.equal(p.get('audio').paused, false);
   const rate = p.get('[data-rate]');
-  rate.value = '1.5';
-  rate.dispatchEvent(new Event('change'));
+  rate.dispatchEvent(new Event('click'));
+  rate.dispatchEvent(new Event('click'));
   assert.equal(p.get('audio').playbackRate, 1.5);
   const captions = p.get('#caption-lines');
   captions.closest = () => p.lines[1];
@@ -347,6 +469,8 @@ test('等待时可取消并保留输入，连点和切走不会留下后台重�
   assert.equal(p.calls.mock.callCount(),1);
   assert.match(p.get('[data-topic-status]').textContent,/同一网络.*自动提交/);
   assert.equal(p.get('[data-topic-cancel]').textContent,'取消等待');
+  assert.equal(p.get('[data-wait-daily]').hidden, false);
+  assert.match(p.get('[data-player-body]').innerHTML, /href="#daily" data-wait-daily/);
   p.get('[data-topic-cancel]').onclick();
   await pending;
   t.mock.timers.tick(60000);
@@ -388,4 +512,165 @@ test('等候有限时，拒绝无效间隔，断流、配音失败及用完额�
     await assert.rejects(submit(), err => err.code === code && !err.message.includes('private'));
     assert.equal(call.mock.callCount(),before+1);
   }
+});
+
+test('进入主题先查共享余量，提交成功后按服务端余量刷新，换主题及重进仍可查', async t => {
+  let remaining = 3;
+  const p = await page(t, () => episode(), '#/apps/ai-sources/', undefined, () => quota(remaining));
+  const usage = p.get('#topic-usage');
+  const html = p.get('[data-player-body]').innerHTML;
+  assert.ok(html.indexOf('id="topic-usage"') < html.indexOf('data-topic-input'));
+  assert.match(html, /href="#\/apps\/ai-sources\/daily"/);
+  assert.match(usage.textContent, /今天还可以生成 3 次/);
+  assert.equal(p.quotas.mock.callCount(), 1);
+  const [url, options] = p.quotas.mock.calls[0].arguments;
+  assert.equal(url, origin + '/api/podcast/quota');
+  assert.equal(options.method, 'GET');
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.cache, 'no-store');
+  assert.equal(options.body, undefined);
+  p.input.value = '今晚能看到流星吗？';
+  remaining = 1;
+  await p.submit();
+  await drain();
+  p.get('[data-topic-edit]').onclick();
+  assert.equal(p.quotas.mock.callCount(), 2);
+  assert.match(usage.textContent, /生成 1 次/);
+  await p.player.select('topic');
+  assert.equal(p.quotas.mock.callCount(), 3);
+});
+
+for (const [code, text] of [['daily_limit', /全站.*20 次/], ['rate_limit', /当前网络.*5 次/], [null, /今日次数/]]) {
+  test('进入时余量为零仍能试听和切换晨报，到期恢复生成 ' + code, async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+    const p = await page(t, () => assert.fail(), '#', undefined, () =>
+      Date.now() < 6000 ? quota(0, code, 6000) : quota(5));
+    const usage = p.get('#topic-usage');
+    const button = p.get('[data-topic-submit]');
+    assert.match(usage.textContent, text);
+    assert.match(usage.textContent, /已用完.*北京时间 0 点重置/);
+    assert.equal(button.disabled, true);
+    p.suggestion.onclick();
+    await p.submit();
+    assert.equal(p.calls.mock.callCount(), 0);
+    assert.equal(p.get('[data-topic-alternatives]').hidden, false);
+    assert.match(p.get('[data-player-body]').innerHTML, /href="#daily"/);
+    await p.previews[1].onclick();
+    assert.equal(p.samples[0].paused, false);
+    t.mock.timers.tick(4999);
+    assert.equal(button.disabled, true);
+    t.mock.timers.tick(1);
+    await drain();
+    assert.equal(p.quotas.mock.callCount(), 2);
+    assert.match(usage.textContent, /生成 5 次/);
+    assert.equal(button.disabled, false);
+    assert.equal(p.get('[data-topic-alternatives]').hidden, true);
+    assert.equal(p.samples[0].paused, false);
+    assert.equal(p.input.value, '周末野餐');
+  });
+}
+
+test('余量请求超时、无效或过期不伪造数字，仍能生成，旧响应不能覆盖新页面', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const late = Promise.withResolvers();
+  const p = await page(t, () => episode(), '#', undefined, () => late.promise);
+  assert.match(p.get('#topic-usage').textContent, /正在查询/);
+  t.mock.timers.tick(2500);
+  assert.ok(p.quotas.mock.calls[0].arguments[1].signal.aborted);
+  assert.match(p.get('#topic-usage').textContent, /仍可尝试生成/);
+  for (const response of [quota(-1), quota(6), quota(2.5), quota('1'), quota(1, 'daily_limit'),
+    quota(0, 'unknown'), quota(5, null, 3000), new Response('<html>'), new Response('', { status: 503 })]) {
+    p.quotas.mock.mockImplementation(() => response);
+    await p.player.select('topic');
+    await drain();
+    assert.match(p.get('#topic-usage').textContent, /仍可尝试生成/);
+    assert.equal(p.get('[data-topic-submit]').disabled, false);
+  }
+  late.resolve(quota(0, 'daily_limit'));
+  await drain();
+  assert.match(p.get('#topic-usage').textContent, /仍可尝试生成/);
+  p.input.value = '飞鸟';
+  await p.submit();
+  assert.equal(p.calls.mock.callCount(), 1);
+  assert.match(p.result.html, /下载 MP3/);
+});
+
+test('取消也重新查余量，离开主题会中止查询和到期刷新', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const post = Promise.withResolvers();
+  const late = Promise.withResolvers();
+  const p = await page(t, () => post.promise);
+  p.input.value = '海浪';
+  p.quotas.mock.mockImplementation(() => late.promise);
+  const pending = p.submit();
+  p.get('[data-topic-cancel]').onclick();
+  assert.equal(p.quotas.mock.callCount(), 2);
+  const signal = p.quotas.mock.calls[1].arguments[1].signal;
+  p.quotas.mock.mockImplementation(() => quota(2));
+  await p.player.select('topic');
+  assert.ok(signal.aborted);
+  post.resolve(episode());
+  late.resolve(quota(0, 'daily_limit'));
+  await pending;
+  await drain();
+  assert.match(p.get('#topic-usage').textContent, /生成 2 次/);
+  p.player.destroy();
+  t.mock.timers.tick(7200000);
+  p.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(p.quotas.mock.callCount(), 3);
+});
+
+test('并发被拒保留试听和晨报入口，额度被抢占后即使查询失败也按提交错误禁用', async t => {
+  const p = await page(t, () => waiting('capacity_busy', 0));
+  p.input.value = '海浪';
+  await p.submit();
+  await drain();
+  assert.match(p.get('[data-topic-error]').textContent, /同时制作/);
+  assert.equal(p.get('[data-topic-alternatives]').hidden, false);
+  assert.equal(p.get('[data-topic-submit]').disabled, false);
+  assert.equal(p.quotas.mock.callCount(), 2);
+  p.quotas.mock.mockImplementation(() => { throw Error('network'); });
+  p.calls.mock.mockImplementation(() => waiting('rate_limit'));
+  await p.submit();
+  await drain();
+  assert.match(p.get('#topic-usage').textContent, /当前网络.*5 次/);
+  assert.match(p.get('[data-topic-error]').textContent, /北京时间/);
+  assert.equal(p.get('[data-topic-submit]').disabled, true);
+  assert.equal(p.get('[data-topic-alternatives]').hidden, false);
+  assert.equal(p.doc.activeElement, p.get('[data-topic-alternatives] a'));
+  await p.previews[0].onclick();
+  assert.equal(p.samples[0].paused, false);
+});
+
+test('切换网络后无需等到午夜，已满时可手动刷新，回到页面重新查询', async t => {
+  let remaining = 0;
+  const resetAt = Date.now() + 3600000;
+  const p = await page(t, () => assert.fail(), '#', undefined, () =>
+    quota(remaining, remaining ? null : 'rate_limit', resetAt));
+  const refresh = p.get('[data-refresh-quota]');
+  const submit = p.get('[data-topic-submit]');
+  assert.equal(refresh.hidden, false);
+  assert.equal(refresh.disabled, false);
+  remaining = 4;
+  await refresh.onclick();
+  assert.equal(submit.disabled, false);
+  assert.match(p.get('#topic-usage').textContent, /生成 4 次/);
+  p.input.value = '换了网络的草稿';
+  await p.previews[0].onclick();
+  p.doc.hidden = true;
+  p.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(p.quotas.mock.callCount(), 2);
+  p.doc.hidden = false;
+  remaining = 0;
+  p.doc.dispatchEvent(new Event('visibilitychange'));
+  await drain();
+  assert.equal(submit.disabled, true);
+  remaining = 3;
+  p.doc.dispatchEvent(new Event('visibilitychange'));
+  await drain();
+  assert.equal(submit.disabled, false);
+  assert.match(p.get('#topic-usage').textContent, /生成 3 次/);
+  assert.equal(p.input.value, '换了网络的草稿');
+  assert.equal(p.samples[0].paused, false);
+  assert.equal(p.calls.mock.callCount(), 0);
 });

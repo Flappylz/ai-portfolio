@@ -251,13 +251,13 @@ test('pending suggestions are abandoned on back, navigation and disposal',async(
   }
 })
 
-test('mount and repeated dispose release exactly the bound listeners and timer without a browser', () => {
-  const original = { document: globalThis.document, setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval }
+test('mount and repeated dispose release exactly the bound listeners without a bare-mode clock', () => {
+  const original = { document: globalThis.document, setTimeout:globalThis.setTimeout }
   const listeners = new Map()
   const scroll = {scrollTop:0}
   const app = {querySelector:key=>key==='.lw-scroll'?scroll:null,contains:()=>false}
   const device = {dataset:{}}
-  let removed=0, cleared=0
+  let removed=0, timers=0
   const root = {
     querySelector:key=>key==='.lw-app'?app:key==='.lw-device'?device:{},
     addEventListener:(key,fn)=>listeners.set(key,fn),
@@ -266,8 +266,7 @@ test('mount and repeated dispose release exactly the bound listeners and timer w
   }
   try {
     globalThis.document = {activeElement:null}
-    globalThis.setInterval = () => 123
-    globalThis.clearInterval = id => {assert.equal(id,123);cleared++}
+    globalThis.setTimeout = () => { timers++ }
     const dispose = mount({querySelector:()=>root},{now})
     assert.match(app.innerHTML,/储蓄总额/)
     assert.equal(device.dataset.page,'home')
@@ -276,7 +275,7 @@ test('mount and repeated dispose release exactly the bound listeners and timer w
     dispose()
     assert.equal(listeners.size,0)
     assert.equal(removed,1)
-    assert.equal(cleared,1)
+    assert.equal(timers,0)
   } finally {
     Object.assign(globalThis,original)
   }

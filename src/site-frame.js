@@ -1,9 +1,10 @@
+import { productNames } from './data/product-names.js';
 import { esc } from './template.js';
 import { backTo } from './navigation.js';
 import { icon, mark } from './icons.js';
 
 const navItems = [
-  ['apps', '应用'], ['projects', '案例'], ['method', '方法'], ['course', 'AI 课程'], ['contact', '联系'],
+  ['apps', '应用'], ['projects', '案例'], ['method', '方法'], ['course', productNames.builder], ['contact', '联系'],
 ];
 
 export function resumeLink(primary = false, base = './') {
@@ -21,7 +22,7 @@ export function header(activePage, base = '') {
 
 export function footer(base = '') {
   return `<footer class="site-footer portfolio-footer"><a class="footer-brand" href="${base}#/">冯良泽 <span>AI 产品经理</span></a>
-    <div class="footer-links"><a href="${base}#/contact">联系我 ${icon('open',16)}</a><a href="${base}#/projects">全部案例 ${icon('arrow',16)}</a></div></footer>`;
+    <div class="footer-links"><a href="${base}#/contact">联系我 ${icon('arrow',16)}</a><a href="${base}#/projects">全部案例 ${icon('arrow',16)}</a></div></footer>`;
 }
 
 function architectureRoute(id, flow) {
@@ -38,8 +39,8 @@ export function demoReturn(id, title, base = '', flow = '') {
   const [target, caption] = backTo('apps');
   return `<nav class="demo-crumbs" aria-label="应用导航">
     <a class="demo-back" data-collection-back="apps" href="${base}${target}">${icon('back')}${caption}</a>
-    ${base ? '' : `<a class="text-link architecture-shortcut" href="${esc(architectureRoute(id, flow))}" aria-label="查看${title}的技术架构">技术架构 ${icon('open',16)}</a>`}
-    <a class="text-link" href="${base}#/projects/${id}" aria-label="查看${title}案例">查看案例 ${icon('open',16)}</a>
+    ${base ? '' : `<a class="text-link architecture-shortcut" href="${esc(architectureRoute(id, flow))}" aria-label="查看${title}的技术架构">技术架构 ${icon('arrow',16)}</a>`}
+    <a class="text-link" href="${base}#/projects/${id}" aria-label="查看${title}案例">查看案例 ${icon('arrow',16)}</a>
   </nav>`;
 }
 
