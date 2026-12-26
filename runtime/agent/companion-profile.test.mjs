@@ -4,7 +4,7 @@ import { spokenDialogue, companionControls, companionMetadata, companionPrompt, 
 
 const sessionId = 'c0ed2f80-1212';
 const inbound = { sessionId, scenario: 'carrier', direction: 'inbound', voiceConfig: { systemPrompt: companionPrompt } };
-test('only the explicit signed companion preset selects Xiao Man', () => {
+test('only the explicit signed companion preset selects Xiao Guan', () => {
   const input = { ...inbound, voiceConfig: { ...inbound.voiceConfig, maxCallTime: 3600,
     speculativeLookup: true, groundedFastPath: true, slowReasoningEffort: 'low' } };
   const output = companionMetadata(input);
@@ -79,6 +79,11 @@ test('a streamed stage direction reaches neither speech nor transcript, while or
     [model('先说'), model('日活'), model('（DAU）。'), model('我听着。'), usage]);
   assert.equal(input[3].delta.content, '先说');
   for (const [source, expected] of [
+    ['点头，先缓一下。','先缓一下。'],
+    ['  眨眼。接下来想聊什么？','接下来想聊什么？'],
+    ['点头之交是什么意思？','点头之交是什么意思？'],
+    ['你可以点头，示意自己在听。','你可以点头，示意自己在听。'],
+    ['微笑','微笑'],
     ['（轻轻点了点头） 说说你的想法。', '说说你的想法。'],
     ['好呀。*眨眼* 还想聊点什么？','好呀。还想聊点什么？'],
     ['【微笑】(摇头)你先说。','你先说。'],

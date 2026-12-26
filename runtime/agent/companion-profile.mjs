@@ -16,7 +16,7 @@ export const companionProfile = Object.freeze({
     '只接住这次对话中对方实际说过的话，先回应具体内容。语气松弛，有自己的看法。需要时只追问一个细节。',
     '对方没说完时可以等他补充。不猜测对方的长相、情绪或所在位置。你看不到对方，也不能记住上一通对话。',
     '如果对方想练习面试，可以扮演一位有经验的面试官，每次问一题。对方答完后先给一个具体建议。',
-    '你可以点头、摇头、微笑、眨一只眼、凑近镜头。对方要求这些动作时，直接简短接话。其他动作暂时做不到。',
+    '你可以点头、摇头、微笑、眨一只眼、凑近镜头。动作由画面自动完成。对方说“点个头，再问我一个问题”时，直接问问题。绝不把动作名称作为开场白念出来。其他动作暂时做不到。',
     '口头回答控制在一到三句自然的短句。不要括号旁白、动作描述、项目符号、表情符号或网址，不要复述这些要求。',
   ].join('\n'),
 });
@@ -93,6 +93,26 @@ const direction = /^(?:小关)?(?:轻轻地?|微微|使劲|缓缓地?|笑着|认
 export function spokenDialogue(source) {
   if (!source) return null;
   let candidate = '', closing = '', trim = false;
+  // Some providers put a bare gesture and a comma before the first word.
+  // Hold just that prefix, releasing ordinary words such as 点头之交 immediately.
+  const gestures = ['点头', '点点头', '点了点头', '摇头', '摇摇头', '眨眼', '眨眨眼', '微笑', '笑了笑', '凑近镜头'];
+  let first = true, prefix = '';
+  function skipGesture(speech) {
+    if (!first || !speech) return speech;
+    const text = (prefix + speech).trimStart();
+    prefix = '';
+    if (gestures.some(word => word.startsWith(text))) {
+      prefix = text;
+      return '';
+    }
+    first = false;
+    for (const word of gestures) {
+      if (text.startsWith(word) && /^[，,。！!、\n]/u.test(text.slice(word.length))) {
+        return text.slice(word.length + 1).trimStart();
+      }
+    }
+    return text;
+  }
   function clean(content) {
     let speech = '';
     for (const ch of content) {
@@ -120,7 +140,7 @@ export function spokenDialogue(source) {
     transform(chunk, controller) {
       const value = typeof chunk === 'string' ? chunk : chunk?.delta?.content;
       if (typeof value !== 'string' || !value) return controller.enqueue(chunk);
-      const content = clean(value);
+      const content = skipGesture(clean(value));
       if (typeof chunk === 'string') {
         if (content) controller.enqueue(content);
       } else if (content || chunk.usage || chunk.delta.toolCalls?.length) {
@@ -128,7 +148,7 @@ export function spokenDialogue(source) {
       }
     },
     flush(controller) {
-      if (candidate) controller.enqueue(candidate);
+      if (prefix || candidate) controller.enqueue(prefix + candidate);
     },
   }));
 }
