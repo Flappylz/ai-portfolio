@@ -338,13 +338,26 @@
   background: var(--ink); color: white;
 }
 .match-cut .match-ribbon { display: flex; }
+/* Reserve the report's height to avoid moving the pitch on the final whistle. */
+.match-report[data-finale] .match-panel { position: relative; }
+.match-report[data-finale] .match-panel > :not(.match-outro),
+.match-report[data-finale] ~ *,
+.voice-console[data-finale] ~ .coach-plays { visibility: hidden; }
+.voice-console[data-finale] .call-guide { display: none; }
+.match-outro { display: grid; align-content: center; gap: 5px; margin-block: 10px; }
+.match-outro strong { font-size: clamp(18px, 2vw, 25px); }
+.match-outro span { color: var(--portfolio-copy); font-size: 15px; }
+.match-report .match-outro { position: absolute; inset: 0; }
+@media (max-height: 510px) {
+  .voice-console .match-outro { display: flex; align-items: center; margin-block: 4px; gap: 12px; }
+  .voice-console .match-outro span { font-size: 13px; }
+}
 .match-cut .match-ribbon strong { color: #83f1dc; font-size: 14px; }
 .cut-picture { position: relative; overflow: hidden; background: #174b52; }
 .cut-picture .match-still, .cut-picture video {
   display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
 }
-.cut-picture video { opacity: 0; pointer-events: none; }
-.match-cut[data-mode="film"] video { opacity: 1; }
+.cut-picture video { pointer-events: none; }
 .match-cut[data-mode="film"] .match-routes { visibility: hidden; }
 .cut-picture .match-route { opacity: 1; }
 .cut-picture .route-ring { fill: var(--ink); }

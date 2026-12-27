@@ -190,7 +190,7 @@ export function warmNextPlay(round, image) {
 }
 
 export function focusMatch(root, retry) {
-  const prompt = root.querySelector('.demo-reply');
+  const prompt = root.querySelector('.match-report[data-finale] [data-action-skip]') || root.querySelector('.demo-reply');
   const input = root.querySelector('#voice-input');
   const target = retry && input ? input : prompt;
   target?.focus({ preventScroll: true });

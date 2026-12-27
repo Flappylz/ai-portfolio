@@ -1,4 +1,5 @@
-import { esc } from '../template.js';
+import { asset, esc } from '../template.js';
+import { fullTime, plays } from './scenes.js';
 import { icon } from '../icons.js';
 import { previewRoutes, still } from './pitch.js';
 
@@ -83,18 +84,36 @@ function actionMarkup({ round, play, index, title, hint, tactic }, replay) {
   </div>`;
 }
 
+// Keep the last play on screen until its cut finishes. Live subtitles and
+// call controls never wait for the film. Replays keep the existing report.
+export function holdReport(layout, action, origin) {
+  if (origin || action.round !== plays.length || layout.dataset.shot !== fullTime.shot) return;
+  const message = layout.querySelector('.match-verdict, .call-guide');
+  if (!message) return;
+  layout.dataset.finale = '';
+  message.insertAdjacentHTML('beforebegin', `<div class="match-outro" role="status">
+    <strong>最后一球</strong><span>回放结束后揭晓球风</span>
+  </div>`);
+  const note = message.previousElementSibling;
+  return () => {
+    note.remove();
+    delete layout.dataset.finale;
+  };
+}
+
 export function createActionPlayer(root, lookup) {
   let active;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function stop(restore = false) {
     if (!active) return;
-    const { layer, origin, dispose, timer, layout } = active;
+    const { layer, origin, dispose, timer, layout, revealReport } = active;
     active = null;
     const focused = layer.contains(document.activeElement);
     clearTimeout(timer);
     dispose?.();
     layer.remove();
     delete layout.dataset.replaying;
+    revealReport?.();
     if (restore && focused) {
       const target = origin?.isConnected ? origin : layout.querySelector('.demo-reply, .call-guide h2');
       target?.focus({ preventScroll: true });
@@ -110,7 +129,7 @@ export function createActionPlayer(root, lookup) {
     layout.dataset.replaying = String(action.round);
     frame.querySelector('figcaption').insertAdjacentHTML('beforebegin', actionMarkup(action, Boolean(origin)));
     const layer = frame.querySelector('.match-cut');
-    const item = active = { layer, origin, layout };
+    const item = active = { layer, origin, layout, revealReport: holdReport(layout, action, origin) };
     const skip = layer.querySelector('[data-action-skip]');
     const finish = () => { if (active === item) stop(true); };
     skip.addEventListener('click', finish);
@@ -131,6 +150,10 @@ export function createActionPlayer(root, lookup) {
       fallback();
       return;
     }
+    // Keep a visible, inline element from the first play request. The
+    // poster matches this play even if the next question is already mounted.
+    video.poster = layer.querySelector('.match-still').currentSrc ||
+      asset('assets/football/' + action.play.shot + '-sm.webp');
     video.setAttribute('aria-hidden', 'true');
     const meter = layer.querySelector('.cut-progress');
     meter.before(video);

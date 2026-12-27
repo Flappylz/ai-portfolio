@@ -7,7 +7,7 @@ import { groundedReply } from '../runtime/agent/grounded-replies.mjs';
 import { startTextDemo, submitTextTurn, reviseFootballAnswer, textDemoView } from '../src/text-demo.js';
 import { advanceCoach, coachField } from '../src/coach-match.js';
 import { matchAction, textAction } from '../src/football/actions.js';
-import { playClip } from '../src/football/playback.js';
+import { holdReport, playClip } from '../src/football/playback.js';
 import { bindPitch } from '../src/football/controls.js';
 import { plays } from '../src/football/scenes.js';
 
@@ -361,4 +361,35 @@ test('失败、停滞、外部暂停、策略拒播只降级一次。跳过或�
     assert.ok(video.released);
     assert.deepEqual(events, type === 'dispose' ? [] : ['fallback']);
   }
+});
+
+test('首次揭晓等最后一球结束，通话字幕和回看已读报告不受影响', () => {
+  const action = matchAction(5, '保持冷静');
+  const messages = [];
+  const target = {
+    insertAdjacentHTML(at, html) {
+      assert.equal(at, 'beforebegin');
+      messages.push(html);
+      this.previousElementSibling = { remove: () => messages.pop() };
+    },
+  };
+  const layout = {
+    dataset: { shot: 'whistle' },
+    querySelector(selector) {
+      assert.equal(selector, '.match-verdict, .call-guide');
+      return target;
+    },
+  };
+  assert.equal(holdReport(layout, action, {}), undefined);
+  assert.equal(holdReport(layout, matchAction(2, '传球')), undefined);
+  assert.ok(!('finale' in layout.dataset));
+  const done = holdReport(layout, action);
+  assert.ok('finale' in layout.dataset);
+  assert.match(messages[0], /最后一球/);
+  assert.doesNotMatch(messages[0], /决策型|次选择|进攻型/);
+  done();
+  assert.equal(messages.length, 0);
+  assert.ok(!('finale' in layout.dataset));
+  layout.dataset.shot = 'miss';
+  assert.equal(holdReport(layout, action), undefined);
 });
