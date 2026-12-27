@@ -42,6 +42,7 @@ const kept = new Set(['accept', 'accept-language', 'content-type', 'content-leng
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (seekableVideo.has(url.pathname)) return serveVideo(request, env.ASSETS);
     const target = route(url.pathname);
     if (!target) return reject(404);
     if (!allowed(request, url, target)) return reject(403);
@@ -77,3 +78,42 @@ export default {
     }
   }
 };
+
+// These two public videos have seek controls. Some Pages origins return
+// 200 for every byte range, so the media element reports seekable = [0, 0].
+// Keep the common bytes=0- request streaming. Slice only a true subrange.
+const seekableVideo = new Set(['/evidence/companion/motion.mp4', '/evidence/companion/interview.mp4']);
+
+async function serveVideo(request, assets) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return reject(405);
+  const headers = new Headers(request.headers);
+  const range = headers.get('range');
+  const condition = headers.get('if-range');
+  headers.delete('range');
+  headers.delete('if-range');
+  headers.set('accept-encoding', 'identity');
+  const file = await assets.fetch(new Request(request.url, { method: request.method, headers }));
+  if (file.status !== 200 || !file.headers.get('content-type')?.startsWith('video/mp4')) return file;
+  const size = Number(file.headers.get('content-length'));
+  // Both known files are below 10 MiB. Never buffer a larger replacement
+  // or transform a compressed representation without knowing its offsets.
+  if (!(size > 0 && size <= 12 * 1024 * 1024) || file.headers.has('content-encoding')) return file;
+  const out = new Headers(file.headers);
+  out.set('accept-ranges', 'bytes');
+  const full = () => new Response(file.body, { headers: out });
+  const parts = range?.match(/^bytes=(\d*)-(\d*)$/i);
+  if (!parts || !(parts[1] || parts[2]) || request.method === 'HEAD') return full();
+  if (condition && !(condition.startsWith('"') && condition === out.get('etag')) &&
+      condition !== out.get('last-modified')) return full();
+  const first = parts[1] ? Number(parts[1]) : Math.max(0, size - Number(parts[2]));
+  const last = parts[1] && parts[2] ? Math.min(size - 1, Number(parts[2])) : size - 1;
+  if (first > last) {
+    await file.body?.cancel();
+    return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}`, 'accept-ranges': 'bytes' } });
+  }
+  out.set('content-range', `bytes ${first}-${last}/${size}`);
+  out.set('content-length', String(last - first + 1));
+  const body = first === 0 && last === size - 1 ? file.body :
+    new Uint8Array(await file.arrayBuffer(), first, last - first + 1);
+  return new Response(body, { status: 206, headers: out });
+}

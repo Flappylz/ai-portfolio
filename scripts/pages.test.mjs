@@ -208,3 +208,51 @@ test('A delayed entry module leaves the home usable and deep links free of unrel
     assert.equal(warning,null);
   }
 });
+
+test('两条面试视频可从指定发音开始，按字节定位时保留源文件和校验标识', async () => {
+  const routes = JSON.parse(await read('runtime/pages/_routes.json'));
+  for (const path of ['/evidence/companion/motion.mp4', '/evidence/companion/interview.mp4']) {
+    assert.ok(routes.include.includes(path));
+    const file = await readFile('public' + path);
+    const n = file.length;
+    const tag = '"take-1"';
+    const env = { ASSETS: { fetch(request) {
+      assert.equal(new URL(request.url).pathname, path);
+      assert.equal(request.headers.has('Range'), false);
+      assert.equal(request.headers.has('If-Range'), false);
+      // Mirrors an origin that always returns a full, non-seekable video.
+      return new Response(request.method === 'HEAD' ? null : file, {
+        headers: { 'Content-Length': String(n), 'Content-Type': 'video/mp4', ETag: tag },
+      });
+    } } };
+    const head = await pages.fetch(req(path, { method: 'HEAD' }), env);
+    assert.equal(head.headers.get('accept-ranges'), 'bytes');
+    assert.equal(head.headers.get('content-length'), String(n));
+    assert.equal(head.body, null);
+    for (const [range, start, end] of [
+      ['bytes=0-1', 0, 1], ['bytes=2000-2027', 2000, 2027], ['bytes=-64', n - 64, n - 1],
+      [`bytes=${n - 111}-`, n - 111, n - 1], [`bytes=${n - 2}-${n + 32}`, n - 2, n - 1],
+      ['bytes=0-', 0, n - 1],
+    ]) {
+      const answer = await pages.fetch(req(path, { headers: { range, 'if-range': tag } }), env);
+      assert.equal(answer.status, 206);
+      assert.equal(answer.headers.get('content-range'), `bytes ${start}-${end}/${n}`);
+      assert.equal(answer.headers.get('content-length'), String(end - start + 1));
+      assert.equal(answer.headers.get('etag'), tag);
+      assert.equal(answer.headers.get('content-type'), 'video/mp4');
+      assert.ok(Buffer.from(await answer.arrayBuffer()).equals(file.subarray(start, end + 1)));
+    }
+    for (const range of ['bytes=-0', `bytes=${n}-`, 'bytes=99-37']) {
+      const invalid = await pages.fetch(req(path, { headers: { range } }), env);
+      assert.equal(invalid.status, 416);
+      assert.equal(invalid.headers.get('content-range'), `bytes */${n}`);
+    }
+    for (const headers of [{}, {range:'bytes=1-2', 'if-range':'"other"'}, {range:'bytes=1-2,4-6'}]) {
+      const full = await pages.fetch(req(path, { headers }), env);
+      assert.equal(full.status, 200);
+      assert.ok(Buffer.from(await full.arrayBuffer()).equals(file));
+    }
+    assert.equal((await pages.fetch(req(path, { method: 'POST' }), {})).status, 405);
+    assert.equal((await pages.fetch(req(path + '.x'), {})).status, 404);
+  }
+});
