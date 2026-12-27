@@ -36,7 +36,7 @@
 .builder .course-tools { gap: 4px 24px; margin: 0; }
 .builder .course-tools h1 { font-size: 24px; margin-right: auto; }
 .bl-grid {
-  display: grid; grid-template-columns: clamp(220px, 22vw, 272px) minmax(0, 1fr);
+  display: grid; grid-template-columns: clamp(234px, 24vw, 290px) minmax(0, 1fr);
   align-items: start; gap: var(--bl-gap); margin-top: 14px;
   padding-top: 28px; border-top: 1px solid var(--line);
 }
@@ -55,9 +55,10 @@
 .bl-progress progress::-webkit-progress-value { background: var(--accent); }
 .bl-progress progress::-moz-progress-bar { background: var(--accent); }
 .bl-days a {
-  display: flex; align-items: center; min-height: 44px; gap: 14px; border-radius: var(--radius-control);
+  display: flex; align-items: center; min-height: 44px; gap: 10px; border-radius: var(--radius-control);
   color: var(--portfolio-copy); font-size: 15px; font-weight: 540; padding: 8px 12px;
 }
+.bl-days .bl-question { line-height: 1.45; text-wrap: pretty; }
 .bl-days a:first-child { margin-bottom: 8px; }
 .bl-days a > span:first-child { font: 14px var(--mono); color: var(--muted); }
 .bl-days a .bl-ok { margin-left: auto; }
@@ -207,7 +208,7 @@
 .bl-ok { color: var(--portfolio-success); }
 .bl-bad { color: var(--portfolio-error); }
 
-@media (min-width: 861px) and (min-height: 680px) {
+@media (min-width: 1040px) and (min-height: 870px) {
   .bl-grid > [data-menu] { position: sticky; top: 16px; }
 }
 @media (max-width: 860px) {

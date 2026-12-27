@@ -6,18 +6,19 @@ const architecture = [
   '同时核对信息', '查资料或调用工具', 'ElevenLabs 合成语音', '显示字幕和通话记录',
 ];
 
-const sequence = [
+const sequence = speaker => [
   ['建立会话', '浏览器', 'LiveKit', '通话是否接通，能否找到通话编号'],
   ['接收语音', '浏览器', '语音识别', '用户开口后，字幕是否及时出现'],
   ['理解问题', '语音识别', '对话模型', '用户想问什么，哪些细节需要追问'],
   ['查证信息', '对话模型', '知识库和核验模型', '找到了哪条规则，它是否适用于当前情况'],
-  ['合成语音', '语音助手', 'ElevenLabs', '从开始合成到收到第一段音频用了多久'],
-  ['播放回复', '语音合成', '浏览器', '字幕是否跟上声音，插话后助手是否停下'],
-  ['结束通话', '语音助手', '通话记录', '双方说了什么，通话持续多久，为什么结束'],
+  ['合成语音', speaker, 'ElevenLabs', '从开始合成到收到第一段音频用了多久'],
+  ['播放回复', '语音合成', '浏览器', `字幕是否跟上声音，插话后 ${speaker} 是否停下`],
+  ['结束通话', speaker, '通话记录', '双方说了什么，通话持续多久，为什么结束'],
 ];
 const number = index => String(index + 1).padStart(2, '0');
 
 export function voiceDetails({ scenario, fastModel, asrModel, ttsModel, transport, micStatus, session }) {
+  const speaker = esc(scenario.speakerName || '语音助手');
   const trace = session?.traceId || session?.sessionId;
   const fields = [
     ['对话模型', fastModel, '理解问题并生成回复'], ['语音识别', asrModel, '把语音转成文字'], ['语音合成', ttsModel, '把回复读出来'],
@@ -30,13 +31,13 @@ export function voiceDetails({ scenario, fastModel, asrModel, ttsModel, transpor
   return `<details class="voice-detail-pages" id="voice-details" data-detail-key="technical">
     <summary>技术架构与演示规则</summary>
     <article class="voice-detail-page">
-      <h2>语音助手怎样听懂并回答问题</h2>
+      <h2>${speaker} 怎样听懂并回答问题</h2>
       <ol class="detail-flow">${architecture.map((name, i) =>
         `<li><b>${number(i)}</b><span>${name}</span></li>`).join('')}</ol>
       <section class="sequence-block" aria-labelledby="sequence-title">
         <h3 id="sequence-title">怎样检查一次通话</h3>
         <div class="sequence-lanes" aria-hidden="true"><span>步骤</span><span>事件</span><span>信息传递</span><span>核对内容</span></div>
-        <ol>${sequence.map(([name, from, to, evidence], i) => `<li class="sequence-row">
+        <ol>${sequence(speaker).map(([name, from, to, evidence], i) => `<li class="sequence-row">
           <b>${number(i)}</b><strong>${name}</strong>
           <span class="sequence-path">${from}<span class="sr-only">到</span>${icon('arrow',16)}${to}</span>
           <span class="sequence-evidence">${evidence}</span>

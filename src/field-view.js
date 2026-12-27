@@ -8,12 +8,13 @@ function pitchIcon(active) {
 }
 
 export function bindFieldView(root) {
+  let owner;
   function show() {
     const button = root.querySelector('[data-expand-field]');
-    if (!button) {
-      delete root.dataset.fieldView;
-      return;
-    }
+    const app = button?.dataset.expandField;
+    if (!button || owner !== app) delete root.dataset.fieldView;
+    owner = app;
+    if (!button) return;
     const active = root.dataset.fieldView === 'wide';
     const description = active ? '退出沉浸模式' : '沉浸模式';
     button.setAttribute('aria-pressed', String(active));
@@ -21,6 +22,10 @@ export function bindFieldView(root) {
     if (active) button.setAttribute('aria-keyshortcuts', 'Escape');
     else button.removeAttribute('aria-keyshortcuts');
     button.title = active ? description + '（Esc）' : description;
+    if (app === 'companion') {
+      button.innerHTML = pitchIcon(active);
+      return;
+    }
     button.innerHTML = pitchIcon(active) + '<span class="field-long">' + description + '</span>' +
       '<span class="field-short">' + (active ? '还原' : '沉浸') + '</span>';
   }

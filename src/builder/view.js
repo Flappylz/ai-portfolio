@@ -66,19 +66,19 @@ function catalog(crumbs, records) {
 }
 
 function courseMenu(day, records) {
-  const label = i => `${number(i)}　${lessons[i].name}${records[i].done ? ' · 已完成' : ''}`;
+  const label = (i, full = false) => `${number(i)}　${i && full ? lessons[i].title : lessons[i].name}${records[i].done ? ' · 已完成' : ''}`;
   return `<nav class="bl-menu" aria-label="课程目录">
     <div class="bl-progress"><strong>课程目录</strong>${progressBar(records)}</div>
     <label class="bl-mobile"><span class="sr-only">选择课程</span>
       <span class="bl-picker">
         <span aria-hidden="true">${label(day)}</span>
         <select data-lessons>
-          ${lessons.map((_, i) => `<option value="${i}"${day === i ? ' selected' : ''}>${label(i)}</option>`).join('')}
+          ${lessons.map((_, i) => `<option value="${i}"${day === i ? ' selected' : ''}>${label(i, true)}</option>`).join('')}
         </select>
       </span>
     </label>
     <div class="bl-days">${lessons.map((item, i) => `<a href="${courseLink(i)}"${day === i ? ' aria-current="page"' : ''}>
-      <span>${number(i)}</span>${item.name}${records[i].done ? `<span class="bl-ok">${icon('check')}<span class="sr-only">已完成</span></span>` : ''}
+      <span>${number(i)}</span><span class="bl-question">${i ? item.title : item.name}</span>${records[i].done ? `<span class="bl-ok">${icon('check')}<span class="sr-only">已完成</span></span>` : ''}
     </a>`).join('')}</div>
   </nav>`;
 }

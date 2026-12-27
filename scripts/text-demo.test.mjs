@@ -345,3 +345,25 @@ test('教练先说出球员的具体选择，五道题答完才解释整体球�
   const result = ['自己射门', '向前突破', '主动进攻', '和队友配合'].reduce(answer, first);
   assert.match(result.text, /五道题.*4 次选择主动出击.*主动进攻型/);
 });
+
+test('按画面描述接球人时，报告保留玩家原话，不能把无人盯防记作防守', () => {
+  const play = (state, answer) => submitTextTurn('football', state, answer);
+  const first = play(startTextDemo('football'), '我先上抢');
+  assert.equal(first.answers[0].label, '主动进攻型');
+  for (const text of ['给无人盯防的队友', '传给右边那个举手的队友', '右侧队友身边没人盯防，我会分给他', '传给位置更好的队友', '给右路', '分到右边']) {
+    const second = play(first, text);
+    assert.equal(second.answers[1]?.label, '团队协作型', text);
+    assert.equal(second.answers[1].text, text);
+    assert.ok(text.includes(second.answers[1].fragment));
+    assert.match(second.text, /你把球传给了队友。第三题/);
+  }
+  const pass = '右侧的队友举手要球，我把球给右侧无人盯防的队友';
+  const game = [pass, '先传给身后的队友', '继续压上', '找队友配合'].reduce(play, first);
+  assert.equal(game.answers[1].fragment, '我把球给右侧无人盯防的队友');
+  assert.deepEqual(game.answers.map(a => a.label), ['主动进攻型','团队协作型','稳健防守型','主动进攻型','团队协作型']);
+  assert.match(game.text, /混合风格/);
+  const edited = play(reviseFootballAnswer(game, 2), '不传给那个举手的队友，我想自己射');
+  assert.equal(edited.answers[1].fragment, '我想自己射');
+  assert.deepEqual(edited.answers.filter((_, i) => i !== 1), game.answers.filter((_, i) => i !== 1));
+  assert.match(edited.text, /3 次选择主动出击.*主动进攻型/);
+});

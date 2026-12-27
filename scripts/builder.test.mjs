@@ -98,6 +98,16 @@ test('lesson pages keep the native picker, current tab, course return and same-w
   }
 });
 
+test('进入任一实验后，侧边目录和移动端选项仍能按完整问题找课', () => {
+  const html = builderView('', new URLSearchParams('day=01'));
+  const desktop = html.split('class="bl-days"')[1].split('</nav>')[0];
+  const mobile = html.split('<select data-lessons>')[1].split('</select>')[0];
+  for (const { title } of lessons.slice(1)) {
+    assert.ok(desktop.includes(title), title);
+    assert.ok(mobile.includes(title), title);
+  }
+});
+
 test('replay labels use the archived run dates and distinguish simulations and undated observations', () => {
   const panels = lessons.map((_, day) => experiment(day, experimentState(day), normalize()));
   const measured = panels.flatMap(html => [...html.matchAll(/<h3>[^<]+<\/h3><span>([^<]*实测回放[^<]*)<\/span>/g)]);

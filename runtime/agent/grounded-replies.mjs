@@ -39,7 +39,8 @@ const refusal = /不方便|没(?:有)?时间|没(?:有)?空(?!间|当|档|位|�
 // Respond to the move the player chose. Save generalisations for the final result.
 function footballRecap(text, lane, round) {
   if (lane.id === 'team') {
-    if (/传|分球|把球给|给他/.test(text)) return '你把球传给了队友。';
+    if (/传|分球|分到|给/.test(text)) return '你把球传给了队友。';
+    if (/补位/.test(text)) return '你会提醒队友补位。';
     if (/沟通|商量/.test(text)) return '你会先跟队友商量。';
     return '你选择和队友配合。';
   }
@@ -50,14 +51,14 @@ function footballRecap(text, lane, round) {
       return '你把球回传给了' + teammate + '。';
     }
     if (round === 3) return '你想先保住球权。';
-    if (/稳住比分/.test(text)) return '你想守住领先优势。';
+    if (/稳住比分|拖时间/.test(text)) return '你想守住领先优势。';
     if (/回防|回房/.test(text)) return '你会马上回防。';
     return '你会先稳住防线。';
   }
   if (lane.id === 'attack') {
-    if (/反抢/.test(text)) return '你想马上把球抢回来。';
-    if (/射门|直接打/.test(text)) return '你会自己射门。';
-    if (/突破|[往向]前突/.test(text)) return '你选择带球突破。';
+    if (/反抢|上抢|抢回来/.test(text)) return '你想马上把球抢回来。';
+    if (/射|直接打|自己打|打一脚|来一脚/.test(text)) return '你会自己射门。';
+    if (/突破|[往向]前突|过掉/.test(text)) return '你选择带球突破。';
     return '你会主动进攻。';
   }
   if (shielding.test(text)) return '你护住球，等对手先动。';

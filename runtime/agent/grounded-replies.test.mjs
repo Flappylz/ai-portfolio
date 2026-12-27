@@ -117,3 +117,28 @@ test('不愿意回传或场上没空间不会挂断，明确退出仍结束测�
     assert.equal(reply('football', ...before, input).id, 'football.declined', input);
   }
 });
+
+test('教练能区分接球人的位置、盯防描述和球员自己的动作', () => {
+  const first = ['开始吧', '我先上抢'];
+  assert.match(reply('football', ...first).text, /抢回来。第二题/);
+  for (const text of [
+    '给无人盯防的队友', '我传给位置更好的队友。', '把球分到右路',
+    '我不射，给右边那个队友', '我传给那个举手的队友', '给右侧那个没人防守的队员',
+  ]) {
+    assert.equal(reply('football', ...first, text).text, '你把球传给了队友。' + rounds[2].question, text);
+  }
+  for (const text of [
+    '他身边无人盯防', '没人防守', '右边的队友在举手', '我不给无人盯防的队友',
+    '传给举手的队友还是自己射', '给队友吗？', '我不想射', '我不想给右边那个队友',
+  ]) {
+    assert.equal(reply('football', ...first, text).id, 'football.retry_2', text);
+  }
+  const history = [...first, '不传给无人盯防的队友，我自己打'];
+  assert.match(reply('football', ...history).text, /自己射门。第三题/);
+  for (const text of ['两个人同时上抢', '两名后卫同时上抢', '我身后的队友去上抢', '我不传给后面的队友']) {
+    assert.equal(reply('football', ...history, text).id, 'football.retry_3', text);
+  }
+  assert.match(reply('football', ...history, '传给后面的队友').text, /回传给了队友。第四题/);
+  assert.match(reply('football', ...history, '两个人上抢，我选择先护球').text, /护住球.*第四题/);
+  assert.match(reply('football', ...history, '先护球', '拖时间', '再来一脚').text, /3 次选择主动出击/);
+});

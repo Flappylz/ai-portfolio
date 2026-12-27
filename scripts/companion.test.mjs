@@ -37,7 +37,7 @@ test('通话状态与两个操作可区分，开麦和打字共用隐私说明',
 
 test('手机保留状态栏，话题和记录排在通话控件之后，输入框有滚动余量', async () => {
   const css = await readFile(new URL('../src/companion/stage.css', import.meta.url), 'utf8');
-  const phone = css.split('@media(max-width: 740px) {')[1];
+  const phone = css.split('@media(max-width: 740px), (max-height: 600px) {')[1];
   assert.doesNotMatch(phone, /\.xm-top\s*\{[^}]*display:\s*none/);
   assert.match(phone, /\.xm-center\s*\{[^}]*order:\s*1\b/);
   assert.match(phone, /\.xm-conversation\s*\{[^}]*reading-flow:\s*flex-visual/);
@@ -47,6 +47,21 @@ test('手机保留状态栏，话题和记录排在通话控件之后，输入�
   assert.match(css, /\.xm-overlay\s*\{[^}]*grid-area:\s*1 \/ 1 \/ 2 \/ 2/);
   assert.doesNotMatch(css, /\.xm-overlay\s*\{[^}]*position:\s*absolute/);
   assert.match(phone, /\.xm-gestures button\s*\{[^}]*min-width:\s*76px/);
+});
+
+test('数字人声明、沉浸和暂停随画面定位，窄屏不再把角标移到动作栏', async () => {
+  const html = companionView(companionProject);
+  const frame = html.match(/<div class="xm-frame">([\s\S]*?)<\/div>\s*<\/div>/)?.[1];
+  assert.ok(frame);
+  assert.match(frame, /data-xm-screen[\s\S]*class="xm-badge">AI 数字人<\/span>/);
+  assert.match(frame, /data-expand-field="companion" aria-label="沉浸模式" aria-pressed="false"/);
+  assert.match(frame, /data-xm-motion aria-label="暂停画面"/);
+  const css = await readFile(new URL('../src/companion/stage.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.xm-overlay\s*\{[^}]*grid-area:\s*1\s*\/\s*2/);
+  assert.match(css, /\.xm-frame\s*\{[^}]*display:\s*grid/);
+  const landscape = css.split('@media(min-width: 568px) and (max-height: 600px) {')[1];
+  assert.match(landscape, /\.xm-layout\s*\{[^}]*grid-template-columns:/);
+  assert.match(landscape, /\[data-field-view="wide"\] \.xm-frame\s*\{[^}]*75svh/);
 });
 
 test('语音记录只清理分句起点的重复主语，保留叠字、语气、引语和正常代词', () => {

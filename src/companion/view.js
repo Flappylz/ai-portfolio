@@ -26,12 +26,13 @@ export function companionView(project, flow) {
           <canvas data-xm-screen width="768" height="1024" role="img" aria-label="小关，跟着语音改变表情的 AI 数字人"></canvas>
           <span class="xm-loading" aria-hidden="true">正在加载画面…</span>
           <p data-xm-caption hidden></p>
-        </div>
-        <div class="xm-overlay">
-          <span class="xm-badge">AI 数字人</span>
-          <button type="button" data-xm-motion aria-label="暂停画面" title="暂停画面">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="12" rx="1"/><rect x="11" y="3" width="3" height="12" rx="1"/></svg>
-          </button>
+          <div class="xm-overlay">
+            <span class="xm-badge">AI 数字人</span>
+            <button type="button" data-expand-field="companion" aria-label="沉浸模式" aria-pressed="false"></button>
+            <button type="button" data-xm-motion aria-label="暂停画面" title="暂停画面">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="12" rx="1"/><rect x="11" y="3" width="3" height="12" rx="1"/></svg>
+            </button>
+          </div>
         </div>
         <div class="xm-gestures" role="group" aria-label="点一下让小关做动作">
           ${Object.entries(gestures).map(([name, label]) => `<button type="button" data-pose="${name}">${label}</button>`).join('')}

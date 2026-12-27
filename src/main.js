@@ -487,13 +487,9 @@ function voiceScenarioView(id) {
   const pipelineCurrent = pipelineStages[pipelineIndex] || pipelineStages[0];
   const pipelineStrip = '<div class="architecture-live-strip" role="group" aria-label="通话处理进度"><div class="architecture-live-head"><span>当前处理阶段</span><b>0' + (pipelineIndex + 1) + ' / 07</b></div><div class="architecture-live-title"><strong>' + pipelineCurrent[1] + '</strong><span>' + pipelineCurrent[2] + '</span></div><div class="architecture-live-events"><span>这一步做什么</span><b>' + pipelineCurrent[3] + '</b></div><div class="architecture-pipeline" role="list">' + pipelineStages.map((stage, index) => '<div class="architecture-pipeline-node ' + (index < pipelineIndex ? 'done ' : '') + (index === pipelineIndex ? 'current' : '') + '" role="listitem"' + (index === pipelineIndex ? ' aria-current="step"' : '') + '><b>' + stage[0] + '</b><span>' + stage[1] + '</span></div>').join('') + '</div></div>';
   const { mic: micStatus, transport } = voiceSessionLabels(state, scenario.direction);
-  // Scope the coach's name to static headings and roles in the shared template.
-  // Model names, traces and the user's actual words must stay untouched.
   const detailPages = voiceDetails({
     scenario, fastModel: dialogueName(fastModel), asrModel, ttsModel, transport, micStatus, session: state.voiceSession,
-  }).replace('<h2>语音助手怎样', '<h2>Leo 怎样')
-    .replaceAll('class="sequence-path">语音助手<span', 'class="sequence-path">Leo<span')
-    .replace('插话后助手是否停下</span>', '插话后 Leo 是否停下</span>');
+  });
   const captionRows = footballCaptionLines(state).map(({ role, speaker, text }) =>
     `<div class="live-subtitle ${role} has-text"><span>${esc(speaker)}</span><p>${esc(text)}</p></div>`).join('');
   const liveCaption = captionRows ? `<div class="voice-captions-area" role="group" aria-label="双向实时字幕">${captionRows}</div>` : '';

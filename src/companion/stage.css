@@ -15,6 +15,7 @@
 .xm-portrait, .xm-conversation, .xm-center, .xm-commands { min-width: 0; }
 .xm-portrait { display: grid; position: relative; align-content: start; }
 .xm-frame {
+  display: grid;
   grid-area: 1 / 1; width: 100%; aspect-ratio: 3 / 4; align-self: center;
   background: #edd1cc; isolation: isolate; position: relative;
   overflow: hidden; border-radius: var(--portfolio-radius);
@@ -29,14 +30,14 @@
 .xm-frame:has([data-xm-caption]:not([hidden])) .xm-loading { display: none; }
 .xm-overlay {
   grid-area: 1 / 1 / 2 / 2; z-index: 1; align-self: start;
-  justify-content: space-between; margin: 12px 12px 0 16px;
+  gap: 6px; margin: 12px 12px 0 16px;
 }
 .xm-badge, .xm-overlay button {
   display: inline-flex; align-items: center; justify-content: center; color: #fff;
   font-size: 13px; background: #27111da8; border-radius: 30px; font-weight: 550;
 }
-.xm-badge { padding: 5px 12px; }
-.xm-overlay button { width: 44px; height: 44px; }
+.xm-badge { padding: 5px 12px; margin-right: auto; white-space: nowrap; }
+.xm-overlay button { flex: none; width: 44px; height: 44px; }
 .xm-overlay button:hover { background: #21151fd9; }
 .xm-overlay button:focus-visible { outline-color: #fff; }
 [data-xm-caption] {
@@ -112,7 +113,7 @@
   .xm-gestures button { flex: 1 0 28%; font-size: 14px; }
   .xm-conversation { min-height: calc(var(--frame) * 4 / 3 + 104px); }
 }
-@media(max-width: 740px) {
+@media(max-width: 740px), (max-height: 600px) {
   .companion-stage {
     max-width: 520px;
     /* Reserve the site header, status and both inputs before sizing the portrait. */
@@ -126,10 +127,10 @@
   .xm-heading select { font-size: 13px; padding-inline: 5px; min-height: 44px; }
   .xm-layout { display: block; }
   .xm-portrait {
-    grid-template-columns: min(100% - 90px, max(177px, var(--frame))) 1fr;
+    grid-template-columns: min(100% - 90px, max(198px, var(--frame))) 1fr;
     column-gap: 10px; max-width: max(300px, calc(var(--frame) + 120px)); margin-inline: auto;
   }
-  .xm-overlay { margin: 8px 8px 0 10px; }
+  .xm-overlay { margin: 8px 8px 0; gap: 4px; }
   .xm-badge { font-size: 12px; padding-inline: 9px; }
   [data-xm-caption] { --fade: 24px; padding: var(--fade) 10px 8px; font-size: 15px; line-height: 1.4; }
   .xm-gestures { grid-area: 1 / 2; flex-direction: column; align-items: stretch; margin-top: 0; gap: 4px; }
@@ -150,7 +151,7 @@
   .xm-talk .primary { min-height: 46px; }
   .xm-info { margin-top: 12px; }
 }
-@media(max-width: 740px) and (max-height: 720px) {
+@media(max-width: 740px) and (max-height: 720px), (max-height: 600px) {
   .companion-stage { --xm-reserved: 366px; padding-top: 0; }
   .companion-stage .demo-crumbs { margin-bottom: 0; }
   .xm-heading { margin: 0 0 6px; }
@@ -162,13 +163,76 @@
   .xm-heading select { font-size: 12px; }
   [data-xm-caption] { font-size: 14px; line-height: 1.35; padding-inline: 6px; }
 }
-@media(max-width: 740px) and (max-height: 635px) {
-  .xm-portrait { grid-template-columns: min(100% - 164px, max(106px, var(--frame))) 1fr; column-gap: 8px; max-width: max(288px, calc(var(--frame) + 164px)); }
-  .xm-frame { grid-row: 1 / 3; }
-  .xm-overlay { grid-area: 1 / 2 / 2 / 3; margin: 0; align-self: center; }
-  .xm-gestures { grid-area: 2 / 2; display: grid; grid-template-columns: repeat(2, 1fr); margin-top: 4px; }
-  .xm-gestures button:last-child { grid-column: 1 / -1; }
-  [data-xm-caption] { --fade: 12px; font-size: 13px; line-height: 1.3; padding: var(--fade) 4px 4px; }
+/* The badge and camera controls are children of the frame. Resizing or
+   rotating the phone cannot move the disclosure into the gesture column. */
+[data-field-view="wide"] .companion-stage {
+  padding-block: max(8px, env(safe-area-inset-top, 0px)) 18px;
+}
+[data-field-view="wide"] .companion-stage > .demo-crumbs { display: none; }
+@media(min-width: 891px) {
+  [data-field-view="wide"] .companion-stage {
+    max-width: 1180px;
+    --frame: clamp(344px, min(44vw, 100svh * .75 - 130px), 552px);
+  }
+}
+[data-field-view="wide"] .xm-frame [data-expand-field] { color: #fff; }
+@media(max-width: 740px), (max-height: 600px) {
+  [data-field-view="wide"] .xm-heading { display: none; }
+  [data-field-view="wide"] .xm-portrait {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
+  [data-field-view="wide"] .xm-frame {
+    width: min(100%, max(216px, 75svh - 171px));
+    justify-self: center;
+  }
+  [data-field-view="wide"] .xm-gestures {
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(44px, 1fr)) minmax(56px, 1.2fr) minmax(44px, 1fr) minmax(68px, 1.5fr);
+    gap: 4px;
+    margin-top: 6px;
+    overflow-x: auto;
+  }
+  [data-field-view="wide"] .xm-gestures button {
+    min-width: 44px;
+    padding-inline: 5px;
+  }
+  [data-field-view="wide"] .xm-gestures button:focus-visible { outline-offset: -3px; }
+}
+/* On short landscape screens the controls sit beside the camera. The
+   microphone and input keep their place when the transcript grows. */
+@media(min-width: 568px) and (max-height: 600px) {
+  .companion-stage, [data-field-view="wide"] .companion-stage {
+    max-width: 960px;
+  }
+  .xm-layout {
+    display: grid;
+    grid-template-columns: minmax(272px, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .xm-portrait {
+    grid-template-columns: minmax(0, 1fr); width: 100%;
+    max-width: 100%; margin: 0;
+  }
+  .xm-frame {
+    width: min(100%, max(190px, 75svh - 180px));
+    justify-self: center;
+  }
+  [data-field-view="wide"] .xm-frame {
+    width: min(100%, max(190px, 75svh - 52px - env(safe-area-inset-bottom, 0px) * .75));
+  }
+  .xm-gestures {
+    grid-area: 2 / 1; flex-direction: row; margin-top: 6px;
+  }
+  .xm-gestures button {
+    flex: 1 0 auto; min-width: 44px; padding-inline: 4px;
+  }
+  .xm-talk button, .xm-top button {
+    padding-inline: 6px;
+  }
+  .xm-top { flex-wrap: wrap; gap: 4px 8px; }
+  [data-xm-log] { max-height: clamp(100px, 100svh - 200px, 332px); }
 }
 .xm-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
 .xm-recovery:not(:has(> :not([hidden]))) { display: none; }

@@ -420,6 +420,19 @@ test('教练来电有七个传递步骤和对应核对内容', () => {
   }
 });
 
+test('通话架构从场景读取教练称呼，不替换模型名和会话内容', () => {
+  const coach = voiceScenarios.find(s => s.id === 'football');
+  const html = voiceDetails({ scenario: coach, fastModel: '语音助手', session: { traceId: '语音助手怎样' } });
+  assert.match(html, /<h2>Leo 怎样听懂并回答问题<\/h2>/);
+  assert.equal(html.match(/class="sequence-path">Leo<span/g)?.length, 2);
+  assert.match(html, /插话后 Leo 是否停下/);
+  assert.match(html, /<dd>语音助手<\/dd>/);
+  assert.match(html, /<dd>语音助手怎样<\/dd>/);
+  const other = voiceDetails({ scenario: { ...coach, speakerName: '<教练>' } });
+  assert.match(other, /&lt;教练&gt; 怎样听懂/);
+  assert.doesNotMatch(other, /<教练>|Leo/);
+});
+
 test('会话记录、模型标识和知识内容以文本显示', () => {
   const html = voiceDetails({
     scenario: { ...voiceScenarios[0], knowledge: [['<img>', '费用 & 时效']] },

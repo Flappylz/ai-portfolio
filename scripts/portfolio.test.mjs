@@ -328,7 +328,8 @@ test('面试实录附带字幕，真实语音服务的两组测试可与画面�
   const [mic, interruption] = proof.browserCalls.samples;
   const page = await readFile('evidence/companion/index.html', 'utf8');
   assert.ok(projectsView('companion').includes('evidence/companion/#interview'));
-  assert.match(page, /id="interview"/);
+  // The recording link should land directly on the player, even on narrow phones.
+  assert.match(page, /id="interview"[^>]*>\s*<h2[^>]*>27 秒面试陪练实录<\/h2>\s*<video /);
   assert.match(page, /<video [^>]*controls[^>]*preload="none"/);
   assert.match(page, /<track default kind="captions"[^>]*interview\.zh\.vtt/);
   const captions = await readFile(directory + 'interview.zh.vtt', 'utf8');

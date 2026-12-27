@@ -138,6 +138,7 @@ export const voiceScenarios = [
     voiceGender: 'male',
     subtitle: '五个比赛场景，一份球风报告',
     agentName: 'Leo · 足球教练',
+    speakerName: 'Leo',
     agentRole: '球风测验教练',
     avatar: footballAvatar,
     welcome: '嗨，我是 Leo。想聊聊你在球场上会怎么选吗？一共五道题，随时可以停。现在方便吗？',
