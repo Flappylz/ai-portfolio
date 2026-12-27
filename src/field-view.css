@@ -17,6 +17,14 @@
   margin: 0 auto 14px; padding-top: max(0px,env(safe-area-inset-top));
 }
 [data-field-view="wide"] [data-expand-field] { color: var(--accent); }
+/* On a wide, shallow display the field can extend below the fold. Keep
+   room for the header, clock and replay controls. With 1.85:1 columns
+   each pixel of picture height needs about 2.73px of total grid width. */
+@media (min-width: 861px) and (min-height: 511px), (min-width: 1051px) {
+  [data-field-view="wide"] .voice-screen {
+    max-width: max(830px, calc((100svh - 204px) * 2.73 + clamp(24px, 2.6vw, 42px)));
+  }
+}
 @media (min-width: 861px) {
   [data-field-view="wide"] .match-layout {
     grid-template-columns: minmax(0,1.85fr) minmax(345px,1fr); gap: clamp(24px, 2.6vw, 42px);

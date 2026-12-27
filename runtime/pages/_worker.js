@@ -94,10 +94,6 @@ async function serveVideo(request, assets) {
   headers.set('accept-encoding', 'identity');
   const file = await assets.fetch(new Request(request.url, { method: request.method, headers }));
   if (file.status !== 200 || !file.headers.get('content-type')?.startsWith('video/mp4')) return file;
-  const size = Number(file.headers.get('content-length'));
-  // Both known files are below 10 MiB. Never buffer a larger replacement
-  // or transform a compressed representation without knowing its offsets.
-  if (!(size > 0 && size <= 12 * 1024 * 1024) || file.headers.has('content-encoding')) return file;
   const out = new Headers(file.headers);
   out.set('accept-ranges', 'bytes');
   const full = () => new Response(file.body, { headers: out });
@@ -105,15 +101,22 @@ async function serveVideo(request, assets) {
   if (!parts || !(parts[1] || parts[2]) || request.method === 'HEAD') return full();
   if (condition && !(condition.startsWith('"') && condition === out.get('etag')) &&
       condition !== out.get('last-modified')) return full();
+  // The Pages binding can omit Content-Length even when the client later
+  // sees it on the wire. For those two bounded assets, use the exact decoded
+  // length rather than discarding the range request. Normal GETs still stream.
+  const length = Number(out.get('content-length'));
+  const bytes = length > 0 && !out.has('content-encoding') ? null : await file.arrayBuffer();
+  const size = bytes?.byteLength ?? length;
+  if (bytes) out.delete('content-encoding');
   const first = parts[1] ? Number(parts[1]) : Math.max(0, size - Number(parts[2]));
   const last = parts[1] && parts[2] ? Math.min(size - 1, Number(parts[2])) : size - 1;
   if (first > last) {
-    await file.body?.cancel();
+    if (!bytes) await file.body?.cancel();
     return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}`, 'accept-ranges': 'bytes' } });
   }
   out.set('content-range', `bytes ${first}-${last}/${size}`);
   out.set('content-length', String(last - first + 1));
-  const body = first === 0 && last === size - 1 ? file.body :
-    new Uint8Array(await file.arrayBuffer(), first, last - first + 1);
+  const body = first === 0 && last === size - 1 ? bytes ?? file.body :
+    new Uint8Array(bytes ?? await file.arrayBuffer(), first, last - first + 1);
   return new Response(body, { status: 206, headers: out });
 }

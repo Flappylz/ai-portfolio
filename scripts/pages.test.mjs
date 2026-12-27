@@ -215,6 +215,7 @@ test('两条面试视频可从指定发音开始，按字节定位时保留源�
     assert.ok(routes.include.includes(path));
     const file = await readFile('public' + path);
     const n = file.length;
+    assert.ok(n > 0 && n < 12 * 1024 * 1024, 'Limit the size of media that can be served from a headerless stream');
     const tag = '"take-1"';
     const env = { ASSETS: { fetch(request) {
       assert.equal(new URL(request.url).pathname, path);
@@ -252,6 +253,13 @@ test('两条面试视频可从指定发音开始，按字节定位时保留源�
       assert.equal(full.status, 200);
       assert.ok(Buffer.from(await full.arrayBuffer()).equals(file));
     }
+    const streamed = { ASSETS: { fetch() {
+      return new Response(new Blob([file]).stream(), { headers: { 'content-type': 'video/mp4' } });
+    } } };
+    const fragment = await pages.fetch(req(path, { headers: { range: 'bytes=601-925' } }), streamed);
+    assert.equal(fragment.status, 206);
+    assert.equal(fragment.headers.get('content-range'), 'bytes 601-925/' + n);
+    assert.ok(Buffer.from(await fragment.arrayBuffer()).equals(file.subarray(601, 926)));
     assert.equal((await pages.fetch(req(path, { method: 'POST' }), {})).status, 405);
     assert.equal((await pages.fetch(req(path + '.x'), {})).status, 404);
   }
