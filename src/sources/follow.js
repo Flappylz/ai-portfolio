@@ -7,6 +7,7 @@ export function followCaptions(list, locate) {
     automatic = value;
     if (locate) {
       locate.textContent = automatic ? '定位当前句' : '恢复跟随';
+      locate.title = locate.textContent;
       locate.toggleAttribute?.('data-paused', !automatic);
     }
   }

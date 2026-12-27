@@ -236,3 +236,15 @@
   .topic-progress span::before,.topic-voice button[aria-busy="true"]::before,
   .topic-availability button[aria-busy="true"] .icon { animation:none; }
 }
+
+/* Reserve space for the error and retry action on small phones without
+   moving the form off screen. Keep the quota and privacy warning visible. */
+@media(max-width:760px) and (max-height:610px) {
+  .topic-studio:has([data-topic-error]:not(:empty)) .topic-masthead {
+    grid-template-areas:"art title" "art quota"; grid-template-columns:42px 1fr;
+  }
+  .topic-studio:has([data-topic-error]:not(:empty)) .topic-art { height:42px; }
+  .topic-studio:has([data-topic-error]:not(:empty)) :is(.topic-format,#topic-preview-hint) {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+}

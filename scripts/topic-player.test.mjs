@@ -1058,7 +1058,10 @@ test('主题讲稿查找在短屏和键盘遮挡时移入视野，正常视口�
   const count = p.get('[data-match-count]');
   section.querySelector = p.get;
   box.hidden = true;
-  field.focus = () => { p.doc.activeElement = field; field.dispatchEvent(new Event('focus')); };
+  // An inactive WebView updates the active element without a focus event.
+  field.focus = () => { p.doc.activeElement = field; };
+  const rooms = new Map();
+  list.style = { setProperty: (key, value) => rooms.set(key, value), removeProperty: key => rooms.delete(key) };
   list.scrollTop = 0;
   list.getBoundingClientRect = () => ({ top: 509, height: 298 });
   const marks = [];
@@ -1083,6 +1086,8 @@ test('主题讲稿查找在短屏和键盘遮挡时移入视野，正常视口�
   opener.onclick();
   assert.equal(p.doc.activeElement, field);
   assert.equal(section.scroll.block, 'start');
+  assert.equal(section.scroll.behavior, 'instant');
+  assert.equal(rooms.get('--search-room'), '90px');
   assert.equal(opener['aria-expanded'], 'true');
   field.value = '雨';
   field.oninput();
@@ -1098,11 +1103,13 @@ test('主题讲稿查找在短屏和键盘遮挡时移入视野，正常视口�
   box.onkeydown({ key: 'Escape', preventDefault() {} });
   assert.equal(p.doc.activeElement, opener);
   assert.equal(box.hidden, true);
+  assert.equal(rooms.has('--search-room'), false);
   section.scroll = null;
   width = 390;
   viewport.height = 844;
   opener.onclick();
   assert.equal(section.scroll, null);
+  assert.equal(rooms.get('--search-room'), '327px');
   viewport.height = 407;
   viewport.dispatchEvent(new Event('resize'));
   assert.equal(section.scroll.block, 'start');

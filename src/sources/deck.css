@@ -140,3 +140,52 @@
   .sources-app .current-track { border:1px solid CanvasText; }
   .track-shortcuts button[aria-pressed=true] { border-bottom:3px solid Highlight; }
 }
+
+/* Daily reading tools share the tab bar on narrow screens. The topic player
+   has no tab bar and retains its own full-width controls. */
+.cue-tools { display:contents; }
+.reader-tools,.track-shortcuts .tab-short,[data-size-label] { display:none; }
+@media(max-width:760px) {
+  .track-shortcuts .tab-long { display:none; }
+  .track-shortcuts .tab-short { display:flex; align-items:baseline; gap:3px; }
+  .track-shortcuts .tab-short small { font:500 12px/1 var(--mono); }
+  .track-shortcuts button,.track-shortcuts :is([data-read-text],[data-read-notes]) { padding-inline:2px; }
+  .reader-tools { display:flex; align-items:center; position:relative; margin-left:3px; }
+  .reader-tools::before {
+    position:absolute; left:-2px; content:""; height:17px; border-left:1px solid var(--portfolio-line);
+  }
+  .track-shortcuts .reader-tools button { width:44px; min-width:44px; padding:0; }
+  .reader-tools .icon { display:block; }
+  .reader-tools [data-read-size] { font-size:16px; font-weight:600; letter-spacing:-.015em; }
+  .track-shortcuts .reader-tools [data-follow-line] { font-size:0; gap:0; }
+  .reader-tools [data-follow-line]:not([data-paused])::before {
+    content:""; box-sizing:border-box; width:15px; height:15px; border:1.65px solid;
+    border-radius:50%; background:radial-gradient(circle,currentColor 2.5px,transparent 3px);
+  }
+  .reader-tools [data-follow-line]:not([data-paused])::after {
+    content:""; width:19px; height:19px; position:absolute;
+    background:linear-gradient(currentColor,currentColor) center top/1.5px 4px,
+               linear-gradient(currentColor,currentColor) center bottom/1.5px 4px,
+               linear-gradient(currentColor,currentColor) left center/4px 1.5px,
+               linear-gradient(currentColor,currentColor) right center/4px 1.5px;
+    background-repeat:no-repeat;
+  }
+  .reader-tools [data-follow-line][data-paused]::before { content:"跟随"; font-size:13px; font-weight:600; }
+  .track-shortcuts .reader-tools :is([data-paused],[aria-expanded="true"]) { color:var(--portfolio-accent); }
+  .daily-reader .caption-heading h2,.daily-reader:not([data-show-size]) .caption-heading { display:none; }
+  .daily-reader .caption-section { padding-top:6px; }
+  .daily-reader .caption-controls { width:100%; }
+  .daily-reader .caption-controls [data-caption-size] { width:46px; }
+  .daily-reader [data-size-label] { display:block; margin-right:auto; color:var(--portfolio-copy); font-size:14px; }
+}
+@media(max-width:374px) {
+  .track-shortcuts .reader-tools button { width:40px; min-width:40px; }
+}
+@media(max-width:352px) {
+  .track-shortcuts .tab-short small { display:none; }
+  .track-shortcuts button,.track-shortcuts :is([data-read-text],[data-read-notes]) { min-width:40px; }
+}
+@media(max-width:319px) {
+  .track-shortcuts { flex-wrap:wrap; }
+  .track-shortcuts .reader-tools { margin-left:auto; }
+}

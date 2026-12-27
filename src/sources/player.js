@@ -108,8 +108,19 @@ function bindPlayer(container, model, signal) {
   const transcriptTab = query('[data-read-text]');
   const notesTab = query('[data-read-notes]');
   const compact = indexToggle && window.matchMedia?.('(max-width: 760px)');
+  const tools = indexToggle && query('.reader-tools');
+  const sizeButton = indexToggle && query('[data-read-size]');
+  function showSize(open) {
+    if (!sizeButton) return;
+    sizeButton.setAttribute('aria-expanded', String(open));
+    daily.toggleAttribute('data-show-size', open);
+  }
   function readPane(pane) {
     if (!daily || !indexToggle) return;
+    if (compact?.matches) {
+      showSize(false);
+      if (pane !== 'transcript') finder?.close(true, false);
+    }
     daily.dataset.reading = pane;
     for (const [selector, name] of [['[data-read-text]', 'transcript'], ['[data-show-chapters]', 'chapters'],
       ['[data-show-sources]', 'sources'], ['[data-read-notes]', 'notes']]) {
@@ -125,16 +136,23 @@ function bindPlayer(container, model, signal) {
   let fontStep = Math.min(3, Math.max(0, Number(setting('size')) || 0));
   let collapsed = setting('collapsed') === 'true';
   function controls() {
+    // On phones the four tabs already control whether the transcript is visible.
+    // Retain the independent desktop collapse preference across rotation.
+    const folded = collapsed && !compact?.matches;
     captionSection.dataset.fontStep = fontStep;
-    decrease.disabled = !fontStep || collapsed || !lines.length;
-    increase.disabled = fontStep === 3 || collapsed || !lines.length;
-    query('.caption-controls').hidden = collapsed || !lines.length;
-    captions.hidden = collapsed;
-    query('.caption-hint').hidden = collapsed || !lines.length;
-    toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.title = collapsed ? '显示字幕' : '收起字幕';
+    decrease.disabled = !fontStep || folded || !lines.length;
+    increase.disabled = fontStep === 3 || folded || !lines.length;
+    query('.caption-controls').hidden = folded || !lines.length;
+    if (tools) {
+      tools.hidden = !compact?.matches || !lines.length;
+      query('[data-size-label]').textContent = '讲稿字号 · ' + ['默认', '中号', '大号', '特大'][fontStep];
+    }
+    captions.hidden = folded;
+    query('.caption-hint').hidden = folded || !lines.length;
+    toggle.setAttribute('aria-expanded', String(!folded));
+    toggle.title = folded ? '显示字幕' : '收起字幕';
     toggle.setAttribute('aria-label', '边听边读，' + toggle.title);
-    if (!collapsed) tracking.resize();
+    if (!folded) tracking.resize();
   }
   function resize(step) {
     fontStep = Math.min(3, Math.max(0, fontStep + step));
@@ -209,7 +227,28 @@ function bindPlayer(container, model, signal) {
     if (open) keepVisible(chapterButtons[selectedChapter], true);
   }
   if (indexToggle) {
+    // Move the real buttons. Search, its keyboard focus and the follow state
+    // stay attached to the same controls at both sizes.
+    const cueTools = query('.cue-tools');
+    cueTools.addEventListener('click', () => {
+      if (compact?.matches) readPane('transcript');
+    }, { capture: true, signal });
+    sizeButton.onclick = () => {
+      const open = sizeButton.getAttribute('aria-expanded') !== 'true';
+      finder?.close(true, false);
+      readPane('transcript');
+      showSize(open);
+    };
+    daily.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !daily.hasAttribute('data-show-size')) return;
+      showSize(false);
+      sizeButton.focus({ preventScroll: true });
+    }, { signal });
     const layout = () => {
+      const home = compact?.matches ? tools : query('.caption-controls');
+      if (cueTools.parentElement !== home) home.prepend(cueTools);
+      if (!compact?.matches) showSize(false);
+      controls();
       readPane('transcript');
       showChapters(!compact?.matches);
     };
@@ -218,7 +257,7 @@ function bindPlayer(container, model, signal) {
     indexToggle.onclick = () => showChapters(chapterList.hidden);
     if (transcriptTab) transcriptTab.onclick = () => {
       readPane('transcript');
-      if (collapsed) toggle.click();
+      if (captions.hidden) toggle.click();
     };
     if (notesTab) notesTab.onclick = () => {
       readPane('notes');
@@ -288,7 +327,7 @@ function bindPlayer(container, model, signal) {
       controls();
       sync(position);
       tracking.resume();
-      if (restoreFocus && !collapsed) captions.focus({ preventScroll: true });
+      if (restoreFocus && !captions.hidden) captions.focus({ preventScroll: true });
     } catch {
       if (signal.aborted) return;
       status.textContent = '暂时打不开讲稿，可以先听音频。';

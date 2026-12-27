@@ -41,24 +41,29 @@ export function bindSearch(section, list, tracking, signal) {
   const viewport = view?.visualViewport;
   const bottom = () => viewport ? viewport.offsetTop + viewport.height : view.innerHeight;
   function clearRoom() { list.style?.removeProperty?.('--search-room'); }
-  function reveal() {
-    if (list.ownerDocument.activeElement !== input || !view?.matchMedia?.('(max-width: 760px)').matches) {
+  function fitToScreen() {
+    if (box.hidden || !view?.matchMedia?.('(max-width: 760px)').matches) {
       clearRoom();
       return;
     }
     const frame = list.getBoundingClientRect();
-    if (frame.top + Math.min(frame.height, 144) > bottom()) section.scrollIntoView({ block: 'start' });
-    if (viewport && viewport.height < view.innerHeight - 80) {
-      const room = Math.max(90, bottom() - list.getBoundingClientRect().top - 8);
-      list.style?.setProperty('--search-room', room + 'px');
-    } else clearRoom();
-    if (hits.length) choose(0);
+    if (frame.top + Math.min(frame.height, 144) > bottom()) {
+      section.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    // Even without a virtual keyboard, the last hit can sit below the fold
+    // after the inner list has reached its maximum scroll position.
+    const room = Math.max(90, bottom() - list.getBoundingClientRect().top - 8);
+    list.style?.setProperty?.('--search-room', room + 'px');
   }
-  input.addEventListener('focus', reveal, { signal });
+  function reveal() {
+    if (hits.length) choose(0);
+    else fitToScreen();
+  }
   viewport?.addEventListener('resize', reveal, { signal });
 
   function choose(step) {
     if (!hits.length) return;
+    fitToScreen();
     hits[at]?.removeAttribute('data-picked');
     at = (at + step + hits.length) % hits.length;
     const mark = hits[at];
@@ -108,7 +113,7 @@ export function bindSearch(section, list, tracking, signal) {
       choose(0);
     }
   }
-  function close(restore = true) {
+  function close(restore = true, refocus = restore) {
     if (box.hidden) return;
     input.value = '';
     reset();
@@ -118,7 +123,7 @@ export function bindSearch(section, list, tracking, signal) {
     if (restore) {
       if (wasFollowing) tracking.resume();
       else list.scrollTop = previousTop;
-      opener.focus({ preventScroll: true });
+      if (refocus) opener.focus({ preventScroll: true });
     }
   }
   opener.onclick = () => {
@@ -129,6 +134,8 @@ export function bindSearch(section, list, tracking, signal) {
     box.hidden = false;
     opener.setAttribute('aria-expanded', 'true');
     input.focus({ preventScroll: true });
+    // Inactive tabs can set activeElement without dispatching a focus event.
+    fitToScreen();
   };
   before.onclick = () => choose(-1);
   after.onclick = () => choose(1);

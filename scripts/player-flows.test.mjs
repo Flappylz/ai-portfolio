@@ -397,7 +397,7 @@ function playerPage(t, request, { prefix = '#', overview = {}, width = 1280 } = 
     },
   };
   const node = () => control({
-    dataset: {}, ownerDocument: doc, replaceChildren() {}, querySelectorAll: () => [],
+    dataset: {}, ownerDocument: doc, replaceChildren() {}, prepend(item) { item.parentElement = this; }, querySelectorAll: () => [],
     focus() { doc.activeElement = this; },
     scrollIntoView(options) { this.scroll = options; },
   });
@@ -813,4 +813,41 @@ test('点击简报里的实测时间会从该位置播放，再把焦点放回�
   assert.equal(page.get('audio').paused, false);
   assert.equal(page.doc.activeElement, page.get('[data-episode-toggle]'));
   assert.equal(page.get('[data-episode-toggle]').scroll.block, 'center');
+});
+
+test('窄屏讲稿共用同一组搜索和定位，字号可收放，旋转后还原电脑的折叠偏好', async t => {
+  const page = playerPage(t, () => assert.fail(), { width: 390 });
+  page.saved.set('listen-collapsed', 'true');
+  await page.select('daily');
+  const get = page.get;
+  const tools = get('.reader-tools'), group = get('.cue-tools');
+  const size = get('[data-read-size]'), section = get('.daily-reader');
+  assert.equal(group.parentElement, tools);
+  assert.equal(tools.hidden, false);
+  assert.equal(get('#caption-lines').hidden, false);
+  get('[data-show-chapters]').onclick();
+  size.onclick();
+  assert.equal(section.dataset.reading, 'transcript');
+  assert.equal(size['aria-expanded'], 'true');
+  assert.equal(section.hasAttribute('data-show-size'), true);
+  get('[data-caption-size="1"]').onclick();
+  assert.match(get('[data-size-label]').textContent, /中号/);
+  const escape = Object.assign(new Event('keydown'), { key: 'Escape' });
+  section.dispatchEvent(escape);
+  assert.equal(size['aria-expanded'], 'false');
+  assert.equal(page.doc.activeElement, size);
+  get('[data-read-notes]').onclick();
+  group.emit('click');
+  assert.equal(section.dataset.reading, 'transcript');
+  page.compact.matches = false;
+  page.compact.emit('change');
+  assert.equal(tools.hidden, true);
+  assert.equal(group.parentElement, get('.caption-controls'));
+  assert.equal(get('#caption-lines').hidden, true);
+  assert.equal(page.saved.get('listen-collapsed'), 'true');
+  page.compact.matches = true;
+  page.compact.emit('change');
+  assert.equal(get('#caption-lines').hidden, false);
+  assert.equal(group.parentElement, tools);
+  assert.equal(get('audio').paused, true);
 });

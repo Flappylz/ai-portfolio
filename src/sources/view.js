@@ -226,11 +226,14 @@ export function captions(lines, measured, { script, showSpeaker = false, data } 
     ? '<div class="script-state"><p role="status" data-script-status>正在加载讲稿，可以先听音频。</p><button type="button" class="button" data-script-retry hidden>重新加载讲稿</button></div>'
     : '<p>暂时没有字幕，可以直接听音频。</p>';
   return `<section aria-label="字幕与讲稿" class="caption-section">
-    <div class="caption-heading">
+    <div class="caption-heading" id="reading-controls">
       <h2><button type="button" data-caption-toggle aria-expanded="true" aria-controls="caption-lines">边听边读</button></h2>
       <div class="caption-controls">
-        ${hasScript ? `<button type="button" data-find-text aria-label="搜索讲稿" title="搜索讲稿" aria-expanded="false">${magnifier}</button>` : ''}
-        ${hasScript ? '<button type="button" data-follow-line aria-controls="caption-lines">定位当前句</button>' : ''}
+        <span class="cue-tools">
+          ${hasScript ? `<button type="button" data-find-text aria-label="搜索讲稿" title="搜索讲稿" aria-expanded="false">${magnifier}</button>` : ''}
+          ${hasScript ? '<button type="button" title="定位当前句" data-follow-line aria-controls="caption-lines">定位当前句</button>' : ''}
+        </span>
+        <output data-size-label aria-live="polite"></output>
         <button type="button" data-caption-size="-1" aria-label="缩小字幕" title="缩小字幕">−</button>
         <button type="button" data-caption-size="1" aria-label="放大字幕" title="放大字幕">+</button>
       </div>
@@ -267,8 +270,8 @@ export function playerView({ data, lines, urls, duration, topic }) {
   const speakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))].slice(0, 2).join('、');
   const measured = data.transcript_timing === 'measured_turns' && lines.length > 0;
   const details = [
-    data.chapters.length && `<button type="button" data-show-chapters aria-controls="track-chapters" aria-label="查看本期章节，共 ${data.chapters.length} 章">${icon('list', 15)}${data.chapters.length} 个章节</button>`,
-    data.items?.length && `<button type="button" data-show-sources aria-label="查看原始来源，共 ${data.items.length} 条">${icon('book', 15)}${data.items.length} 条来源</button>`,
+    data.chapters.length && `<button type="button" data-show-chapters aria-controls="track-chapters" aria-label="查看本期章节，共 ${data.chapters.length} 章">${icon('list', 15)}<span class="tab-long">${data.chapters.length} 个章节</span><span class="tab-short">章节<small>${data.chapters.length}</small></span></button>`,
+    data.items?.length && `<button type="button" data-show-sources aria-label="查看原始来源，共 ${data.items.length} 条">${icon('book', 15)}<span class="tab-long">${data.items.length} 条来源</span><span class="tab-short">来源<small>${data.items.length}</small></span></button>`,
   ].filter(Boolean).join('');
   const graph = soundline(data.week, urls.audio, duration, data.chapters);
   return `<div class="daily-reader" data-reading="transcript">
@@ -287,6 +290,9 @@ export function playerView({ data, lines, urls, duration, topic }) {
       <button type="button" data-read-text aria-pressed="true">讲稿</button>
       ${details}
       <button type="button" data-read-notes aria-pressed="false">${urls.notes ? '简报' : '文件'}</button>
+      <span class="reader-tools" hidden>
+        <button type="button" data-read-size aria-label="调整讲稿字号" aria-controls="reading-controls" aria-expanded="false">Aa</button>
+      </span>
     </div>
     </div>
     <div class="listening-layout">

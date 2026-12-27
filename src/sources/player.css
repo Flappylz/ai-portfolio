@@ -184,6 +184,9 @@
 @media(max-width:760px) {
   .sources-app { --reading-height:clamp(298px,100svh - 360px,640px); --pane-offset:6px; }
   .listening-layout { display:grid; grid-template-columns:minmax(0,1fr); padding:0; gap:14px; }
+  /* The daily tab strip includes the tools. Let the text use the extra row.
+     The topic player still has a separate heading and keeps its own height. */
+  .daily-reader { --reading-height:clamp(298px,100svh - 326px,720px); }
   .daily-reader .listening-layout { display:block; }
   .episode-sidebar { grid-column:1; }
   .daily-reader:not([data-reading=chapters]) .track-index,
@@ -213,6 +216,9 @@
   .caption-heading { min-height:44px; margin:0; border:0; }
   .sources-app :is(.caption-heading,.index-heading) h2 { font-size:15px; }
   [data-topic-result] .listening-layout { padding-top:12px; }
+}
+@media(max-width:365px) {
+  .daily-reader { --reading-height:clamp(298px,100svh - 312px,720px); }
 }
 @media(max-width:369px) {
   .caption-controls button { width:36px; }
