@@ -43,13 +43,20 @@
               <audio controls preload="none" class="record-speech" src="./leo-press.wav" aria-label="播放教练在浏览器通话中提出的第三题"></audio>
               <p class="record-caption">这段约 9 秒的录音来自第二次测试。浏览器记录了开场、五道题和终场点评，五道题各出现一次。两次测试都用合成录音作答。</p>
             </section>
+            <section id="pass" aria-labelledby="pass-title" tabindex="-1">
+              <h2 id="pass-title">已经说了要传球，为什么还会被追问？</h2>
+              <p>测试录音说的是「我把球传给右侧无人盯防的队友」。识别服务先后传来「我把球传给右」和「无人盯防的队友」，漏了一个「侧」字。Leo 没能认出这次传球，又问了一遍。</p>
+              <p>我让系统先把同一次回答的两段话合起来。前半句说了要传球，后半句说了传给谁，这样就能记一次配合。只说「队友无人盯防」时，教练还会追问你打算怎么踢。</p>
+              <audio controls preload="none" class="record-speech" src="./leo-pass-shield.wav" aria-label="播放 Leo 确认传球和护球的两段回应"></audio>
+              <p class="record-caption">用同一组录音再试，Leo 先说「你把球传给了队友」，下一题又确认「你护住球，等对手先动」。这 24 秒只录了教练的声音，中间留了作答时间。</p>
+            </section>
             <section>
               <h2>如果开场就说了自己的踢法呢？</h2>
               <p>在 2026.12.12 的一次测试中，球迷同意开始后紧接着说「我更喜欢在球场上协作」。教练听出了他的选择，随即问他反击时传球还是自己射门。</p>
               <a class="text-link" href="../../#/apps/voice?scenario=football&amp;mode=text">用文字体验五个回合 →</a>
             </section>
           </div>
-          <a class="text-link" href="./observations.json" download>下载三次通话的核验数据（JSON） ↓</a>
+          <a class="text-link" href="./observations.json" download>下载通话记录与长句复测结果（JSON） ↓</a>
         </article>
       </main>
     </div>

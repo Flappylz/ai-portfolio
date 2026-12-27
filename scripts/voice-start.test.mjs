@@ -614,3 +614,28 @@ test('实测录音、公开逐轮记录和五个场景仍与教练当前的问�
   assert.ok(html.includes(browserRun.turns[2].reply));
   assert.ok(html.includes(excerpt.file));
 });
+
+test('同组输入的两次通话都保留，长句复测录音与对话判定一致', async () => {
+  const { splitAnswerCheck: sample } = JSON.parse(await readFile('public/evidence/football/observations.json', 'utf8'));
+  const { groundedReply } = await import('../runtime/agent/grounded-replies.mjs');
+  assert.equal(sample.before.events.filter(event => event === 'football.retry_2').length, 2);
+  assert.equal(sample.before.report, false);
+  const { after, excerpt } = sample;
+  assert.equal(after.turns.length, 6);
+  assert.equal(after.events.at(-1), 'football.result');
+  assert.equal(after.speaker, coachVoice.name);
+  const turns = [];
+  for (const [i, turn] of after.turns.entries()) {
+    turns.push(turn.caption);
+    const reply = groundedReply({ turns, language: 'zh', scenario: 'football' });
+    assert.equal(reply.id, after.events[i]);
+    assert.equal(reply.text, turn.coach);
+  }
+  const bytes = await readFile('public/evidence/football/' + excerpt.file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), excerpt.sha256);
+  assert.equal(bytes.readUInt32LE(24), excerpt.sampleRate);
+  const page = await readFile('evidence/football/index.html', 'utf8');
+  assert.ok(page.includes(excerpt.file) && page.includes('id="pass"'));
+  const { projectsView } = await import('../src/reading.js');
+  assert.ok(projectsView('football').includes('evidence/football/#pass'));
+});

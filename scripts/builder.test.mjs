@@ -98,7 +98,10 @@ test('lesson pages keep the native picker, current tab, course return and same-w
   }
 });
 
-test('进入任一实验后，侧边目录和移动端选项仍能按完整问题找课', () => {
+test('进入任一实验后，侧边目录和移动端选项仍能按完整问题找课', async () => {
+  const css = await readFile(new URL('../src/builder/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bl-days a > span:first-child\s*\{[^}]*flex: none;[^}]*white-space: nowrap/);
+  assert.match(css, /\.bl-days \.bl-question\s*\{[^}]*min-width: 0/);
   const html = builderView('', new URLSearchParams('day=01'));
   const desktop = html.split('class="bl-days"')[1].split('</nav>')[0];
   const mobile = html.split('<select data-lessons>')[1].split('</select>')[0];

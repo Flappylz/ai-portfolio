@@ -90,6 +90,7 @@ function footballCaseView(sections) {
     </dl>
     <p>这段 9 秒的录音从 Leo 确认传球的那一刻开始。</p>
     <audio controls preload="none" class="record-speech" src="${asset('evidence/football/leo-press.wav')}" aria-label="播放 Leo 从反击转到两人逼抢的通话片段"></audio>
+    <a class="text-link" href="${asset('evidence/football/#pass')}">换成「传给右侧无人盯防的队友」，Leo 听懂了吗？ →</a>
   </section>
   ${sections}
   <details class="case-technical"><summary>自己试一次</summary>

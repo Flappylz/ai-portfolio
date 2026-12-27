@@ -165,5 +165,86 @@
       "sha256": "f91e75f347660455b1a3b3e54301aaf37a8932e0128955268bf40dedb90736d0"
     },
     "timing": "时间从点击接听起算。eventMs 是游戏事件到达时刻，captionMs 是教练字幕首次出现的时刻，pictureReadyMs 是观察到题图加载完成的时刻。此场用来验证计分和题图顺序，发生在首图预取优化之前。转写标点原样保留。"
+  },
+  "splitAnswerCheck": {
+    "date": "2026-12-27",
+    "input": "同一组 6 段合成普通话录音，两次从浏览器拨入实时语音服务。第一段用于同意开始，其余五段依次播放。测试程序不会根据追问改变输入。",
+    "before": {
+      "events": [
+        "football.consent",
+        "football.round_1",
+        "football.retry_2",
+        "football.retry_2",
+        "football.round_2",
+        "football.round_3"
+      ],
+      "report": false,
+      "note": "答第二题时，识别结果分成两段且少了一个「侧」字。第三题的「护球」又被转写成「呼求」。教练追问两次，最后只问到第四题。"
+    },
+    "after": {
+      "events": [
+        "football.consent",
+        "football.round_1",
+        "football.round_2",
+        "football.round_3",
+        "football.round_4",
+        "football.result"
+      ],
+      "speaker": "Anzhao · 普通话男声",
+      "tts": "eleven_v4_turbo",
+      "firstAudioMs": 3176,
+      "report": true,
+      "finalRecognitionParts": [
+        "没有问题。",
+        "我选择稳住防线,",
+        "我把球传给右",
+        "无人盯防的队友,",
+        "两名后卫同时上抢,",
+        "我会先护球。",
+        "我选择主动进攻。",
+        "我会寻找队友配合,"
+      ],
+      "turns": [
+        {
+          "caption": "没有问题。",
+          "coach": "第一题，球刚被对手抢走，你会先回防、就地反抢，还是和队友沟通？",
+          "shot": "turnover"
+        },
+        {
+          "caption": "我选择稳住防线,",
+          "coach": "你会先稳住防线。第二题，反击时，你有机会射门，但队友的位置更好。你会传给队友，还是自己射门？",
+          "shot": "counter"
+        },
+        {
+          "caption": "我把球传给右侧无人盯防的队友,",
+          "coach": "你把球传给了队友。第三题，两名后卫同时上抢。你会先回传、向前突破，还是护住球等机会？",
+          "shot": "press"
+        },
+        {
+          "caption": "两名后卫同时上抢,我会先护球。",
+          "coach": "你护住球，等对手先动。第四题，比赛还剩几分钟，你们领先一球。你会继续进攻，还是稳住比分？",
+          "shot": "lead"
+        },
+        {
+          "caption": "我选择主动进攻。",
+          "coach": "你会主动进攻。第五题，补时阶段，你刚错过一次扳平的机会。你会保持冷静、找队友配合，还是继续寻找射门机会？",
+          "shot": "miss"
+        },
+        {
+          "caption": "我会寻找队友配合,",
+          "coach": "五道题里，你有 2 次选择和队友配合。从这几次选择看，你的球风偏「团队协作型」。",
+          "shot": "whistle"
+        }
+      ],
+      "note": "首声从点击接听算到收到有语音的音频帧。系统合并同一回合的转写，把「传给右无人盯防的队友」补成「传给右侧无人盯防的队友」。第三题的「护球」在本次识别时就是正确的。计时与结果仅代表本次复测。",
+      "sessionEnded": true
+    },
+    "excerpt": {
+      "file": "leo-pass-shield.wav",
+      "sampleRate": 48000,
+      "durationSeconds": 23.878,
+      "sha256": "f2283ee3ee7520f629099aaf24b9d95967234c730c9fd0f48c9b114136299274",
+      "source": "复测时截取连续的教练声轨，保留两次回答之间的停顿，不含测试输入。"
+    }
   }
 }

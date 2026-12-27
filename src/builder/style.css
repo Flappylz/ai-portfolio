@@ -20,7 +20,7 @@
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 16px;
   align-items: center; min-height: 62px; padding: 12px 4px; border-bottom: 1px solid var(--line);
 }
-.bl-questions a > span:first-child { color: var(--accent); font: 15px var(--mono); }
+.bl-questions a > span:first-child { white-space: nowrap; color: var(--accent); font: 15px var(--mono); }
 .bl-questions strong, .bl-samples strong { font-weight: 590; font-size: 17px; line-height: 1.5; }
 .bl-questions a > .icon, .bl-samples a > .icon { color: var(--muted); }
 .bl-samples { margin-top: 28px; }
@@ -58,10 +58,11 @@
   display: flex; align-items: center; min-height: 44px; gap: 10px; border-radius: var(--radius-control);
   color: var(--portfolio-copy); font-size: 15px; font-weight: 540; padding: 8px 12px;
 }
-.bl-days .bl-question { line-height: 1.45; text-wrap: pretty; }
+.bl-days .bl-question { min-width: 0; line-height: 1.45; text-wrap: pretty; }
 .bl-days a:first-child { margin-bottom: 8px; }
-.bl-days a > span:first-child { font: 14px var(--mono); color: var(--muted); }
-.bl-days a .bl-ok { margin-left: auto; }
+/* Long questions can wrap, but keep the two-digit lesson counter intact. */
+.bl-days a > span:first-child { flex: none; white-space: nowrap; font: 14px var(--mono); color: var(--muted); }
+.bl-days a .bl-ok { flex: none; margin-left: auto; }
 .bl-days a:hover { color: var(--accent); background: var(--portfolio-hover); }
 .bl-days a[aria-current] { color: var(--accent); background: var(--portfolio-selected); font-weight: 660; }
 .bl-days a[aria-current] > span:first-child { color: inherit; }
