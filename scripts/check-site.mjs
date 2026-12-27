@@ -41,7 +41,7 @@ const siteText = (await Promise.all(files.map(file => readFile(file, 'utf8')))).
 const forbiddenCopy = /百融云创|百信银行|快手|小冰|北京大学|中国传媒大学|工作经历|教育经历|工作履历|任职经历|人均在线|#\/about|外部公开应用|\bruba\b|2594[–-]3382|小满|宽带听诊室|问答有据|改期预演|客服考场|相机租赁|七个(?:案例|应用|项目|作品)|\/(?:apps|projects|evidence)\/(?:knowledge|reschedule|evaluation)|[?&]group=|[?&]topic=(?:approval|quality)/i;
 assert.doesNotMatch(siteText, /createCompanionSandbox|VITE_MYNAH|companion-xiaoman|小关.{0,10}(?:挥手|比心)/);
 assert.doesNotMatch(siteText + await readFile('README.md','utf8'), forbiddenCopy);
-for (const required of ['apps', 'appLauncher', 'identity-hero', '打开应用', '联系我', 'work-tile', '应用作品集', '#/course', '#/apps/bank', '#/projects/bank', 'builderView', 'bindBuilder', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'workCard', 'allWorksLink', '/api/health', 'og:image', 'twitter:card', 'mountPlayer', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'data-xm-mic', 'data-xm-stop', 'data-xm-screen', 'data-xm-end', 'class Portrait', 'class ReplyAudio', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', '文字模拟对话', 'hashchange', 'directoryFallback', 'github.com/Flappylz', 'data-voice-read', 'coachReader.bind', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-open-voice-settings', 'data-voice-mute', 'data-voice-answer', 'data-voice-call', 'data-voice-reject', 'data-voice-end', 'data-stop-preview', 'data-resume-call', 'voiceInsights', 'eleven_flash_v2_5', 'data-play-preview', 'data-settings-key', 'data-pick-voice', 'model-voice-panel', 'config.systemPrompt', '基础设置', '先选模型 · 再选音色 · 试听', 'fengliangze-ai-voice-runtime.wellsfung.chatgpt.site']) {
+for (const required of ['apps', 'appLauncher', 'identity-hero', '打开应用', '联系我', 'work-tile', '应用作品集', '#/course', '#/apps/bank', '#/projects/bank', 'builderView', 'bindBuilder', '#/projects/ai-sources', 'aiSourcesCaseView', 'stopAiSourcesAudio', 'workCard', 'allWorksLink', '/api/health', 'og:image', 'twitter:card', 'mountPlayer', 'projectsView', 'methodView', 'contactView', 'resume-download', 'assets/portfolio-qr.svg', 'voiceScenarioView', 'companionView', 'companionCaseView', 'companion-stage', 'data-xm-mic', 'data-xm-stop', 'data-xm-screen', 'data-xm-end', 'class Portrait', 'class ReplyAudio', 'voice-details', 'avatar-pulse-canvas', 'avatar-aura', 'avatar-state-dot', 'avatar-figure-image', 'architecture-live-strip', 'architecture-pipeline-node', 'voice-catalog-empty', 'fallbackVoices', 'EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17', 'runtimeMode', 'voiceCallStatus', 'LiveKit WebRTC', '文字模拟对话', 'hashchange', 'directoryFallback', 'github.com/Flappylz', 'data-voice-read', 'coachReader.bind', 'partial_transcript', 'tts_first_byte', 'data-voice-captions', 'data-open-voice-settings', 'data-voice-mute', 'data-voice-answer', 'data-voice-call', 'data-voice-reject', 'data-voice-end', 'data-stop-preview', 'data-resume-call', 'voiceInsights', 'eleven_flash_v2_5', 'data-play-preview', 'data-settings-key', 'data-pick-voice', 'model-voice-panel', 'config.systemPrompt', '基础设置', '先选模型 · 再选音色 · 试听', 'window.__VOICE_RUNTIME_URL']) {
   if (!siteText.includes(required)) {
     console.error(`Missing required site behavior: ${required}`);
     failed = true;
@@ -96,10 +96,10 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
 }
 
 const fileHash = createHash('sha256').update(resume).digest('hex');
-assert.equal(fileHash, '806db15ec6984d983627fc4b45e85e0600e34c94595f29ec513167f7adf63b97');
+assert.equal(fileHash, 'ae74e19973583856ef5ddba69537b4f79e49c479c9e2957c8ae013231d13aa59');
 const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=' + fileHash.slice(0, 8);
 assert.ok(frame.includes(resumePath), 'Use the current PDF fingerprint for cached links');
-assert.ok((await readFile('README.md', 'utf8')).includes('https://flappylz.github.io/ai-portfolio/' + resumePath + ')'), 'Keep the README download in sync');
+assert.ok((await readFile('README.md', 'utf8')).includes('https://fengliangze.pages.dev/' + resumePath + ')'), 'Keep the README download in sync');
 const home = appLauncher();
 const { apps, voiceScenarios } = await import('../src/data/projects.js');
 assert.equal((home.match(/class="work-tile"/g) || []).length, apps.length);
@@ -179,7 +179,7 @@ for (const stem of ['football-leo', 'football-leo-speaking']) {
 // The case demonstrates a fixed, cited episode even as the public app publishes new ones.
 const product = apps.find(item => item.id === 'ai-sources');
 assert.equal(product.route, '#/apps/ai-sources');
-assert.equal(sourceOrigin, 'https://ai-big-bang.760871196.workers.dev');
+assert.equal(sourceOrigin, 'https://fengliangze.pages.dev');
 const preview = episodePreview(product);
 assert.match(preview, /data-episode-toggle/);
 assert.match(preview, /<audio preload="none"/);
@@ -191,6 +191,7 @@ assert.doesNotMatch(home, /宽带听诊|小满|相机租赁/);
 assert.match(preview, /podcast\.mp3\?v=chat1/);
 const directory = new URL('digest/2026-12-15/', sourceOrigin).href;
 const snapshot = JSON.parse(await readFile('public/evidence/ai-sources/snapshot.json', 'utf8'));
+assert.equal(snapshot.latest, sourceOrigin + '/podcast/');
 assert.equal(snapshot.week, '2026-12-15');
 assert.deepEqual(snapshot.window, { from: '2026-12-13', to: '2026-12-15', timezone: 'Asia/Riyadh' });
 assert.deepEqual(snapshot.evidence, { manifest: directory + 'manifest.json', overview: directory + 'overview.json' });
@@ -212,9 +213,9 @@ assert.equal(snapshot.chapters.length, 6);
 assert.ok(preview.includes(directory + 'podcast.mp3'));
 assert.ok(preview.includes('07:35'));
 assert.ok(reading.includes('${item.route}/daily/${episodeDate}'));
-const detail = aiSourcesCaseView(product, '', path => '/ai-portfolio/' + path);
+const detail = aiSourcesCaseView(product, '', path => '/' + path);
 assert.ok(detail.includes(`href="${product.route}"`), 'The case must open the public player.');
-assert.ok(detail.includes('href="/ai-portfolio/evidence/ai-sources/snapshot.json"'), 'Missing snapshot link.');
+assert.ok(detail.includes('href="/evidence/ai-sources/snapshot.json"'), 'Missing snapshot link.');
 assert.deepEqual([...detail.matchAll(/data-episode-offset="([\d.]+)"/g)].map(match => Number(match[1])),
   snapshot.chapters.slice(1).map(chapter => chapter.start_seconds));
 assert.doesNotMatch(detail + preview, /audio-reviews|127\.0\.0\.1|localhost|2026-12-12/);

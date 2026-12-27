@@ -375,7 +375,7 @@ async function loadSession(sessionId, env) {
 }
 
 const cors = (env, origin = '') => ({
-  'access-control-allow-origin': (env.CORS_ORIGIN || 'https://flappylz.github.io').split(',').map((item) => item.trim()).includes(origin) ? origin : (env.CORS_ORIGIN || 'https://flappylz.github.io').split(',')[0].trim(),
+  'access-control-allow-origin': (env.CORS_ORIGIN || 'https://fengliangze.pages.dev').split(',').map((item) => item.trim()).includes(origin) ? origin : (env.CORS_ORIGIN || 'https://fengliangze.pages.dev').split(',')[0].trim(),
   'access-control-allow-headers': 'content-type, authorization',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
   'cache-control': 'no-store',
@@ -391,7 +391,7 @@ const runtimeLanding = (env, origin = '') => new Response(`<!doctype html>
 <html lang="zh-CN">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冯良泽AI · Voice Runtime</title>
   <style>body{margin:0;background:#0b1118;color:#e8eef5;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:760px;margin:12vh auto;padding:32px}h1{font-size:40px;margin:0 0 12px}p{color:#a9b6c5;line-height:1.6}.status{display:inline-flex;gap:8px;align-items:center;color:#c7ff3d;font-weight:700}.dot{width:9px;height:9px;border-radius:50%;background:#c7ff3d;box-shadow:0 0 18px #c7ff3d}.links{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.links a{color:#0b1118;background:#c7ff3d;padding:12px 16px;text-decoration:none;font-weight:700}.links a.secondary{color:#d7e4ef;background:#17222d;border:1px solid #344554}</style></head>
-  <body><main><div class="status"><span class="dot"></span>VOICE RUNTIME ONLINE</div><h1>冯良泽AI · Voice Runtime</h1><p>实时语音 Demo 的服务端入口。LiveKit WebRTC、ElevenLabs 流式 TTS、会话 Trace 和持久化日志由此提供。</p><div class="links"><a href="https://flappylz.github.io/ai-portfolio/">打开作品集</a><a class="secondary" href="/api/health">查看运行状态</a></div></main></body>
+  <body><main><div class="status"><span class="dot"></span>VOICE RUNTIME ONLINE</div><h1>冯良泽AI · Voice Runtime</h1><p>实时语音 Demo 的服务端入口。LiveKit WebRTC、ElevenLabs 流式 TTS、会话 Trace 和持久化日志由此提供。</p><div class="links"><a href="https://fengliangze.pages.dev/">打开作品集</a><a class="secondary" href="/api/health">查看运行状态</a></div></main></body>
 </html>`, {
   status: 200,
   headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', ...cors(env, origin) }

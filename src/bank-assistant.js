@@ -1,6 +1,6 @@
 // Local rules run first. The optional classifier only sees a short, scrubbed
 // utterance and allowlisted context labels, never account data or chat history.
-const endpoint = 'https://flz-portfolio-bank-intent.760871196.workers.dev/intent';
+const endpoint = '/bank/intent';
 export function intentPayload(text, context = {}) {
   const clean = text.normalize('NFKC').trim().replace(/林晓|陈宇|周宁/g, '联系人');
   if (!/^[\p{Script=Han}，、！。？!?,. ]{2,96}$/u.test(clean)
@@ -15,7 +15,7 @@ export async function resolveIntent({ text, context, signal }) {
   const body = intentPayload(text, context);
   if (signal.aborted || !body) return null;
   const res = await fetch(endpoint, {
-    method:'POST', credentials:'omit', referrerPolicy:'no-referrer', signal,
+    method:'POST', credentials:'omit', referrerPolicy:'strict-origin', signal,
     headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
   });
   return res.ok ? res.json() : null;

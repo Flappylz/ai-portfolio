@@ -1,9 +1,9 @@
 {
   "note": "2026 年 12 月 15 日单期快照。最新节目见公开播放器。",
-  "latest": "https://ai-big-bang.760871196.workers.dev/",
+  "latest": "https://fengliangze.pages.dev/podcast/",
   "evidence": {
-    "manifest": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/manifest.json",
-    "overview": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/overview.json"
+    "manifest": "https://fengliangze.pages.dev/digest/2026-12-15/manifest.json",
+    "overview": "https://fengliangze.pages.dev/digest/2026-12-15/overview.json"
   },
   "week": "2026-12-15",
   "cadence": "daily",
@@ -63,13 +63,13 @@
     "coverage.md"
   ],
   "artifact_urls": {
-    "digest.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/digest.md",
-    "script.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/script.md",
-    "podcast.mp3": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/podcast.mp3?v=chat1",
-    "deck.pptx": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pptx",
-    "deck.pdf": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/deck.pdf",
-    "sources.csv": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/sources.csv",
-    "coverage.md": "https://ai-big-bang.760871196.workers.dev/digest/2026-12-15/coverage.md"
+    "digest.md": "https://fengliangze.pages.dev/digest/2026-12-15/digest.md",
+    "script.md": "https://fengliangze.pages.dev/digest/2026-12-15/script.md",
+    "podcast.mp3": "https://fengliangze.pages.dev/digest/2026-12-15/podcast.mp3?v=chat1",
+    "deck.pptx": "https://fengliangze.pages.dev/digest/2026-12-15/deck.pptx",
+    "deck.pdf": "https://fengliangze.pages.dev/digest/2026-12-15/deck.pdf",
+    "sources.csv": "https://fengliangze.pages.dev/digest/2026-12-15/sources.csv",
+    "coverage.md": "https://fengliangze.pages.dev/digest/2026-12-15/coverage.md"
   },
   "sources": [
     {

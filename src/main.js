@@ -11,7 +11,7 @@ import { watchNavigation, restoreCollection } from './navigation.js';
 import { icon } from './icons.js';
 import { asset, esc } from './template.js';
 import { appLauncher, directoryFallback, portraitSources } from './portfolio.js';
-import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
+import { resumePath, shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { coachTts, createCoachReader } from './coach-audio.js';
 import { newVoiceSettings } from './voice-defaults.js';
 import { captureCoachInput, eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
@@ -31,7 +31,6 @@ import { speechModel, astra, dialogueName } from '../runtime/agent/voice-profile
 const app = document.querySelector('#app');
 const mountFieldView = bindFieldView(app);
 const githubUrl = 'https://github.com/Flappylz';
-const email = '760871196@qq.com';
 
 const state = { modeId: 'discovery', status: 'draft', score: 0, input: '', response: '', deliveryChecks: [], deliverySummary: '', voiceScenario: 'football', voiceInput: '', voiceStatus: 'sandbox', voiceCallStatus: 'idle', voiceMuted: false, voiceSubtitleVisible: true, voiceStep: 0, voiceMessages: [], voiceConversation: [], voiceLogs: [], voiceLogQuery: '', voiceLogScope: 'all', voiceTraceStatus: 'not loaded', voiceTraceEvents: [], voiceTraceWriteQueue: Promise.resolve(), voiceLanguage: 'zh', voiceVoice: 'default', voiceInteractionType: 'voice_call', voiceModel: 'eleven_flash_v2_5', voiceModelSource: 'LiveKit Inference', voiceAgentModel: astra, voiceFastModel: astra, voiceSlowModel: astra, voiceSlowStatus: 'idle', voiceQualityPath: 'fast voice → slow validation', voiceAsrModel: speechModel, voiceAsrFallback: false, voiceRecognition: null, voiceRecognitionActive: false, voiceVad: 'silero_vad', voiceNoiseReduction: true, voiceAllowInterruption: true, voiceSilenceStrategy: false, voiceHangupStrategy: false, voiceVoiceprintRecognition: false, voiceGenderRecognition: false, voiceAddresseeAwareFiltering: false, voiceStartWithVoiceCall: false, voiceUserMessagePosition: 'right', voiceSessionRelevanceRejection: false, voiceMaxCallTime: 1800, voiceTone: 'neutral', voicePitch: 1, voiceEmotion: 'neutral', voiceStability: 0.5, voiceSimilarity: 0.75, voiceStyle: 0.2, voiceSpeed: 1, voiceVolume: 1, voicePreviewText: '请试听当前的 ElevenLabs 语音配置。', voiceOutputFormat: 'mp3_44100_128', voiceChunkSchedule: '50,120,160,290', voiceBargeIn: 'server_vad', voicePartial: '', voiceTtsText: '', voiceTtsPartial: '', voiceAmplitude: 0, voiceAudioContext: null, voiceAnalyserSources: [], voiceWaveFrame: null, voiceInsights: { emotion: '未启用', age: '未启用', gender: '未启用', confidence: null }, runtimeMode: 'sandbox', voiceApiState: 'sandbox / simulated', voiceLatency: { asr: null, intent: null, kb: null, slow: null, tts: null, e2e: null, interrupt: null }, voiceMetrics: { rtt: null, jitter: null, packetLoss: null, interrupt: null }, voiceSession: null, voiceRoom: null, voiceLocalTrack: null, voiceEventSocket: null, voiceTtsSocket: null, voiceAudio: null, voiceStatsTimer: null, voiceOutboundInit: false, events: [
   { time: '09:41:03', label: 'workspace initialized', tone: 'quiet' },
@@ -230,18 +229,17 @@ function contactView() {
       <p class="folio-lede">欢迎聊聊 AI 产品岗位，或告诉我你对哪件作品感兴趣。</p>
     </header>
     <div class="contact-layout">
-      <section class="contact-panel" aria-labelledby="email-title">
-        <h2 id="email-title">电子邮件</h2>
-        <a href="mailto:${email}" class="contact-address">${email}</a>
-        <div class="page-actions"><a class="button primary" href="mailto:${email}">${icon('mail')} 写邮件</a>
-          <button class="button" type="button" data-copy-email>${icon('copy')} 复制邮箱</button>
+      <section class="contact-panel" aria-labelledby="contact-title">
+        <h2 id="contact-title">约一次面试</h2>
+        <p>简历首页有我的电话，点号码就能拨打。</p>
+        <div class="page-actions">
+          <a class="button primary" href="${asset(resumePath)}" target="_blank" rel="noopener">在线查看简历 ${icon('open',16)}</a>
+          ${resumeLink()}
         </div>
-        <div class="copy-feedback" role="status"></div>
       </section>
       <section class="resource-section" aria-labelledby="public-work">
-        <h2 id="public-work">作品与资料</h2>
+        <h2 id="public-work">分享作品集</h2>
         <div class="contact-resources">
-          ${resumeLink()}
           ${extLink(githubUrl, 'GitHub · Flappylz ' + icon('open',16), 'text-link')}
         </div>
         <div class="share-portfolio">
@@ -268,23 +266,6 @@ async function copyPortfolio(event) {
     const link = document.createElement('a');
     link.href = link.textContent = url;
     feedback.replaceChildren('请长按或右键复制链接 ', link);
-  }
-}
-
-async function copyEmail(event) {
-  const panel = event.currentTarget.closest('.contact-panel');
-  const feedback = panel.querySelector('.copy-feedback');
-  try {
-    await navigator.clipboard.writeText(email);
-    feedback.innerHTML = icon('check', 16) + ' 邮箱地址已复制';
-  } catch {
-    if (!panel.isConnected) return;
-    const range = document.createRange();
-    range.selectNodeContents(panel.querySelector('.contact-address'));
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    feedback.textContent = '已选中邮箱地址，请使用系统的复制功能。';
   }
 }
 
@@ -1579,7 +1560,6 @@ function render(preserveScroll = false) {
   else app.innerHTML = notFoundView();
   mountFieldView();
   bindEpisode(app);
-  app.querySelector('[data-copy-email]')?.addEventListener('click', copyEmail);
   app.querySelector('[data-copy-portfolio]')?.addEventListener('click', copyPortfolio);
   const pageTitle = app.querySelector('[data-collection]') ? '' : app.querySelector('main h1')?.textContent.trim();
   document.title = pageTitle ? pageTitle + ' · ' + brandName : brandName;

@@ -16,7 +16,7 @@ export async function checkCatalog(root) {
     assert.ok(detail.includes('href="../../#/projects/' + id + '"'), 'No return link for ' + id);
   }
   const missing = await readFile(join(root, '404.html'), 'utf8');
-  assert.ok(missing.includes('<base href="/ai-portfolio/">'));
+  assert.ok(missing.includes('<base href="/">'));
   assert.ok(missing.includes('href="#/">查看全部作品</a>'));
   assert.doesNotMatch(missing, /href="#\/(?:apps|projects)"|全部案例|全部应用/);
   assert.ok(missing.includes('class="site-header portfolio-header"'));
@@ -37,6 +37,8 @@ export async function checkCatalog(root) {
     assert.doesNotMatch(relative(root, path), staleName);
     if (file.isFile() && /\.(?:css|html|js|json|svg|xml|txt)$/.test(file.name)) {
       const body = await readFile(path, 'utf8');
+      assert.doesNotMatch(body, /(?:\b\d{5,12}@qq\.com|\b[\w-]+\.\d{5,12}\.workers\.dev|flappylz\.github\.io\/ai-portfolio)/i,
+        'Private or retired address in ' + path);
       if (file.name.endsWith('.html')) checkLinks(path, body, root, output);
       assert.ok(!staleText.test(body), 'Retired content in ' + path);
     }
@@ -44,7 +46,7 @@ export async function checkCatalog(root) {
   console.log('Verified ' + ids.length + ' published cases and all generated assets.');
 }
 
-const location = new URL('https://flappylz.github.io/ai-portfolio/');
+const location = new URL('https://fengliangze.pages.dev/');
 function checkLinks(file, html, root, output) {
   const base = new URL(html.match(/<base href="([^"]+)"/)?.[1] || relative(root, file).split(sep).join('/'), location);
   for (const [, link] of html.matchAll(/<(?:a|script|link|img)\b[^>]*?\s(?:href|src)="([^"]+)"/g)) {

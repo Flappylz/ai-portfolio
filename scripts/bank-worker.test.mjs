@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../runtime/bank/worker.js';
 
-const origin = 'https://flappylz.github.io';
+const origin = 'https://fengliangze.pages.dev';
 const make = (data, source = origin) => {
   const body = JSON.stringify(data);
   return new Request('https://example.test/intent', {

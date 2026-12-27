@@ -1,0 +1,10 @@
+{
+  "name": "fengliangze",
+  "pages_build_output_dir": "../../output/pages",
+  "compatibility_date": "2026-11-30",
+  "services": [
+    { "binding": "PODCAST", "service": "ai-big-bang" },
+    { "binding": "BANK", "service": "flz-portfolio-bank-intent" },
+    { "binding": "VOICE", "service": "fengliangze-ai-voice-runtime-kv" }
+  ]
+}

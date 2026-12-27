@@ -94,7 +94,7 @@ test('每件作品只展示一次，体验、案例和架构各有一个入口�
 });
 
 test('首页、应用、详情与验证记录共用唯一的作品入口，方法和课程保持独立', () => {
-  for (const base of ['', '../../', 'https://flappylz.github.io/ai-portfolio/']) {
+  for (const base of ['', '../../', 'https://fengliangze.pages.dev/']) {
     for (const route of ['', 'apps', 'projects', 'method', 'course', 'contact']) {
       const html = header(route, base);
       const nav = html.split('<nav ')[1].split('</nav>')[0];
@@ -377,14 +377,14 @@ test('分享图使用当前文件版本', async () => {
 
 test('独立播放器跨站访问简历另开窗口，本页下载链接保留用户文件名', async () => {
   const { resumeLink, header } = await import('../src/site-frame.js');
-  const external = header('apps', 'https://flappylz.github.io/ai-portfolio/');
+  const external = header('apps', 'https://fengliangze.pages.dev/');
   assert.match(external, /target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(resumeLink(), /target=/);
   const pdf = await readFile('public/resume/fengliangze-ai-product-manager.pdf');
   const version = createHash('sha256').update(pdf).digest('hex').slice(0, 8);
   const href = 'resume/fengliangze-ai-product-manager.pdf?v=' + version;
   for (const [view, prefix] of [
-    [external, 'https://flappylz.github.io/ai-portfolio/'],
+    [external, 'https://fengliangze.pages.dev/'],
     [header('apps'), ''],
     [header('projects', '../../'), '../../'],
     [resumeLink(), './'],

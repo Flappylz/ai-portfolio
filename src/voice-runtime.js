@@ -1,4 +1,4 @@
-const backupRuntime = 'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev';
+const backupRuntime = (globalThis.location?.origin || 'https://fengliangze.pages.dev') + '/voice-backup';
 
 async function checkRuntime(base, signal) {
   const response = await fetch(base + '/api/health', { cache: 'no-store', signal });

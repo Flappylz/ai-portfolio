@@ -1,7 +1,7 @@
 import worker from './index.js';
 
-const env = { CORS_ORIGIN: 'https://flappylz.github.io' };
-const request = (url, options = {}) => new Request(`https://runtime.test${url}`, { ...options, headers: { 'content-type': 'application/json', origin: 'https://flappylz.github.io', ...(options.headers || {}) } });
+const env = { CORS_ORIGIN: 'https://fengliangze.pages.dev' };
+const request = (url, options = {}) => new Request(`https://runtime.test${url}`, { ...options, headers: { 'content-type': 'application/json', origin: 'https://fengliangze.pages.dev', ...(options.headers || {}) } });
 const read = async (response) => ({ status: response.status, body: await response.json() });
 
 const health = await read(await worker.fetch(request('/api/health'), env));

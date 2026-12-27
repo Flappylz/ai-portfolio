@@ -1,12 +1,12 @@
 import './transport.css';
-// Public Worker entry point. Only playback routes belong to this origin.
+// The separate player keeps its own fragment links and shares the portfolio APIs.
 import '../foundation.css';
 
 import { podcastName } from '../data/product-names.js';
 import { footer, podcastHeader } from '../site-frame.js';
 import { mountPlayer } from './player.js';
 
-const portfolio = 'https://flappylz.github.io/ai-portfolio/';
+const portfolio = location.pathname?.startsWith('/podcast/') ? location.origin + '/' : 'https://fengliangze.pages.dev/';
 const app = document.querySelector('#app');
 app.innerHTML = `<a class="skip-link" href="#main-content">跳至正文</a>
   ${podcastHeader(portfolio)}

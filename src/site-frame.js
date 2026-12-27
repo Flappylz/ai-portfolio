@@ -6,9 +6,11 @@ const works = ['', '作品'];
 const method = ['method', '方法'];
 const contact = ['contact', '联系'];
 
+export const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=ae74e199';
+
 export function resumeLink(primary = false, base = './') {
   const separate = /^https?:/.test(base) ? ' target="_blank" rel="noopener noreferrer"' : '';
-  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}resume/fengliangze-ai-product-manager.pdf?v=806db15e" download="冯良泽-AI应用产品经理-简历.pdf" aria-label="下载简历（PDF）"${separate}>${icon('download', 17)}<span>下载简历</span></a>`;
+  return `<a class="button resume-download${primary ? ' primary' : ''}" href="${base}${resumePath}" download="冯良泽-AI应用产品经理-简历.pdf" aria-label="下载简历（PDF）"${separate}>${icon('download', 17)}<span>下载简历</span></a>`;
 }
 
 export function header(activePage, base = '') {

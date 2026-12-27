@@ -203,7 +203,7 @@ test('播放器有完整的播放与讲稿控制，双入口都能返回作品�
   }
   assert.doesNotMatch(html, /autoplay/);
   assert.match(transport('/abc.mp3', '样本', 30), /preload="none"/);
-  const base = 'https://flappylz.github.io/ai-portfolio/';
+  const base = 'https://fengliangze.pages.dev/';
   for (const path of [base,'../../','']) {
     assert.ok(header('apps', path).includes('href="' + path + '#/" aria-current="page">作品</a>'));
     assert.doesNotMatch(shell('', 'apps', path), /#\/(?:projects|apps)"|>案例<|>应用</);

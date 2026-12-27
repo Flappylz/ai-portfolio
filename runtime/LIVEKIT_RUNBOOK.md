@@ -117,7 +117,7 @@ LIVEKIT_AGENT_ID
 ## 6. 验收顺序
 
 \`\`\`bash
-curl -sS 'https://fengliangze-ai-voice-runtime-kv.760871196.workers.dev/api/health?probe=1'
+curl -sS 'https://fengliangze.pages.dev/voice-backup/api/health?probe=1'
 \`\`\`
 
 该探针只检查合成服务。两个场景都需要实际验证以下步骤。

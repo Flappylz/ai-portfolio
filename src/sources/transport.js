@@ -1,4 +1,4 @@
-export const sourceOrigin = import.meta.env?.DEV ? location.origin + '/listen-data' : 'https://ai-big-bang.760871196.workers.dev';
+export const sourceOrigin = globalThis.location?.origin || 'https://fengliangze.pages.dev';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

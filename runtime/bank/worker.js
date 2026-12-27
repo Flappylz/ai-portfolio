@@ -24,7 +24,7 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get('origin');
     if (new URL(request.url).pathname !== '/intent') return new Response(null, { status: 404 });
-    if (origin !== 'https://flappylz.github.io' && origin !== 'http://127.0.0.1:5173') return new Response(null, { status: 403 });
+    if (origin !== 'https://fengliangze.pages.dev' && origin !== 'https://flappylz.github.io' && origin !== 'http://127.0.0.1:5173') return new Response(null, { status: 403 });
     const headers = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',

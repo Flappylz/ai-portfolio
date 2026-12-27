@@ -1,4 +1,4 @@
-name: Build and deploy portfolio
+name: Maintain legacy portfolio links
 
 on:
   push:
@@ -37,13 +37,13 @@ jobs:
         run: npm run check && npm run companion:check
 
       - name: Build
-        run: npm run build
+        run: npm run build:legacy
 
       - name: Upload Pages artifact
         id: upload
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: dist
+          path: output/legacy
 
   deploy:
     needs: build

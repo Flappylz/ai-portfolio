@@ -292,7 +292,7 @@ test('暂停时手动跳至结尾保持暂停，点击播放可以从头重听',
 });
 
 test('独立站主导航回到作品集，只有播客在本站切换，跳到正文不会更改地址', async t => {
-  const location = { origin: 'https://example.org', hash: '#/course/03?view=transcript' };
+  const location = { origin: 'https://fengliangze.pages.dev', pathname: '/podcast/', hash: '#/course/03?view=transcript' };
   const win = control({ scrollTo() {}, history: { replaceState(state, title, hash) { location.hash = hash; } } });
   const main = { focused: 0, focus() { this.focused++; } };
   const skip = control();
@@ -314,7 +314,7 @@ test('独立站主导航回到作品集，只有播客在本站切换，跳到�
   } finally {
     loader.deregister();
   }
-  const base = 'https://flappylz.github.io/ai-portfolio/';
+  const base = 'https://fengliangze.pages.dev/';
   assert.doesNotMatch(app.innerHTML + host.innerHTML, /course|learning|课程|订阅课|学习进度/);
   assert.ok(app.innerHTML.includes('href="' + base + '#/" aria-current="page">作品</a>'));
   assert.doesNotMatch(app.innerHTML + host.innerHTML, /#\/(?:projects|apps)"|>案例<|>应用<|全部应用|全部案例/);
@@ -452,7 +452,7 @@ function playerPage(t, request, { prefix = '#', overview = {}, width = 1280 } = 
   const picker = { replaceChildren() { this.innerHTML = ''; }, querySelector: () => edition };
   const header = { '[data-player-body]': body, '.edition-picker': picker };
   const host = { querySelector: name => header[name] ??= node() };
-  const base = prefix === '#' ? 'https://flappylz.github.io/ai-portfolio/' : '';
+  const base = prefix === '#' ? 'https://fengliangze.pages.dev/' : '';
   const player = mountPlayer(host, { origin, prefix, base });
   t.after(() => player.destroy());
   return {
@@ -483,7 +483,7 @@ for (const prefix of ['#', '#/apps/ai-sources/']) {
     assert.equal(page.calls.mock.callCount(), 1);
     assert.equal(page.saved.get(stale), '78');
     assert.match(page.host.innerHTML, prefix === '#' ?
-      /href="https:\/\/flappylz.github.io\/ai-portfolio\/#\/projects\/ai-sources"/ : /href="#\/projects\/ai-sources"/);
+      /href="https:\/\/fengliangze\.pages\.dev\/#\/projects\/ai-sources"/ : /href="#\/projects\/ai-sources"/);
   });
 
   test(prefix + ' 切换往期、返回最新一期及再次打开往期时各自续听，结束后停留在本期', async t => {
