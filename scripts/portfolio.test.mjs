@@ -9,6 +9,7 @@ import { noteText, workbook } from '../src/builder/workbook.js';
 import { cover } from '../src/cover.js';
 import { appLauncher, directoryFallback } from '../src/portfolio.js';
 import { methods, questionCount } from '../src/data/method-index.js';
+import { bindStudy } from '../src/motion-study.js';
 import { notes } from '../src/data/method-notes.js';
 import { outcomes, scoreExample, compareDrafts, possession } from '../src/method-examples.js';
 import { projectsView, methodView, bindMethod } from '../src/reading.js';
@@ -574,6 +575,7 @@ test('方法页指向核验记录时，视频、账本和分段转写能直接�
     ['sources', 'coverage', 'ai-sources', 'coverage'],
     ['companion', 'quality', 'companion', 'interview'],
     ['companion', 'interrupt', 'companion', 'interrupt'],
+    ['companion', 'latency', 'companion', 'pickup'],
     ['football', 'consent', 'football', 'answers'],
     ['football', 'speech', 'football', 'pass'],
     ['bank', 'retry', 'bank', 'retry'],
@@ -629,4 +631,100 @@ test('目录和下一问的链接相同时，返回后恢复激活的那个控�
   assert.deepEqual(focused, ['next', 'index']);
   assert.deepEqual(positions, [1250, 1250]);
   assert.equal(history.state.preserved, 1);
+});
+
+test('一次实际回复的时间、嘴部更新和开合幅度可从公开原始记录复算', async () => {
+  const page = await readFile('evidence/companion/index.html', 'utf8');
+  const log = JSON.parse(await readFile('public/evidence/companion/reply-timing.json', 'utf8'));
+  const { timeMs: t, meshSamples: samples } = log;
+  assert.equal(log.sampleSize, 1);
+  assert.deepEqual(log.statusCodes, { session: 201, end: 200 });
+  assert.deepEqual(Object.values(t), Object.values(t).sort((a, b) => a - b));
+  assert.ok(page.includes('href="./reply-timing.json" download'));
+  for (const time of [t.sessionReady, t.firstThinking, t.firstVoiceSignal]) {
+    assert.ok(page.includes((time / 1000).toFixed(2) + ' 秒'));
+  }
+  const pairs = samples.slice(1).map((b, i) => [samples[i], b])
+    .filter(([[ms]]) => ms >= t.firstVoiceSignal && ms <= t.lastVoiceSignal);
+  const normalized = ([, gap, width]) => 100 * gap / width;
+  function stats(values, digits) {
+    values.sort((a, b) => a - b);
+    function quantile(q) {
+      const at = (values.length - 1) * q;
+      const i = Math.floor(at);
+      const number = values[i] + (values[Math.ceil(at)] - values[i]) * (at - i);
+      return +number.toFixed(digits);
+    }
+    return { count: values.length, median: quantile(.5), p95: quantile(.95), maximum: quantile(1) };
+  }
+  const intervals = stats(pairs.map(([[a], [b]]) => b - a), 1);
+  const motion = stats(pairs.map(([a, b]) => Math.abs(normalized(a) - normalized(b))), 3);
+  assert.deepEqual(intervals, log.meshIntervalMs);
+  assert.deepEqual(motion, log.gapChangePer100);
+  assert.equal(intervals.count, 1213);
+  assert.equal(intervals.p95, 9.4);
+  assert.equal(intervals.maximum, 542.2);
+  assert.equal(motion.p95, 1.006);
+});
+
+test('逐帧对照在冷启动、连续选字、播放和错误恢复时只画最后选定的同一帧', () => {
+  const draws = [], output = {};
+  const ctx = { drawImage(_, ...crop) { draws.push(crop); }, clearRect() { draws.length = 0; } };
+  const makeButton = dataset => Object.assign(new EventTarget(), { dataset });
+  const marks = [0, 1].map(i => makeButton({ word: String(i) }));
+  const steps = [-1, 1].map(i => makeButton({ step: String(i) }));
+  let loadCount = 0, selection = 0, scrollCount = 0;
+  const panel = Object.assign(new EventTarget(), {
+    open: true,
+    querySelector: name => name === 'output' ? output : { getContext: () => ctx },
+    querySelectorAll: name => name === '[data-word]' ? marks : steps,
+    scrollIntoView({ block }) { assert.equal(block, 'nearest'); scrollCount++; },
+  });
+  const film = Object.assign(new EventTarget(), {
+    readyState: 0, preload: 'none', pause() { this.paused = true; },
+    load() { loadCount++; this.error = null; this.readyState = 0; },
+  });
+  const notify = (node, event = 'click') => node.dispatchEvent(new Event(event));
+  bindStudy(panel, film, () => selection, i => { selection = i; });
+  notify(panel, 'toggle');
+  assert.ok(film.paused);
+  assert.equal(loadCount, 1);
+  assert.equal(scrollCount, 1);
+  assert.equal(selection, 1);
+  film.readyState = 1;
+  notify(film, 'loadedmetadata');
+  assert.equal(Math.floor(film.currentTime * 60), 326);
+  notify(marks[1]);
+  notify(steps[1]);
+  const requested = film.currentTime;
+  assert.equal(Math.floor(requested * 60), 495);
+  film.currentTime = 326 / 60;
+  film.readyState = 3;
+  notify(film, 'seeked');
+  assert.equal(draws.length, 0);
+  film.currentTime = requested;
+  notify(film, 'seeked');
+  notify(film, 'canplay');
+  assert.equal(output.textContent, '8.250 秒');
+  assert.deepEqual(draws, [[173, 405, 240, 136, 0, 0, 240, 136], [749, 405, 240, 136, 248, 0, 240, 136]]);
+  notify(steps[0]);
+  notify(film, 'seeked');
+  assert.equal(output.textContent, '8.233 秒');
+  notify(film, 'play');
+  assert.equal(panel.open, false);
+  notify(panel, 'toggle');
+  panel.open = true;
+  notify(panel, 'toggle');
+  assert.equal(Math.floor(film.currentTime * 60), 494);
+  film.error = new Error('offline');
+  notify(film, 'error');
+  assert.equal(draws.length, 0);
+  assert.equal(output.textContent, '请重新定位');
+  notify(marks[0]);
+  assert.equal(loadCount, 2);
+  film.readyState = 2;
+  notify(film, 'loadedmetadata');
+  notify(film, 'loadeddata');
+  assert.equal(output.textContent, '5.433 秒');
+  assert.equal(draws.length, 2);
 });

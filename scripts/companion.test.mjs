@@ -26,7 +26,7 @@ test('公开页面与说明使用相同的五个动作和会话限制', () => {
 test('通话状态与两个操作可区分，开麦和打字共用隐私说明', () => {
   const html = companionView(companionProject);
   assert.match(html, /role="status" data-xm-status>麦克风已关闭</);
-  assert.match(html, /data-xm-end hidden>.*结束通话<\/button>/);
+  assert.match(html, /data-xm-end hidden>.*<span data-xm-end-label>结束通话<\/span><\/button>/);
   assert.match(html, /data-xm-stop hidden>打断小关<\/button>/);
   assert.match(html, /id="xm-mic-hint">关麦只关闭你的声音。.*打断小关/);
   for (const [, message] of starters) assert.ok(html.includes(message));

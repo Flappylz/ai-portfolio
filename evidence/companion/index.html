@@ -44,6 +44,22 @@
                 <a class="text-link" href="./motion-timing.json" download>下载口型间隔和开合记录（JSON） ↓</a>
               </div>
             </section>
+            <section id="pickup" aria-labelledby="pickup-heading">
+              <h2 id="pickup-heading">第一次回复，19 秒花在哪儿了？</h2>
+              <p>12 月 27 日，我在语音服务休眠后点了「陪我练面试」。这次用文字发起通话，麦克风关闭，浏览器在静音输出前检测语音信号。下列时刻都从点击开始算。</p>
+              <dl class="record-stats">
+                <div><dt>会话创建成功</dt><dd>0.73 秒</dd></div>
+                <div><dt>页面显示正在思考</dt><dd>16.79 秒</dd></div>
+                <div><dt>首次测到语音信号</dt><dd>19.18 秒</dd></div>
+              </dl>
+              <p>最长的等待出现在创建会话之后、开始思考之前，约 16 秒。这里包含加入房间和等待语音助手就绪，还需要分别计时。进入思考后，又过了约 2.4 秒才收到声音。</p>
+              <p class="record-caption">这次回复约 11.2 秒，页面显示整脸每秒 44 至 45 帧。语音期间记录到 1,213 个嘴部更新间隔，其中 95% 不超过 9.4 毫秒。最长一次约 542 毫秒，前后嘴唇都接近闭合。口型静止时可能暂停更新，缺少同期逐帧音量，无法判断这次间隔是否异常。</p>
+              <p class="record-caption">只测了一次，每隔约 44 毫秒检查状态和音频，未测扬声器延迟。这次结果不能代表平时的接通速度。</p>
+              <div class="case-card-actions">
+                <a class="text-link" href="./reply-timing.json" download>下载本次计时和口型记录（JSON） ↓</a>
+                <a class="text-link" href="../../#/method?topic=companion&amp;q=latency">怎么测首次接通和后续回复 →</a>
+              </div>
+            </section>
             <section class="record-film" id="interview" aria-labelledby="interview-heading">
               <h2 id="interview-heading">调整前的 27 秒面试陪练实录</h2>
               <video width="768" height="1024" controls playsinline preload="none" poster="../../assets/xiaoguan/poster.webp?v=hd1" src="./interview.mp4" aria-label="合成麦克风向小关请求一场产品经理面试练习">

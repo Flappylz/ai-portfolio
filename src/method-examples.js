@@ -1,4 +1,5 @@
 import { submitTextTurn, startTextDemo } from './text-demo.js';
+import { bindStudy, studyView } from './motion-study.js';
 import { textAction } from './football/actions.js';
 import { plays } from './football/scenes.js';
 import { rounds } from '../runtime/agent/football-rounds.mjs';
@@ -135,7 +136,7 @@ export function exampleView(kind) {
       aria-label="12 秒口型对照，左侧调整前、右侧调整后，同段音频离线重绘"
       width="1152" height="720" poster="${asset('evidence/companion/motion.jpg')}" src="${asset('evidence/companion/motion.mp4')}">
       <track default kind="captions" srclang="zh-CN" label="简体中文" src="${asset('evidence/companion/motion.zh.vtt')}">
-    </video>` : ''}
+    </video>${studyView}` : ''}
     <p aria-live="polite" aria-atomic="true">${result(describeExample(kind, 0))}</p>
   </section>`;
 }
@@ -178,10 +179,14 @@ export function bindExample(host) {
   const fieldView = example.querySelector('[data-action-view]');
   let ledger, selected = 0;
   const update = () => { live.innerHTML = result(describeExample(kind, selected, ledger)); };
-  options.forEach((option, i) => option.addEventListener('click', () => {
-    selected = i;
-    options.forEach(button => button.setAttribute('aria-pressed', String(button === option)));
+  function choose(index) {
+    selected = index;
+    options.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     update();
+  }
+  if (film) bindStudy(example.querySelector('.motion-study'), film, () => selected, choose);
+  options.forEach((option, i) => option.addEventListener('click', () => {
+    choose(i);
     if (fieldView) {
       showPossession(fieldView, examples.scene.options[i][0], live);
       keepInView(fieldView);

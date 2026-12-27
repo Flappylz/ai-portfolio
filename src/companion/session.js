@@ -108,6 +108,7 @@ export class CompanionSession {
     try {
       const opening = room.connect(session.serverUrl, session.token).then(() => {
         if (this.closed) void room.disconnect();
+        else this.inRoom = true;
       });
       const [, agent] = await Promise.all([opening, joined]);
       clearTimeout(this.deadline);

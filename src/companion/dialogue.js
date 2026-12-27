@@ -17,6 +17,8 @@ const errors = {
   BUSY: '刚才那句话还没发出去，稍等一下再发。',
   PROFILE_MISMATCH: '没有接通小关，已结束这次连接。请重试。',
   CONNECT_TIMEOUT: '小关这次没接上，请重新连接。',
+  NO_ROOM: '通话没接通，消息还没发出。请重新发送。',
+  TURN_REJECTED: '小关没有收到这条消息，请重新发送。',
   MODEL_CONFIRMATION_FAILED: '这个模型暂时没接通，请换个模型或重试。',
   CONNECTION_ENDED: '连接中断了。重新发消息或开麦，就能开始新对话。',
   REPLY_UNAVAILABLE: '小关暂时答不上来。请稍后再试，或换个模型。',
@@ -42,10 +44,10 @@ export function bindCompanionEvents(stage) {
   const send = $('form').querySelector('button');
   const poseButtons = [...stage.querySelectorAll('button[data-pose]')];
   const pauseIcon = $('motion').innerHTML;
-  const base = import.meta.env.VITE_VOICE_RUNTIME_URL || window.__VOICE_RUNTIME_URL;
+  const base = import.meta.env?.VITE_VOICE_RUNTIME_URL || window.__VOICE_RUNTIME_URL;
   const prepare = () => prepareCompanion(base, signal).catch(() => '');
   let runtime = prepare();
-  let call, audio, model, timer, waitHint, connectedAt, phase, remote, pendingInput;
+  let call, audio, model, timer, waitingSince, connectedAt, phase, remote, pendingInput;
   let micRequest, hasMic = false, sending = false, stopped = false;
 
   function notice(message = '') {
@@ -120,8 +122,9 @@ export function bindCompanionEvents(stage) {
     stage.toggleAttribute('data-opening-mic', openingMic);
     $('status').textContent = openingMic ? '正在打开麦克风…'
       : next === 'listening' && hasMic ? '开麦中' : states[next];
-    $('time').hidden = !connectedAt;
+    $('time').hidden = !call;
     $('end').hidden = !call && !micRequest;
+    $('end-label').textContent = !connectedAt ? '取消' : '结束通话';
     $('stop').hidden = !call || !['speaking', 'thinking'].includes(next);
     $('model').disabled = Boolean(call || micRequest);
     send.disabled = !input.value.trim() || sending || Boolean(micRequest);
@@ -216,12 +219,43 @@ export function bindCompanionEvents(stage) {
     if (type === 'ended') end();
   }
 
+  // On compact phones the message list sits below the composer. Reveal the
+  // first pending line without scrolling the call controls off the top.
+  const phone = matchMedia('(max-width: 567px)');
+  function reveal(target) {
+    if (!phone.matches) return;
+    const bottom = target.getBoundingClientRect().bottom;
+    const offset = bottom - innerHeight + 8;
+    if (offset > 0 && offset <= $('status').getBoundingClientRect().top) {
+      window.scrollBy({ top: offset, behavior: 'instant' });
+    }
+  }
+
+  // The first turn can spend several seconds waiting for a room. Show it
+  // locally at once, but do not mark it as sent until the RPC is accepted.
+  function restoreInput() {
+    if (!pendingInput) return;
+    const { node, text, submitted } = pendingInput;
+    pendingInput = null;
+    if (!input.value.trim()) input.value = text;
+    if (submitted || input.value.trim() !== text) {
+      node.firstElementChild.textContent = submitted ? '你 · 送达未确认' : '你 · 未发送';
+    } else {
+      node.remove();
+      if (!log.childElementCount) {
+        log.hidden = true;
+        $('start').hidden = false;
+      }
+    }
+  }
+
   function end(message = '') {
     const previous = call;
+    const waiting = !connectedAt;
     micRequest?.track?.stop();
-    call = micRequest = connectedAt = pendingInput = null;
+    restoreInput();
+    call = micRequest = connectedAt = null;
     clearInterval(timer);
-    clearTimeout(waitHint);
     audio?.close();
     audio = null;
     previous?.close();
@@ -231,11 +265,19 @@ export function bindCompanionEvents(stage) {
     $('active').textContent = '';
     captions.clear();
     notice(message);
-    refresh('ended');
+    refresh(waiting ? 'idle' : 'ended');
   }
 
   function clock() {
-    const elapsed = Math.floor((performance.now() - connectedAt) / 1000);
+    if (!call) return;
+    const elapsed = Math.floor((performance.now() - (connectedAt || waitingSince)) / 1000);
+    if (!connectedAt) {
+      $('time').textContent = elapsed ? '已等 ' + elapsed + ' 秒' : '';
+      if (call.inRoom && phase === 'connecting' && $('status').textContent === states.connecting) {
+        $('status').textContent = '等小关接听…';
+      }
+      return;
+    }
     if (elapsed >= companionLimit) return end('3 分钟到了。再发一条消息就能开始新对话。');
     $('time').textContent = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   }
@@ -260,10 +302,10 @@ export function bindCompanionEvents(stage) {
       onDisconnect: code => { if (call === session) end(errors[code]); },
     });
     call = session;
+    waitingSince = performance.now();
     refresh('connecting');
-    waitHint = setTimeout(() => {
-      if (call === session && phase === 'connecting') $('status').textContent = '正在等小关接听…';
-    }, 5400);
+    clock();
+    timer = setInterval(clock, 1000);
     return session;
   }
 
@@ -271,9 +313,7 @@ export function bindCompanionEvents(stage) {
     await session.connect();
     if (session !== call) return false;
     if (!connectedAt) {
-      clearTimeout(waitHint);
       connectedAt = performance.now();
-      timer = setInterval(clock, 1000);
       clock();
       refresh('listening');
     }
@@ -298,21 +338,28 @@ export function bindCompanionEvents(stage) {
       if (action && !portrait.paused) void portrait.gesture(action);
       if (phase === 'speaking' || remote) stopReply();
       captions.clear();
+      const node = line('user', text, null, connectedAt ? '你 · 发送中' : '你 · 接通后发送');
+      pendingInput = { node, text, submitted: false };
+      if (input.value.trim() === text) input.value = '';
       refresh();
+      if (!connectedAt) reveal(log);
       if (!await connect(session)) return;
-      pendingInput = line('user', text);
+      pendingInput.submitted = true;
+      node.firstElementChild.textContent = '你 · 发送中';
       stopped = false;
       refresh('thinking');
       await session.command('text', text);
       if (call !== session) return;
-      if (input.value.trim() === text) input.value = '';
+      node.firstElementChild.textContent = '你';
       pendingInput = null;
     } catch (error) {
       if (session && call !== session) return;
-      pendingInput?.remove();
-      pendingInput = null;
+      if (pendingInput && ['LIMIT', 'BUSY', 'TURN_REJECTED', 'NO_ROOM'].includes(error.message)) pendingInput.submitted = false;
+      restoreInput();
       if (!input.value.trim()) input.value = text;
       failed(error);
+      if (document.activeElement === document.body && document.hasFocus()) input.focus({ preventScroll: true });
+      if (document.activeElement === input || document.activeElement === document.body) reveal($('form'));
     } finally {
       if (!session || call === session) {
         sending = false;
@@ -364,7 +411,11 @@ export function bindCompanionEvents(stage) {
       }
     }
   };
-  $('end').onclick = () => { end(); mic.focus({ preventScroll: true }); };
+  $('end').onclick = () => {
+    end();
+    const target = input.value.trim() ? input : mic;
+    target.focus({ preventScroll: true });
+  };
   $('play').onclick = () => audio?.resume();
   $('stop').onclick = () => {
     const active = call;

@@ -238,3 +238,23 @@
 .xm-recovery:not(:has(> :not([hidden]))) { display: none; }
 .xm-recovery [data-xm-video-error] { margin: 8px 0; }
 .xm-recovery [data-xm-reload] { min-height: 44px; font-size: 14px; }
+
+/* On short phones keep both ways to start the conversation visible.
+   The home and résumé links retain their icons, names and tap targets. */
+@media (min-width: 310px) and (max-width: 567px) and (max-height: 638px) {
+  .companion-route .portfolio-header {
+    width: calc(100% - 16px);
+    min-height: 45px; grid-template-columns: 44px 1fr 44px;
+    grid-template-rows: 44px; column-gap: 3px;
+  }
+  .companion-route .portfolio-header :is(.brand, .resume-download) {
+    justify-content: center; width: 44px; min-width: 44px;
+  }
+  .companion-route .portfolio-header :is(.brand strong, .brand-role, .resume-download span) { display: none; }
+  .companion-route .portfolio-header .resume-download .icon { width: 19px; height: 19px; }
+  .companion-route .portfolio-header .site-nav { grid-area: 1 / 2; }
+  .companion-route .portfolio-header .site-nav a { min-width: 44px; font-size: 14px; }
+  .companion-stage .xm-heading { margin-bottom: 4px; }
+  .companion-stage .xm-conversation { margin-top: 2px; }
+  .companion-stage .companion-input-row { margin-top: 4px; }
+}

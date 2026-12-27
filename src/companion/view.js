@@ -46,7 +46,7 @@ export function companionView(project, flow) {
         <div class="xm-top">
           <p role="status" data-xm-status>麦克风已关闭</p>
           <time data-xm-time hidden></time>
-          <button data-xm-end hidden>${icon('call', 16)} 结束通话</button>
+          <button data-xm-end hidden>${icon('call', 16)}<span data-xm-end-label>结束通话</span></button>
         </div>
         <div class="xm-center">
           <div data-xm-start>
