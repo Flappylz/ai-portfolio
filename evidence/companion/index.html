@@ -44,6 +44,17 @@
                 <a class="text-link" href="./motion-timing.json" download>下载口型间隔和开合记录（JSON） ↓</a>
               </div>
             </section>
+            <section id="recovery" aria-labelledby="recovery-heading">
+              <h2 id="recovery-heading">画面卡了一下，嘴唇会突然跳开吗？</h2>
+              <p>嘴唇能独立刷新后，我又试着让画面每隔七次更新停约 50 毫秒，声音照常播放。恢复时直接跳到当前口型，可能会错过中间一次短促的闭唇。我改成从最近 34 毫秒的声音里找回中间的动作，算出下一帧嘴唇该到哪里。</p>
+              <p>在前台浏览器里，两版各播放两遍同一段录音。把嘴宽统一为 100 像素，比较卡顿前后唇缝高度的变化。调整前取到 126 次，平均变化 2.04 像素。调整后取到 125 次，平均变化 1.87 像素。两版的第 95 百分位都约为 5.37 像素。</p>
+              <p class="record-caption">这次平均跳动小了些，较大的跳动依然存在。取消人为卡顿后，新版两种播放方式的整脸帧率分别为每秒 44.91 帧和 44.39 帧。这里测的是同一台电脑上画面的更新，手持设备的发热、掉帧和人眼感受还要另测。</p>
+              <p class="record-caption">记录还保留了首批测试。那次页面没有收到浏览器的动画帧回调，画面由工作线程继续更新，结果单独列出。</p>
+              <div class="case-card-actions">
+                <a class="text-link" href="./recovery-timing.json" download>下载两批卡顿测试的记录（JSON） ↓</a>
+                <a class="text-link" href="../../#/projects/companion?view=architecture&amp;flow=motion">查看声音怎样带动画面 →</a>
+              </div>
+            </section>
             <section id="pickup" aria-labelledby="pickup-heading">
               <h2 id="pickup-heading">第一次回复，19 秒花在哪儿了？</h2>
               <p>12 月 27 日，我在语音服务休眠后点了「陪我练面试」。这次用文字发起通话，麦克风关闭，浏览器在静音输出前检测语音信号。下列时刻都从点击开始算。</p>

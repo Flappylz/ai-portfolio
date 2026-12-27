@@ -135,10 +135,14 @@ export class SpeechMotion {
     // A 30/45 Hz display can miss a whole 20 ms model hop. Recover
     // intermediate targets from the existing audio timeline. Never run
     // the network a second time, replay a paused turn or look ahead.
-    if (pose?.energy > 0 && duration > .019 && duration < .046) {
-      const steps = Math.min(5, Math.ceil(duration / .009));
+    // Two missed ticks at 60 Hz leave about 50 ms to bridge. lipMixer
+    // advances the jaw by at most 34 ms, so take only the most recent
+    // 34 ms. Longer suspensions resume at the current pose.
+    if (pose?.energy > 0 && duration > .019 && duration < .055) {
+      const span = Math.min(duration, .034);
+      const steps = Math.ceil(span / .009);
       pose.history = [];
-      for (let i = 1; i < steps; i++) pose.history.push(this.poseAt(start + duration * i / steps));
+      for (let i = 1; i < steps; i++) pose.history.push(this.poseAt(time - span * (1 - i / steps)));
     }
     return pose;
   }

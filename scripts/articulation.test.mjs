@@ -298,3 +298,26 @@ test('低刷新从现有 20 毫秒轨迹中找回短音节，长停顿、打断�
   motion.frames = frames;
   assert.equal(motion.sample(.14).history, undefined);
 });
+
+test('显示端短暂漏帧时只恢复最近 34 毫秒的发音姿态，不带回更早的闭唇', async () => {
+  const motion = new SpeechMotion(await parameters());
+  const vowel = { open: .62, round: 0, wide: .1, energy: .8 };
+  // A missed 60 Hz frame can be followed by another missed callback.
+  // Probe in audio time. The original 10 ms peak should never be replayed.
+  const frames = Array.from({ length: 14 }, (_, i) =>
+    ({ ...vowel, time: i * .01, touch: i === 1 || i === 4 ? 1 : 0 }));
+  motion.frames = frames;
+  motion.sample(0);
+  const caught = motion.sample(.05);
+  assert.equal(caught.history.length, 3);
+  assert.ok((caught.history[0].touch ?? 0) < .01);
+  assert.ok(caught.history[2].touch > .8);
+  for (const [i, at] of [.0245, .033, .0415].entries()) {
+    const point = motion.poseAt(at);
+    assert.ok(Math.abs((point.touch ?? 0) - (caught.history[i].touch ?? 0)) < .0001);
+  }
+  assert.equal(motion.sample(.11).history, undefined);
+  motion.reset();
+  motion.frames = frames;
+  assert.equal(motion.sample(.12).history, undefined);
+});

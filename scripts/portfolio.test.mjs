@@ -576,6 +576,7 @@ test('方法页指向核验记录时，视频、账本和分段转写能直接�
     ['companion', 'quality', 'companion', 'interview'],
     ['companion', 'interrupt', 'companion', 'interrupt'],
     ['companion', 'latency', 'companion', 'pickup'],
+    ['companion', 'device', 'companion', 'recovery'],
     ['football', 'consent', 'football', 'answers'],
     ['football', 'speech', 'football', 'pass'],
     ['bank', 'retry', 'bank', 'retry'],
@@ -633,6 +634,17 @@ test('目录和下一问的链接相同时，返回后恢复激活的那个控�
   assert.equal(history.state.preserved, 1);
 });
 
+function motionStats(values, digits) {
+  values.sort((a, b) => a - b);
+  function quantile(q) {
+    const at = (values.length - 1) * q;
+    const i = Math.floor(at);
+    const number = values[i] + (values[Math.ceil(at)] - values[i]) * (at - i);
+    return +number.toFixed(digits);
+  }
+  return { count: values.length, median: quantile(.5), p95: quantile(.95), maximum: quantile(1) };
+}
+
 test('一次实际回复的时间、嘴部更新和开合幅度可从公开原始记录复算', async () => {
   const page = await readFile('evidence/companion/index.html', 'utf8');
   const log = JSON.parse(await readFile('public/evidence/companion/reply-timing.json', 'utf8'));
@@ -647,18 +659,8 @@ test('一次实际回复的时间、嘴部更新和开合幅度可从公开原�
   const pairs = samples.slice(1).map((b, i) => [samples[i], b])
     .filter(([[ms]]) => ms >= t.firstVoiceSignal && ms <= t.lastVoiceSignal);
   const normalized = ([, gap, width]) => 100 * gap / width;
-  function stats(values, digits) {
-    values.sort((a, b) => a - b);
-    function quantile(q) {
-      const at = (values.length - 1) * q;
-      const i = Math.floor(at);
-      const number = values[i] + (values[Math.ceil(at)] - values[i]) * (at - i);
-      return +number.toFixed(digits);
-    }
-    return { count: values.length, median: quantile(.5), p95: quantile(.95), maximum: quantile(1) };
-  }
-  const intervals = stats(pairs.map(([[a], [b]]) => b - a), 1);
-  const motion = stats(pairs.map(([a, b]) => Math.abs(normalized(a) - normalized(b))), 3);
+  const intervals = motionStats(pairs.map(([[a], [b]]) => b - a), 1);
+  const motion = motionStats(pairs.map(([a, b]) => Math.abs(normalized(a) - normalized(b))), 3);
   assert.deepEqual(intervals, log.meshIntervalMs);
   assert.deepEqual(motion, log.gapChangePer100);
   assert.equal(intervals.count, 1213);
@@ -727,4 +729,32 @@ test('逐帧对照在冷启动、连续选字、播放和错误恢复时只画�
   notify(film, 'loadeddata');
   assert.equal(output.textContent, '5.433 秒');
   assert.equal(draws.length, 2);
+});
+
+test('卡顿恢复实验独立核算两批数据，既看均值也保留大幅跳动', async () => {
+  const { batches } = JSON.parse(await readFile('public/evidence/companion/recovery-timing.json', 'utf8'));
+  assert.equal(batches.length, 2);
+  for (const [index, { runs, results }] of batches.entries()) {
+    assert.deepEqual(runs.map(r => r.stress ? r.change : r.player),
+      ['before', 'after', 'after', 'before', 'webcodecs', 'native']);
+    assert.ok(runs.every(r => index ? r.refreshCallbacks > 0 : !r.refreshCallbacks));
+    for (const variant of ['before', 'after']) {
+      const speech = runs.filter(r => r.stress && r.change === variant).flatMap(r => r.activePairs);
+      const restart = speech.filter(([ms]) => ms >= 46 && ms < 55);
+      assert.equal(restart.filter(([, , count]) => count).length, results[variant].withHistory);
+      for (const [group, pairs] of Object.entries({ speech, restart })) {
+        const values = pairs.map(([, jump]) => jump);
+        const { maximum: max, ...metrics } = motionStats(values, 3);
+        const mean = +(values.reduce((a, b) => a + b) / values.length).toFixed(3);
+        assert.deepEqual({ ...metrics, max, mean }, results[variant][group], variant + ' ' + group);
+      }
+    }
+  }
+  const { before, after } = batches[1].results;
+  assert.deepEqual([before.restart.count, after.restart.count], [126, 125]);
+  assert.deepEqual([before, after].map(x => x.restart.mean.toFixed(2)), ['2.04', '1.87']);
+  assert.deepEqual([before, after].map(x => x.restart.p95.toFixed(2)), ['5.37', '5.37']);
+  const html = await readFile('evidence/companion/index.html', 'utf8');
+  assert.match(html, /href="\.\/recovery-timing.json" download/);
+  assert.match(html, /2\.04 像素.*1\.87 像素.*5\.37 像素/);
 });
