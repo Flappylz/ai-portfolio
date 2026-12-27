@@ -14,7 +14,7 @@ import { appLauncher, directoryFallback, portraitSources } from './portfolio.js'
 import { shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { coachTts, createCoachReader } from './coach-audio.js';
 import { newVoiceSettings } from './voice-defaults.js';
-import { eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
+import { captureCoachInput, eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
 import { voiceDetails } from './voice-details.js';
 import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
@@ -43,7 +43,8 @@ const demoPreferences = {
   language: 'zh', voiceId: voiceScenarios.find(item => item.id === state.voiceScenario).defaultVoiceId, fastModel: astra, slowModel: astra,
   asrModel: speechModel, ttsModel: coachTts,
   voiceConfig: {
-    ...newVoiceSettings, ttsLanguage: 'zh', groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
+    ...newVoiceSettings, asrKeyterms: '回防,反抢,队友,射门,传球,无人盯防,回传,护球,上抢,突破,压上',
+    ttsLanguage: 'zh', groundedFastPath: true, volume: 1, speed: 1, stability: .5, similarity: .75, style: 0,
     tone: 'neutral', emotion: 'neutral', noiseReduction: true,
     outputFormat: 'pcm_22050', chunkSchedule: '50,120,160,290'
   }
@@ -174,6 +175,7 @@ function resetDemoCall() {
   state.voiceTraceWriteQueue = Promise.resolve();
   state.voiceStep = 0;
   state.coachRound = 0;
+  state.coachInput = null;
   state.voicePartial = '';
   state.voiceTtsPartial = '';
   state.voiceTtsText = '';
@@ -811,7 +813,10 @@ function applyRuntimeEvent(event, source = 'runtime') {
       state.voiceQualityPath = '准备回复时同步核验';
     }
     state.voiceStep = nextVoiceStep(state.voiceScenario, state.voiceStep, event);
-    if (state.voiceScenario === 'football') state.coachRound = nextCoachRound(state.coachRound, event);
+    if (state.voiceScenario === 'football') {
+      captureCoachInput(state, event);
+      state.coachRound = nextCoachRound(state.coachRound, event);
+    }
     if (event.type === 'knowledge_hit') {
       if (Number.isFinite(event.latencyMs)) state.voiceLatency.kb = event.latencyMs;
       if (event.source === 'grounded_fast_path') state.voiceQualityPath = '按已有规则回答';

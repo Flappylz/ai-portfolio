@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { groundedReply, isChineseLeadIn } from './grounded-replies.mjs';
-import { rounds } from './football-rounds.mjs';
+import { footballAction, footballSpeech, rounds } from './football-rounds.mjs';
 
 const reply = (scenario, ...turns) => groundedReply({ scenario, language: 'zh', turns });
 
@@ -141,4 +141,33 @@ test('教练能区分接球人的位置、盯防描述和球员自己的动作',
   assert.match(reply('football', ...history, '传给后面的队友').text, /回传给了队友。第四题/);
   assert.match(reply('football', ...history, '两个人上抢，我选择先护球').text, /护住球.*第四题/);
   assert.match(reply('football', ...history, '先护球', '拖时间', '再来一脚').text, /3 次选择主动出击/);
+});
+
+test('教练用一次发言的完整转写，传球和护球各记一个回合', () => {
+  const turns = ['没问题。', '我选择稳住防线,', '我把球传给右 无人盯防的队友,', '两名后卫同时上抢, 我会先呼求。', '我选择主动进攻。', '我会寻找队友配合,'];
+  const decisions = turns.map((_, i) => reply('football', ...turns.slice(0, i + 1)));
+  assert.deepEqual(decisions.map(x => x.id), ['football.consent', 'football.round_1', 'football.round_2',
+    'football.round_3', 'football.round_4', 'football.result']);
+  assert.match(decisions[2].text, /^你把球传给了队友。第三题/);
+  assert.match(decisions[3].text, /^你护住球，等对手先动。第四题/);
+  assert.match(decisions[5].text, /2 次选择和队友配合.*团队协作型/);
+});
+
+test('语音纠错只在对应回合和动作范围内生效，描述、否定和反问不投票', () => {
+  for (const side of ['左', '右']) {
+    const words = '我把球传给' + side + ' 无人盯防的队友';
+    assert.equal(footballSpeech(words, 1), '我把球传给' + side + '侧无人盯防的队友');
+    assert.equal(footballAction(words, 1, false).action, undefined);
+    assert.equal(footballAction('不传给' + side + ' 无人盯防的队友，我自己射', 1, true).action, '我自己射');
+    for (const phrase of ['我把球传给' + side, '无人盯防的队友', words + '吗？', '不传给' + side + ' 无人盯防的队友']) {
+      assert.equal(footballAction(phrase, 1, true).action, undefined, phrase);
+    }
+  }
+  assert.equal(footballAction('我会先呼求。', 2, true).action, '我会先护球');
+  assert.equal(footballAction('我会先呼求。', 2, false).action, undefined);
+  assert.equal(footballAction('我会先呼求。', 1, true).action, undefined);
+  for (const phrase of ['我会先呼求帮助', '听见有人呼求。', '不知道', '不打算呼求', '呼求是什么意思', '我会先呼求吗？']) {
+    assert.equal(footballSpeech(phrase, 2), phrase);
+    assert.equal(footballAction(phrase, 2, true).action, undefined, phrase);
+  }
 });

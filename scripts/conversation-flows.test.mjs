@@ -4,7 +4,7 @@ import { groundedReply } from '../runtime/agent/grounded-replies.mjs';
 import { voiceDetails } from '../src/voice-details.js';
 import { voiceScenarios } from '../src/data/projects.js';
 import { nextVoiceStep } from '../src/voice-progress.js';
-import { footballCallLabels, footballCaptionLines } from '../src/session-labels.js';
+import { captureCoachInput, footballCallLabels, footballCaptionLines } from '../src/session-labels.js';
 import { reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from '../src/text-demo.js';
 import { bindPitch } from '../src/football/controls.js';
 const football = (...inputs) => inputs.reduce((state, input) => submitTextTurn('football', state, input), startTextDemo('football'));
@@ -481,4 +481,27 @@ test('五个镜头的 108 种选项顺序在按键、语音动作、口述序号
   }
   run(startTextDemo('football'), ['没有问题。'], ['好。'], 1);
   assert.equal(count, 108);
+});
+
+test('语音字幕拼接同一发言的片段，追问后原回合的回答不残留', () => {
+  const state = { coachRound: 2, voiceConversation: [], voiceSubtitleVisible: true };
+  const final = transcript => captureCoachInput(state, { type: 'final_transcript', transcript, role: 'user' });
+  const words = () => footballCaptionLines(state)[0]?.text;
+  final('我把球传给右');
+  state.voicePartial = '无人盯防';
+  assert.equal(words(), '我把球传给右无人盯防');
+  state.voicePartial = '';
+  captureCoachInput(state, { type: 'tts_text', interrupted: true });
+  final('无人盯防的队友,');
+  assert.equal(words(), '我把球传给右侧无人盯防的队友,');
+  captureCoachInput(state, { type: 'knowledge_hit', code: 'football.round_2' });
+  state.coachRound = 3;
+  assert.equal(words(), '我把球传给右侧无人盯防的队友,');
+  final('两名后卫同时上抢,');
+  captureCoachInput(state, { type: 'knowledge_hit', code: 'football.retry_3' });
+  final('我会');
+  final('我会先呼求。');
+  assert.equal(words(), '我会先护球。');
+  state.voiceSubtitleVisible = false;
+  assert.deepEqual(footballCaptionLines(state), []);
 });

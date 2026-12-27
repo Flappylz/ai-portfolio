@@ -119,8 +119,24 @@ function firstMove(text) {
   }
 }
 
+// A committed turn can contain several final ASR fragments. Join only
+// fragments of that turn, never a previous reply or a rejected action.
+export function footballSpeech(input, round) {
+  let text = input.replace(/([\u3400-\u9fff，。、,])\s+(?=[\u3400-\u9fff])/gu, '$1').trim();
+  if (round === 1) {
+    // A split at “右 / 无人盯防” can lose 侧. Require BOTH the
+    // passing verb and a receiver so a description alone never votes.
+    text = text.replace(/(给[左右])[,，、]?(?=(?:无人|没(?:有)?人)(?:盯防?|防守|看防)的?(?:队友|队员))/g, '$1侧');
+  } else if (round === 2) {
+    // “呼求” is a homophone of 护球. Restrict the repair to the
+    // short press answer. “呼求帮助” and quoted speech are not moves.
+    text = text.replace(/(^|[，,。！!、]|上抢)((?:我(?:会|想|要|选择|决定|打算)?|就|先|还是|直接)*)呼求(?=[吧啊]?[，,。.!！]*$)/u, '$1$2护球');
+  }
+  return text;
+}
+
 export function footballAction(input, round, spoken = false) {
-  const compact = input.normalize('NFKC').replace(/\s+/g, '');
+  const compact = (spoken ? footballSpeech(input, round) : input).normalize('NFKC').replace(/\s+/g, '');
   // Only repair known recognition errors in speech, never in typed evidence.
   let text = compact;
   if (spoken) {

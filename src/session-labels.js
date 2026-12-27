@@ -1,3 +1,5 @@
+import { footballSpeech } from '../runtime/agent/football-rounds.mjs';
+
 // Transport, microphone permission and conversational state can change independently.
 export function voiceSessionLabels({ runtimeMode, voiceCallStatus, voiceApiState,
   voiceLocalTrack, voiceMuted }, direction) {
@@ -67,9 +69,31 @@ export function footballCallLabels(state, { probing, progress, active, ready }) 
   };
 }
 
+// Each final_transcript is a segment, not necessarily a whole answer.
+// A coach response closes the turn even when it asks about the same play.
+export function captureCoachInput(state, event) {
+  if (event.type === 'final_transcript' && (!event.role || event.role === 'user')) {
+    const part = (event.transcript || event.text || '').trim();
+    if (!part) return;
+    const previous = state.coachInput;
+    const pending = previous && !previous.closed;
+    const round = pending ? previous.round : (state.coachRound || 0) - 1;
+    const raw = pending ? previous.raw : '';
+    // Some providers send the full phrase after a shorter final segment.
+    const joined = part.startsWith(raw) ? part : raw + ' ' + part;
+    state.coachInput = { raw: joined, round, closed: false, text: footballSpeech(joined, round) };
+  } else if (state.coachInput && !event.interrupted && ['knowledge_hit', 'tts_text_delta', 'tts_text'].includes(event.type)) {
+    state.coachInput.closed = true;
+  }
+}
+
 export function footballCaptionLines(state) {
   if (!state.voiceSubtitleVisible) return [];
-  const user = state.voicePartial || state.voiceConversation.findLast(item => item.role === 'user')?.text;
+  const input = state.coachInput;
+  let user = state.voicePartial || input?.text || state.voiceConversation.findLast(item => item.role === 'user')?.text;
+  if (state.voicePartial && input && !input.closed && !user.startsWith(input.raw)) {
+    user = footballSpeech(input.raw + ' ' + user, input.round);
+  }
   return [
     { role: 'user', speaker: state.voicePartial ? '你 · 正在转写' : '你', text: user },
     { role: 'assistant', speaker: 'Leo', text: state.voiceTtsPartial || state.voiceTtsText },
