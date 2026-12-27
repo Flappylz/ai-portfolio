@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { copyFile, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, copyFile, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -21,6 +22,12 @@ if (!legacy) {
   for (const name of ['_worker.js', '_headers', '_routes.json']) {
     await copyFile(join(root, 'runtime/pages', name), join(target, name));
   }
+  // Never cache unversioned covers, entry documents, QR codes or resumes
+  // as immutable. Only the names emitted with Vite content hashes qualify.
+  const versioned = files.filter(f => f.parentPath === join(dist, 'assets') &&
+    !existsSync(join(root, 'public/assets', f.name)) && /-[\w-]{8}\.(?:css|js|webp)$/.test(f.name)).map(f => '/assets/' + f.name).sort();
+  const rules = versioned.map(url => url + '\n  Cache-Control: public, max-age=31536000, immutable\n');
+  await appendFile(join(target, '_headers'), rules.join(''));
   console.log('Cloudflare Pages package ready.', files.length, 'assets');
 } else {
   // Keep printed links, saved hash routes and old direct file downloads

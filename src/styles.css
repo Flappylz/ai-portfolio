@@ -1,6 +1,38 @@
+@import './sources/transport.css';
 @import './foundation.css';
 @import './reading.css';
 @import './architecture.css';
 @import './voice.css';
 @import './companion/stage.css';
 @import './settings.css';
+
+/* The slow-network action must not displace a link under the visitor's hand. */
+.startup-notice {
+  position: fixed;
+  z-index: 20;
+  inset-inline: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--portfolio-radius);
+  box-shadow: 0 5px 18px rgb(17 40 66 / 16%);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--white);
+  background: var(--ink);
+}
+.startup-notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--white);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+.startup-notice button:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }

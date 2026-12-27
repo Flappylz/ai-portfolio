@@ -165,3 +165,46 @@ test('Legacy entry preserves hashes, query strings and static record routes on t
     assert.equal(result,site+to);
   }
 });
+
+test('Entry CSS can be displayed without waiting for another request, keeping image and font URLs intact', async () => {
+  const { entryStyles } = await import('./entry-style.mjs');
+  const compiled = 'main{background:url(./scene.webp)}aside{background:url("../assets/fonts/face.woff2")}a{background:url(data:image/svg+xml,%3csvg%3e)}';
+  const sheet = { 'assets/theme.css':{type:'asset',source:compiled} };
+  const input = '<link rel="icon" href="../favicon.svg"><link rel="stylesheet" crossorigin href="../assets/theme.css">';
+  const result = entryStyles(input,'podcast/index.html',sheet);
+  assert.equal(result, '<link rel="icon" href="../favicon.svg"><style data-css="/assets/theme.css">main{background:url(/assets/scene.webp)}aside{background:url("/assets/fonts/face.woff2")}a{background:url(data:image/svg+xml,%3csvg%3e)}</style>');
+  assert.throws(()=>entryStyles(input,'podcast/index.html',{}),/Missing first-paint/);
+  assert.throws(()=>entryStyles(input,'podcast/index.html',{'assets/theme.css':{type:'asset',source:'</style>'}}),/terminator/);
+});
+
+test('A delayed entry module leaves the home usable and deep links free of unrelated covers', async () => {
+  const script = await read('src/first-paint.js');
+  for (const hash of ['', '#/', '#/contact', '#/apps/ai-sources', '#/apps/bank']) {
+    let status, timer, cancel, restore, attached, refreshed = 0, warning;
+    const main = { replaceChildren(el){ status=el; }, prepend(el){ warning=el; } };
+    const content = { querySelector(key){ return key==='main' ? main : null; } };
+    const element = { dataset:{}, replaceChildren(node){ attached=node; },querySelector:()=>main };
+    const document = {
+      getElementById: id => id==='app' ? element : { content },
+      createElement: () => ({ setAttribute(){}, append(...kids){ this.items=kids; }, remove(){ warning=null; } }),
+      addEventListener(event, callback){ assert.equal(event,'DOMContentLoaded'); restore=callback; }
+    };
+    const window = { setTimeout(cb,ms){ timer=cb; assert.ok(ms>5000); return 1; }, clearTimeout(id){cancel=id;} };
+    runInNewContext(script,{location:{hash,reload(){refreshed++;}},document,window});
+    assert.equal(attached,content);
+    if (hash.length<=2) {
+      assert.equal(element.dataset.initialHome,'true');
+      assert.equal(status,undefined);
+    } else {
+      assert.ok(!element.dataset.initialHome);
+      assert.equal(status.textContent,'正在打开页面…');
+    }
+    timer();
+    assert.equal(refreshed,0);
+    assert.equal(warning.className,'startup-notice');
+    assert.equal(warning.items[1].textContent,'重新加载');
+    restore();
+    assert.equal(cancel,1);
+    assert.equal(warning,null);
+  }
+});

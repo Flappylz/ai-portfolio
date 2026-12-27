@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { checkCatalog } from './scripts/check-catalog.mjs';
 import { apps, course } from './src/data/projects.js';
-import { footer, header, resumeLink } from './src/site-frame.js';
+import { footer, header, resumeLink, shell } from './src/site-frame.js';
+import { appLauncher } from './src/portfolio.js';
+import { entryStyles } from './scripts/entry-style.mjs';
 
+const firstPaint = readFileSync(new URL('./src/first-paint.js', import.meta.url), 'utf8');
 const recovery = readFileSync(new URL('./src/asset-recovery.js', import.meta.url), 'utf8');
 const records = apps.map(({ id, productTitle }) =>
   `<a class="text-link" href="./evidence/${id}/">${productTitle} →</a>`
@@ -57,6 +60,20 @@ export default defineConfig({
           .replace('<!-- resume-link -->', () => resumeLink());
         if (context.server) return page;
         return page.replace('</head>', () => `<script>${recovery}</script>\n  </head>`);
+      }
+    }
+  }, {
+    name: 'instant-entry',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        for (const asset of Object.values(bundle)) {
+          if (asset.type !== 'asset' || !asset.fileName.endsWith('.html')) continue;
+          const html = entryStyles(String(asset.source), asset.fileName, bundle);
+          asset.source = html.replace('<!-- app-first-paint -->', () =>
+            `<template id="entry-view">${shell(appLauncher(), '')}</template><script>${firstPaint}</script>`);
+        }
       }
     }
   }],

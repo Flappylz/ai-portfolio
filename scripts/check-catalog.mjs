@@ -10,6 +10,8 @@ export async function checkCatalog(root) {
   const records = await readdir(join(root, 'evidence'));
   assert.deepEqual(records.sort(), [...ids, 'builder'].sort());
   const home = await readFile(join(root, 'index.html'), 'utf8');
+  assert.ok(home.includes('<template id="entry-view">'), 'Home must be visible while the entry module loads');
+  assert.equal((home.match(/class="work-tile"/g) || []).length, ids.length);
   for (const id of ids) {
     const detail = await readFile(join(root, 'evidence', id, 'index.html'), 'utf8');
     assert.ok(home.includes('href="./evidence/' + id + '/"'), 'Missing static fallback for ' + id);
@@ -39,7 +41,14 @@ export async function checkCatalog(root) {
       const body = await readFile(path, 'utf8');
       assert.doesNotMatch(body, /(?:\b\d{5,12}@qq\.com|\b[\w-]+\.\d{5,12}\.workers\.dev|flappylz\.github\.io\/ai-portfolio)/i,
         'Private or retired address in ' + path);
-      if (file.name.endsWith('.html')) checkLinks(path, body, root, output);
+      if (file.name.endsWith('.html')) {
+        assert.doesNotMatch(body, /<link\b[^>]*\brel="stylesheet"/, 'Blocking stylesheet in ' + path);
+        assert.match(body, /<style data-css="\/assets\//, 'No first paint styles in ' + path);
+        for (const [, address] of body.matchAll(/url\(["']?(\/[^)"']+)/g)) {
+          assert.ok(output.has(address.slice(1)), 'Missing inline style resource ' + address);
+        }
+        checkLinks(path, body, root, output);
+      }
       assert.ok(!staleText.test(body), 'Retired content in ' + path);
     }
   }

@@ -1,4 +1,3 @@
-import './sources/transport.css';
 import './styles.css';
 import './cover.css';
 import './demo-frame.css';
@@ -1527,8 +1526,11 @@ function render(preserveScroll = false) {
     ? new Map([...app.querySelectorAll(detailSelector)].map((detail) => [detail.dataset.detailKey, detail.open])) : new Map();
   const panels = ['.archive-thread', '.trace-query-results', '.voice-log:not(.trace-query-results)', '.voice-transcript'];
   const scrolls = isDemo() && preserveScroll ? panels.map((selector) => app.querySelector(selector)?.scrollTop || 0) : [];
-  if (!segments.length) app.innerHTML = shell(appLauncher());
-  else if (nextBank) {
+  const initialHome = app.hasAttribute('data-initial-home');
+  app.removeAttribute('data-initial-home');
+  if (!segments.length) {
+    if (!initialHome) app.innerHTML = shell(appLauncher());
+  } else if (nextBank) {
     app.innerHTML = shell(`<div class="section-pad bank-nav"><h1 class="sr-only">对话式银行</h1>${demoReturn('bank', productNames.bank, '', query.get('flow') === 'transfer' ? 'transfer' : 'query')}</div>
       <div data-bank-app><div class="section-pad" role="status">正在打开对话式银行…</div></div>`);
     openBank(app.querySelector('[data-bank-app]'), query.get('flow'));
