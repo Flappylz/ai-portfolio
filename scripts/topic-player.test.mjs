@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { resolveObjectURL } from 'node:buffer';
 import { PodcastError, requestPodcast, topicProblem } from '../src/sources/topic-api.js';
 import { playerView } from '../src/sources/view.js';
 
@@ -128,7 +129,7 @@ async function page(t, request, prefix = '#', playSample, queryQuota = () => quo
   const quotas = t.mock.fn(queryQuota);
   t.mock.method(globalThis, 'fetch', (url, options) =>
     url === origin + '/api/podcast/quota' ? quotas(url, options) : calls(url, options));
-  const samples = [], saved = [];
+  const samples = [], saved = [], localWrites = [];
   const doc = Object.assign(new EventTarget(), { activeElement: null });
   const node = (data = {}) => Object.assign(new EventTarget(), {
     dataset: {}, classList: { toggle() {} }, style: { setProperty() {} },
@@ -147,21 +148,56 @@ async function page(t, request, prefix = '#', playSample, queryQuota = () => quo
   });
   provide(t, 'location', { hash: prefix + 'topic' });
   provide(t, 'window', { scrollTo() {} });
-  provide(t, 'localStorage', { getItem() {}, setItem() {} });
+  provide(t, 'localStorage', { getItem() {}, setItem(...args) { localWrites.push(args); } });
   provide(t, 'sessionStorage', { getItem() {}, setItem(key) { saved.push(key); } });
   const nodes = new Map();
   const get = selector => {
     if (!nodes.has(selector)) nodes.set(selector, node());
     return nodes.get(selector);
   };
+  const body = get('[data-player-body]');
   const form = get('[data-topic-form]');
   const result = get('[data-topic-result]');
   const input = get('[data-topic-input]');
   const previews = ['casual', 'calm'].map(preview => node({ dataset: { preview } }));
   const suggestion = node({ textContent: '周末野餐' });
+  const shelf = get('[data-topic-recent]');
+  const openings = get('.opening-shelf');
+  openings.remove = () => { openings.isConnected = false; };
+  let clips = [], actions = [];
+  Object.defineProperty(body, 'innerHTML', {
+    get() { return this.html; },
+    set(html) {
+      this.html = html;
+      form.hidden = false;
+      result.hidden = true;
+      clips = [...html.matchAll(/data-clip="([^"]+)"/g)].map(([, clip]) => node({ dataset: { clip } }));
+      openings.isConnected = clips.length > 0;
+    },
+  });
+  // Derive the actionable rows from the rendered controls, including the real
+  // indices when another recording is already open.
+  Object.defineProperty(shelf, 'innerHTML', {
+    get() { return this.html; },
+    set(html) {
+      this.html = html;
+      for (const key of nodes.keys()) if (key.startsWith('[data-topic-replay') || key.startsWith('[data-topic-back')) nodes.delete(key);
+      actions = [...html.matchAll(/<button type="button" data-topic-(replay|back)="(\d+)"/g)].map(([, action, index]) => {
+        const key = action === 'replay' ? 'topicReplay' : 'topicBack';
+        const button = node({ dataset: { [key]: index } });
+        const selector = 'data-topic-' + action;
+        nodes.set(`[${selector}="${index}"]`, button);
+        if (!nodes.has(`[${selector}]`)) nodes.set(`[${selector}]`, button);
+        return button;
+      });
+    },
+  });
+  shelf.querySelectorAll = selector => selector === 'button' ? actions : [];
+  form.querySelector = get;
   form.querySelectorAll = selector => ({
+    '[data-clip]': openings.isConnected ? clips : [],
     '[data-preview]': previews, '[data-suggestion]': [suggestion],
-    'textarea, input, button:not([data-topic-cancel])': [input, ...previews],
+    'textarea, input, button:not([data-topic-cancel])': [input, suggestion, get('[data-toggle-examples]'), ...previews],
   })[selector] || [];
   const lines = ready.lines.map((_, line) => node({ dataset: { line } }));
   result.querySelectorAll = selector => selector === '[data-line]' ? lines : [];
@@ -170,12 +206,13 @@ async function page(t, request, prefix = '#', playSample, queryQuota = () => quo
     set(html) {
       this.html = html;
       const src = html.match(/<audio[^>]+src="([^"]+)"/)[1];
-      const audio = node({ src, parentElement: { dataset: { duration: '20' } }, readyState: 4, paused: true });
+      const duration = html.match(/data-duration="([^"]+)"/)[1];
+      const audio = node({ src, parentElement: { dataset: { duration } }, readyState: 4,
+        currentTime: 0, paused: true, isConnected: true, 'aria-label': html.match(/<audio[^>]+aria-label="([^"]*)"/)[1] });
       nodes.set('audio', audio);
       nodes.set('[data-ai-sources-audio]', audio);
     },
   });
-  const body = get('[data-player-body]');
   body.querySelector = get;
   const host = { querySelector: get };
   const player = mountPlayer(host, { prefix, origin });
@@ -187,7 +224,10 @@ async function page(t, request, prefix = '#', playSample, queryQuota = () => quo
   assert.ok(host.innerHTML.includes('href="' + prefix + 'daily"'));
   assert.equal(get('[data-mode="topic"]')['aria-current'], 'page');
   assert.equal(calls.mock.callCount(), 0);
-  return { player, calls, quotas, saved, get, result, input, previews, samples, suggestion, lines, doc,
+  return { player, calls, quotas, saved, localWrites, get, form, result, input, previews, samples, suggestion, lines, doc,
+    shelf, openings, clips, edit: () => get('[data-topic-edit]').onclick(),
+    replay: index => get(`[data-topic-replay="${index}"]`).onclick(),
+    open: index => get(`[data-topic-back="${index}"]`).onclick(),
     submit: () => form.onsubmit({ preventDefault() {} }) };
 }
 
@@ -400,6 +440,255 @@ test('生成后用同一音频播放和下载，跟随、倍速、重试、跨�
   await p.player.select('topic');
   assert.equal(p.input.value, '');
   assert.equal(revoke.mock.callCount(), 3);
+});
+
+test('只有成品才替换三个晨报开场，试听互斥，回听和查看讲稿均有独立键盘入口', async t => {
+  const p = await page(t, () => Response.json({ code: 'unsafe_topic' }, { status: 422 }));
+  const editor = p.get('[data-player-body]').innerHTML;
+  assert.equal(p.clips.length, 3);
+  assert.equal(p.shelf.hidden, true);
+  assert.ok(editor.indexOf('data-topic-recent') > editor.indexOf('</form>'));
+  assert.doesNotMatch(editor, /回到上一期/);
+  await p.clips[0].onclick();
+  assert.match(p.samples[0].src, /\/digest\/.*\/podcast\.mp3/);
+  await p.previews[1].onclick();
+  assert.equal(p.samples[0].paused, true);
+  await p.clips[2].onclick();
+  assert.equal(p.samples[1].paused, true);
+  p.input.value = '要聊的原始选题';
+  await p.submit();
+  assert.equal(p.samples[2].paused, true);
+  assert.match(p.get('[data-topic-error]').textContent, /换个话题/);
+  assert.ok(p.openings.isConnected && p.shelf.hidden);
+  p.calls.mock.mockImplementation(() => episode({ title: '雨天的 "旅行" <风> & 路' }));
+  await p.submit();
+  assert.equal(p.openings.isConnected, false);
+  assert.equal(p.shelf.hidden, true, '唯一的节目不在自己的结果页重复展示');
+  assert.match(p.result.html, /本次访问.*最近生成的 3 期.*刷新页面或退出应用/);
+  p.edit();
+  assert.equal(p.doc.activeElement, p.get('#topic-title'));
+  assert.equal(p.shelf.hidden, false);
+  assert.match(p.shelf.innerHTML, /最近生成[\s\S]*最近 3 期.*刷新页面或离开 AI 播客后清空/);
+  assert.match(p.shelf.innerHTML, /data-topic-replay="0"[\s\S]*播放[\s\S]*沉静对谈 · 00:20/);
+  assert.match(p.shelf.innerHTML, /aria-label="讲稿与下载，雨天的 &quot;旅行&quot; &lt;风&gt; &amp; 路"/);
+  assert.doesNotMatch(p.shelf.innerHTML, /原始选题|<风>|blob:/);
+  p.open(0);
+  assert.equal(p.get('audio').paused, true);
+  assert.equal(p.doc.activeElement, p.get('[data-episode-toggle]'));
+  p.edit();
+  assert.equal(p.doc.activeElement, p.get('[data-topic-back="0"]'));
+  p.replay(0);
+  assert.equal(p.get('audio').paused, false);
+  assert.equal(p.doc.activeElement, p.get('[data-episode-toggle]'));
+  p.edit();
+  assert.equal(p.get('audio').paused, true);
+  assert.equal(p.doc.activeElement, p.get('[data-topic-replay="0"]'));
+});
+
+test('二次生成后独立恢复每期进度、声音、讲稿和原始 MP3，回听不覆盖草稿也不提交请求', async t => {
+  let next = {};
+  const p = await page(t, () => episode(next));
+  p.input.value = '第一份主题';
+  await p.submit();
+  const original = p.get('audio');
+  const firstUrl = original.src;
+  original.currentTime = 7.25;
+  p.edit();
+  await p.previews[1].onclick();
+  p.input.value = '第二份主题';
+  next = { title: '秋天的风', duration: 73, audio_base64: btoa('ID3' + 'a'.repeat(4096)),
+    lines: [{ ...ready.lines[0], text: '落叶飘下。' }] };
+  await p.submit();
+  assert.equal(resolveObjectURL(firstUrl), undefined);
+  assert.match(p.result.html, /沉静对谈[\s\S]*秋天的风[\s\S]*落叶飘下/);
+  p.get('audio').currentTime = 14;
+  p.edit();
+  assert.match(p.shelf.innerHTML, /秋天的风[\s\S]*沉静对谈 · 01:13 · 已听 00:14[\s\S]*夏天[\s\S]*轻松闲聊 · 00:20 · 已听 00:07/);
+  p.input.value = '  下一期的草稿，先不生成  ';
+  p.input.oninput();
+  await p.previews[0].onclick();
+  const reads = p.quotas.mock.callCount();
+  p.replay(0);
+  assert.ok(p.samples.at(-1).paused);
+  assert.equal(p.previews[0]['aria-pressed'], 'false');
+  const second = p.get('audio');
+  assert.equal(second.currentTime, 14);
+  second.currentTime = 23.5;
+  p.replay(1);
+  assert.ok(second.paused && !second.src);
+  assert.equal(p.get('audio').currentTime, 7.25);
+  assert.equal(p.get('audio').paused, false);
+  assert.match(p.result.html, /轻松闲聊[\s\S]*夏天 &lt;风&gt; &amp; 雨[\s\S]*下雨了。/);
+  assert.doesNotMatch(p.result.html, /落叶飘下/);
+  const restored = p.get('audio').src;
+  assert.ok(p.result.html.includes('data-topic-download href="' + restored + '"'));
+  assert.equal(Buffer.from(await resolveObjectURL(restored).arrayBuffer()).toString('base64'), ready.audio_base64);
+  p.get('audio').currentTime = 11.2;
+  p.open(0);
+  assert.equal(p.get('audio').paused, true);
+  assert.equal(p.get('audio').currentTime, 23.5);
+  assert.equal(p.calls.mock.callCount(), 2);
+  assert.equal(p.quotas.mock.callCount(), reads);
+  await p.player.select('topic');
+  assert.equal(p.get('audio').currentTime, 23.5);
+  assert.equal(p.get('audio').paused, true);
+  p.edit();
+  await p.player.select('topic');
+  assert.equal(p.form.hidden, false);
+  assert.equal(p.result.hidden, true);
+  assert.equal(p.openings.isConnected, false);
+  assert.equal(p.input.value, '  下一期的草稿，先不生成  ');
+  p.replay(1);
+  assert.equal(p.get('audio').currentTime, 11.2);
+  p.open(0);
+  assert.match(p.result.html, /沉静对谈/);
+  p.edit();
+  assert.equal(p.input.value, '  下一期的草稿，先不生成  ');
+  await p.submit();
+  assert.deepEqual(JSON.parse(p.calls.mock.calls[2].arguments[1].body), { topic: '下一期的草稿,先不生成', voice: 'casual' });
+  assert.deepEqual(p.saved, []);
+  assert.deepEqual(p.localWrites, []);
+});
+
+test('拒绝、损坏音频、主动取消及切走后的迟到成功不挤掉录音，零余量仍可回听', async t => {
+  let reply = episode();
+  const p = await page(t, () => reply);
+  p.input.value = '先做成一期';
+  await p.submit();
+  p.get('audio').currentTime = 8;
+  p.edit();
+  const before = p.shelf.innerHTML;
+  p.input.value = '保留第二份草稿';
+  for (reply of [Response.json({ code: 'unsafe_topic' }, { status: 422 }), episode({ lines: [] })]) {
+    await p.submit();
+    assert.ok(p.get('[data-topic-error]').textContent);
+    assert.equal(p.shelf.innerHTML, before);
+  }
+  for (const leave of [false, true]) {
+    const deferred = Promise.withResolvers();
+    reply = deferred.promise;
+    const pending = p.submit();
+    assert.ok(p.shelf.querySelectorAll('button').every(button => button.disabled));
+    p.replay(0);
+    assert.equal(p.result.hidden, true);
+    if (leave) await p.player.select('topic');
+    else p.get('[data-topic-cancel]').onclick();
+    deferred.resolve(episode({ title: '不应出现的成品' }));
+    await pending;
+    assert.equal(p.shelf.innerHTML, before);
+    assert.ok(p.shelf.querySelectorAll('button').every(button => !button.disabled));
+    assert.equal(p.input.value, '保留第二份草稿');
+  }
+  reply = Response.json({ code: 'rate_limit' }, { status: 429 });
+  await p.submit();
+  await drain();
+  assert.equal(p.get('[data-topic-submit]').disabled, true);
+  assert.equal(p.shelf.innerHTML, before);
+  const calls = p.calls.mock.callCount();
+  p.replay(0);
+  assert.equal(p.get('audio').currentTime, 8);
+  assert.equal(p.get('audio').paused, false);
+  assert.equal(p.calls.mock.callCount(), calls);
+});
+
+test('第四期按生成顺序淘汰，重听不置顶，同名节目独立，切换和退出逐一释放 URL', async t => {
+  const created = t.mock.method(URL, 'createObjectURL');
+  const revoked = t.mock.method(URL, 'revokeObjectURL');
+  let next;
+  const p = await page(t, () => episode(next));
+  const make = async (title, duration) => {
+    next = { title, duration };
+    p.input.value = title;
+    await p.submit();
+    p.edit();
+  };
+  await make('最早一期', 21);
+  await make('同名节目', 22);
+  await make('同名节目', 23);
+  p.replay(2);
+  assert.match(p.result.html, /最早一期/);
+  p.edit();
+  await make('最新一期', 24);
+  assert.doesNotMatch(p.shelf.innerHTML, /最早一期|00:21/);
+  assert.equal(p.shelf.querySelectorAll('button').length, 6);
+  assert.deepEqual([...p.shelf.innerHTML.matchAll(/轻松闲聊 · (\d\d:\d\d)/g)].map(m => m[1]), ['00:24', '00:23', '00:22']);
+  p.open(2);
+  assert.match(p.result.html, /data-duration="22"/);
+  p.replay(1);
+  assert.match(p.result.html, /data-duration="23"/);
+  const stale = p.get('[data-topic-replay="0"]');
+  const urls = created.mock.calls.map(call => call.result);
+  assert.deepEqual(urls.filter(url => resolveObjectURL(url)), [p.get('audio').src]);
+  p.player.destroy();
+  p.player.destroy();
+  stale.onclick();
+  assert.equal(created.mock.callCount(), urls.length);
+  assert.deepEqual(revoked.mock.calls.map(call => call.arguments[0]), urls);
+  assert.ok(urls.every(url => !resolveObjectURL(url)));
+  await p.player.select('topic');
+  assert.ok(p.openings.isConnected && p.shelf.hidden);
+  assert.equal(p.shelf.innerHTML, '');
+  assert.equal(p.input.value, '');
+  assert.deepEqual(p.saved, []);
+  assert.deepEqual(p.localWrites, []);
+});
+
+test('播放器未能挂载也释放临时链接，并可直接打开已完成的录音，不会再次生成', async t => {
+  const created = t.mock.method(URL, 'createObjectURL');
+  const p = await page(t, () => episode());
+  const readControls = p.result.querySelectorAll;
+  p.result.querySelectorAll = () => { throw new Error('unavailable player'); };
+  p.input.value = '再听一次';
+  await p.submit();
+  assert.equal(created.mock.callCount(), 1);
+  assert.equal(resolveObjectURL(created.mock.calls[0].result), undefined);
+  assert.ok(!p.form.hidden && p.result.hidden && !p.shelf.hidden);
+  assert.equal(p.doc.activeElement, p.get('[data-topic-open-error]'));
+  assert.match(p.doc.activeElement.textContent, /录音还在.*无需重新生成/);
+  assert.match(p.shelf.innerHTML, /夏天[\s\S]*aria-describedby="topic-recent-meta-0"/);
+  p.result.querySelectorAll = readControls;
+  p.replay(0);
+  assert.equal(p.get('audio').paused, false);
+  assert.equal(p.calls.mock.callCount(), 1);
+  assert.equal(created.mock.callCount(), 2);
+});
+
+test('回听被拒后可重试，听完重新从头播放，未加载元数据也能保留跳转位置', async t => {
+  const p = await page(t, () => episode());
+  p.input.value = '短篇广播';
+  await p.submit();
+  const audio = p.get('audio');
+  audio.duration = 24.25;
+  audio.dispatchEvent(new Event('loadedmetadata'));
+  audio.currentTime = 21.1;
+  p.edit();
+  assert.match(p.shelf.innerHTML, /00:24 · 已听 00:21/);
+  const play = audio.play;
+  audio.play = async () => { throw new DOMException('blocked', 'NotAllowedError'); };
+  p.replay(0);
+  await drain();
+  assert.match(p.get('.episode-feedback').textContent, /播放键重试/);
+  assert.equal(audio.currentTime, 21.1);
+  audio.play = play;
+  p.get('[data-episode-toggle]').dispatchEvent(new Event('click'));
+  assert.equal(audio.paused, false);
+  assert.equal(p.get('.episode-feedback').textContent, '');
+  audio.ended = true;
+  audio.currentTime = audio.duration;
+  p.edit();
+  assert.doesNotMatch(p.shelf.innerHTML, /已听|继续听/);
+  p.replay(0);
+  assert.equal(audio.currentTime, 0);
+  audio.ended = false;
+  audio.readyState = 0;
+  const slider = p.get('[data-seek]');
+  slider.value = '9.5';
+  slider.dispatchEvent(new Event('input'));
+  audio.currentTime = 0;
+  p.edit();
+  await p.player.select('topic');
+  p.replay(0);
+  assert.equal(p.get('audio').currentTime, 9.5);
 });
 
 test('晨报的逐句时间与章节时间可各自采用实测或估算', () => {
@@ -673,4 +962,176 @@ test('切换网络后无需等到午夜，已满时可手动刷新，回到页�
   assert.equal(p.input.value, '换了网络的草稿');
   assert.equal(p.samples[0].paused, false);
   assert.equal(p.calls.mock.callCount(), 0);
+});
+
+test('录音室示例可直接填入且符合主题校验，试听说明与两组声音关联', async t => {
+  const p = await page(t, () => assert.fail());
+  const editor = p.get('[data-player-body]').innerHTML;
+  assert.doesNotMatch(editor, /class="(?:current-track|listening-layout)\b/);
+  const examples = [...editor.matchAll(/<button[^>]+data-suggestion[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(examples.length, 2);
+  for (const [, content] of examples) {
+    const text = content.replace(/<[^>]*>/g, '');
+    assert.equal(topicProblem(text), '');
+    p.suggestion.textContent = text;
+    p.suggestion.onclick({ detail: 1 });
+    assert.equal(p.input.value, text);
+    assert.equal(p.get('#topic-count').textContent, Array.from(text).length + ' / 120');
+  }
+  assert.match(editor, /id="topic-preview-hint"[^>]*>[^<]*试听会选中/);
+  for (const preview of p.previews) {
+    const key = preview.dataset.preview;
+    const button = [...editor.matchAll(/<button[^>]*data-preview="([^"]+)"[^>]*>/g)].find(match => match[1] === key);
+    assert.match(button[0], /aria-describedby="topic-preview-hint"/);
+    await preview.onclick();
+    assert.equal(p.get('input[value="' + key + '"]').checked, true);
+  }
+  assert.equal(p.calls.mock.callCount(), 0);
+});
+
+test('保存区与下载使用同一份 MP3 的实际大小，换期后更新且不改变播放器和字幕结构', async t => {
+  let bytes = 555510;
+  const p = await page(t, () => episode({ audio_base64: btoa('ID3' + '\0'.repeat(bytes - 3)) }));
+  p.input.value = '老歌与城市';
+  await p.submit();
+  assert.match(p.result.html, /class="current-track"[\s\S]*class="listening-layout">\s*<section class="topic-actions">/);
+  assert.match(p.result.html, /id="topic-file-size">MP3 · 556 KB/);
+  assert.match(p.result.html, /data-topic-download[^>]*aria-describedby="topic-file-size"/);
+  assert.match(p.result.html, /data-topic-edit[\s\S]*data-line="0"/);
+  p.get('[data-topic-edit]').onclick();
+  bytes = 1_200_000;
+  await p.submit();
+  assert.match(p.result.html, /id="topic-file-size">MP3 · 1\.2 MB/);
+  assert.doesNotMatch(p.result.html, /556 KB/);
+});
+
+test('短屏示例支持键盘展开、Esc 收起和触控填入，保留草稿、声音及焦点', async t => {
+  const p = await page(t, () => assert.fail());
+  const html = p.get('[data-player-body]').innerHTML;
+  assert.match(html, /type="button" data-toggle-examples aria-expanded="false" aria-controls="topic-suggestions"/);
+  assert.match(html, /id="topic-suggestions" class="topic-suggestions" role="group"/);
+  const toggle = p.get('[data-toggle-examples]');
+  const group = p.get('#topic-suggestions');
+  const open = () => toggle.getAttribute('aria-expanded');
+  p.input.value = '已经写好的草稿';
+  p.input.oninput();
+  await p.previews[1].onclick();
+  toggle.focus();
+  toggle.onclick({ detail: 0 });
+  assert.equal(open(), 'true');
+  assert.equal(p.doc.activeElement, p.suggestion);
+  const escape = new Event('keydown', { cancelable: true });
+  escape.key = 'Escape';
+  group.onkeydown(escape);
+  assert.ok(escape.defaultPrevented);
+  assert.equal(p.doc.activeElement, toggle);
+  assert.equal(p.input.value, '已经写好的草稿');
+  assert.equal(open(), 'false');
+  toggle.onclick({ detail: 1 });
+  p.suggestion.focus();
+  p.suggestion.onclick({ detail: 1 });
+  assert.equal(p.input.value, p.suggestion.textContent);
+  assert.equal(open(), 'false');
+  assert.equal(p.doc.activeElement, toggle);
+  toggle.onclick({ detail: 0 });
+  p.suggestion.onclick({ detail: 0 });
+  assert.equal(open(), 'false');
+  assert.equal(p.doc.activeElement, p.input);
+  assert.equal(p.previews[1]['aria-pressed'], 'true');
+  assert.equal(p.quotas.mock.callCount(), 1);
+  assert.equal(p.calls.mock.callCount(), 0);
+});
+
+test('主题讲稿查找在短屏和键盘遮挡时移入视野，正常视口不移动，退出后解除监听', async t => {
+  const p = await page(t, () => episode());
+  const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 568 });
+  let width = 320;
+  p.doc.defaultView = Object.assign(new EventTarget(), {
+    visualViewport: viewport, innerHeight: 568,
+    matchMedia: query => ({ matches: query === '(max-width: 760px)' && width <= 760 }),
+  });
+  const section = p.get('.caption-section');
+  const list = p.get('#caption-lines');
+  const opener = p.get('[data-find-text]');
+  const field = p.get('[data-text-query]');
+  const box = p.get('.text-find');
+  const count = p.get('[data-match-count]');
+  section.querySelector = p.get;
+  box.hidden = true;
+  field.focus = () => { p.doc.activeElement = field; field.dispatchEvent(new Event('focus')); };
+  list.scrollTop = 0;
+  list.getBoundingClientRect = () => ({ top: 509, height: 298 });
+  const marks = [];
+  p.doc.createDocumentFragment = () => ({ append() {} });
+  p.doc.createElement = tag => {
+    assert.equal(tag, 'mark');
+    const mark = p.get('match' + marks.length);
+    mark.getBoundingClientRect = () => ({ top: 510, height: 24 });
+    marks.push(mark);
+    return mark;
+  };
+  const entry = { ownerDocument: p.doc, textContent: '这场雨过后，又是一场雨。', replaceChildren() {} };
+  list.querySelectorAll = selector => selector === '[data-cue-text]' ? [entry] : [];
+  p.input.value = '夏天的雨';
+  await p.submit();
+  assert.match(p.result.html, /data-find-text aria-label="搜索讲稿"/);
+  assert.match(p.result.html, /role="status" aria-live="polite" data-match-count/);
+  assert.match(p.result.html, /role="region" aria-label="逐句讲稿"/);
+  assert.match(p.result.html, /class="caption-speaker">林岚/);
+  assert.match(p.result.html, /data-topic-edit aria-describedby="topic-retention"/);
+  assert.equal(p.doc.activeElement, p.get('[data-episode-toggle]'));
+  opener.onclick();
+  assert.equal(p.doc.activeElement, field);
+  assert.equal(section.scroll.block, 'start');
+  assert.equal(opener['aria-expanded'], 'true');
+  field.value = '雨';
+  field.oninput();
+  assert.equal(count.textContent, '1/2');
+  const enter = { target: field, key: 'Enter', preventDefault() {} };
+  box.onkeydown({ ...enter, isComposing: true });
+  assert.equal(count.textContent, '1/2');
+  box.onkeydown(enter);
+  assert.equal(count.textContent, '2/2');
+  box.onkeydown({ ...enter, shiftKey: true });
+  assert.equal(count.textContent, '1/2');
+  assert.equal(p.get('audio').paused, true);
+  box.onkeydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(p.doc.activeElement, opener);
+  assert.equal(box.hidden, true);
+  section.scroll = null;
+  width = 390;
+  viewport.height = 844;
+  opener.onclick();
+  assert.equal(section.scroll, null);
+  viewport.height = 407;
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(section.scroll.block, 'start');
+  section.scroll = null;
+  width = 1280;
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(section.scroll, null);
+  width = 320;
+  box.onkeydown({ key: 'Escape', preventDefault() {} });
+  p.edit();
+  p.calls.mock.mockImplementation(() => episode({ title: '另一份录音', lines: [{ ...ready.lines[0], text: '晴天。' }] }));
+  await p.submit();
+  assert.match(p.result.html, /晴天。/);
+  p.open(1);
+  assert.doesNotMatch(p.result.html, /晴天。/);
+  entry.textContent = p.result.html.match(/<span data-cue-text>([^<]+)<\/span>/)[1];
+  assert.equal(entry.textContent, ready.lines[0].text);
+  opener.onclick();
+  field.value = '雨';
+  field.oninput();
+  assert.equal(count.textContent, '1/1');
+  assert.equal(marks.at(-1).textContent, '雨');
+  assert.equal(p.get('audio').paused, true);
+  section.scroll = null;
+  const scroll = t.mock.method(section, 'scrollIntoView');
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(scroll.mock.callCount(), 1, '只有当前录音响应键盘高度变化');
+  section.scroll = null;
+  p.player.destroy();
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(section.scroll, null);
 });

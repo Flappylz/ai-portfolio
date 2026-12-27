@@ -28,7 +28,7 @@ function chapterButton(step) {
 
 const rates = [1, 1.25, 1.5, 2, 0.75];
 
-export function transport(url, title, duration, cover = '', hasChapters = false) {
+export function transport(url, title, duration, cover = '', hasChapters = false, graph = '') {
   const name = escape(title);
   const time = `<span data-audio-time>00:00 / ${clock(duration)}</span>`;
   const toggle = `<button type="button" data-episode-toggle aria-label="播放 ${name}" class="episode-toggle"><span class="play-symbol" aria-hidden="true"></span></button>`;
@@ -40,7 +40,7 @@ export function transport(url, title, duration, cover = '', hasChapters = false)
       ${jumpButton(-15)}
       <div class="seek-controls">
         <span data-audio-time>00:00</span>
-        <input type="range" min="0" step="0.1" max="${duration}" value="0" data-seek aria-label="播放进度" aria-valuetext="00:00">
+        <span class="scrubber${graph ? ' measured' : ''}">${graph}<input type="range" min="0" step="0.1" max="${duration}" value="0" data-seek aria-label="播放进度" aria-valuetext="00:00"><span class="seek-hint" aria-hidden="true" hidden></span></span>
         <span data-audio-duration>${clock(duration)}</span>
       </div>
       ${jumpButton(15)}
@@ -50,6 +50,15 @@ export function transport(url, title, duration, cover = '', hasChapters = false)
     </div>`}
     <span role="status" class="episode-feedback"></span>
   </div>`;
+}
+
+// The playlist and the transport use the same tab-scoped, versioned key.
+export function playhead(src, duration) {
+  if (!src || src.startsWith('blob:')) return 0;
+  try {
+    const value = Number(sessionStorage.getItem('playhead:' + src));
+    return value > 0 && value < duration ? value : 0;
+  } catch { return 0; }
 }
 
 export function attachTransport(root, onTime) {
@@ -68,12 +77,10 @@ export function attachTransport(root, onTime) {
   const bars = root.querySelectorAll('.episode-wave i');
   const storageKey = audio.src.startsWith('blob:') ? null : 'playhead:' + audio.src;
   let duration = Number(audio.parentElement.dataset.duration) || 0;
-  let desired = 0;
+  let desired = playhead(audio.src, duration);
   let destroyed = false;
   let attempt = 0;
   try {
-    const saved = storageKey ? Number(sessionStorage.getItem(storageKey)) : 0;
-    if (saved > 0 && saved < duration) desired = saved;
     if (speed) {
       const stored = Number(localStorage.getItem('podcast-rate'));
       if (rates.includes(stored)) rate = stored;
@@ -118,7 +125,9 @@ export function attachTransport(root, onTime) {
       slider.max = duration;
       slider.value = desired;
       slider.setAttribute('aria-valuetext', clock(desired) + '，共 ' + clock(duration));
-      slider.style.setProperty('--played', Math.min(100, 100 * desired / (duration || 1)) + '%');
+      const fill = Math.min(100, 100 * desired / (duration || 1)) + '%';
+      slider.style.setProperty('--played', fill);
+      slider.parentElement?.style?.setProperty('--played', fill);
     }
     if (back) back.disabled = desired <= 0;
     if (ahead) ahead.disabled = desired >= duration;

@@ -1,11 +1,14 @@
+import { attachExcerpts, excerptShelf } from './excerpts.js';
 import { icon } from '../icons.js';
-import { escape as e, transport } from './transport.js';
+import { clock, escape as e, transport } from './transport.js';
 import { captions, studioCover } from './view.js';
 import { cleanTopic, requestPodcast, topicProblem, voices, PodcastError } from './topic-api.js';
 import { watchQuota } from './quota.js';
 
-const suggestions = ['AI 会让人变懒吗？', '为什么音乐能唤起回忆？'];
+const suggestions = ['AI 客服秒回，顾客为什么还要找人工？', '为什么一首老歌能让人想起一条街？'];
+const voiceSuggestions = { casual: '适合聊日常见闻', calm: '适合聊选择与取舍' };
 const limitErrors = new Set(['daily_limit', 'rate_limit']);
+const recentLimit = 3;
 const previewLabel = `${icon('play', 15)}试听`;
 
 const progressText = {
@@ -18,44 +21,45 @@ const progressText = {
   voice_wait: '配音服务正忙，稍后会自动重试…',
 };
 
-function editor(prefix) {
-  return `<form data-topic-form novalidate autocomplete="off">
-    <section class="current-track topic-intro">
-      ${studioCover}
-      <div class="track-copy">
-        <h2 class="track-title">今天想聊什么？</h2>
-        <div class="topic-availability">
-          <p id="topic-usage" role="status">正在查询今日余量…</p>
-          <button type="button" data-refresh-quota hidden aria-label="刷新今日余量" title="刷新今日余量">${icon('refresh', 16)}刷新</button>
-        </div>
+function editor(prefix, hasRecordings) {
+  return `<form data-topic-form class="topic-studio" aria-labelledby="topic-title" novalidate autocomplete="off">
+    <div class="topic-masthead">
+      <span class="topic-art">${studioCover}</span>
+      <h2 id="topic-title" tabindex="-1">主题录音室</h2>
+      <p class="topic-format">AI 双人对谈，附逐句字幕，可下载 MP3。</p>
+      <div class="topic-availability">
+        <p id="topic-usage" role="status">正在查询今日余量…</p>
+        <button type="button" data-refresh-quota hidden aria-label="刷新今日余量" title="刷新今日余量">${icon('refresh', 15)}刷新</button>
       </div>
-    </section>
-    <div class="listening-layout">
-      <div>
-        <div class="topic-heading">
-          <label for="podcast-topic">播客主题</label>
-          <button type="button" class="text-link" data-topic-back hidden>${icon('back', 16)}回到上一期</button>
-        </div>
+    </div>
+    <div class="topic-workspace">
+      <div class="topic-draft">
+        <label class="topic-heading" for="podcast-topic">想听他们聊什么？</label>
+        <button type="button" data-toggle-examples aria-expanded="false" aria-controls="topic-suggestions">主题示例</button>
         <div class="topic-field">
-          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-usage topic-count topic-problem topic-privacy" placeholder="比如，为什么一紧张就忘词？"></textarea>
+          <textarea id="podcast-topic" data-topic-input rows="3" aria-describedby="topic-usage topic-count topic-problem topic-privacy" placeholder="比如，AI 帮我写了周报，我还需要自己复盘吗？"></textarea>
           <div class="topic-footnote">
-            <span id="topic-privacy">请勿输入个人信息</span>
+            <span id="topic-privacy">至少 2 字，请勿输入个人信息或网址</span>
             <span id="topic-count"></span>
           </div>
         </div>
         <p id="topic-problem" class="topic-error" role="alert"></p>
-        <div class="topic-suggestions">
-          <span>试试</span>
-          ${suggestions.map(text => `<button type="button" data-suggestion>${text}</button>`).join('')}
+        <div id="topic-suggestions" class="topic-suggestions" role="group" aria-labelledby="topic-examples">
+          <p id="topic-examples">点选示例，填入后可修改</p>
+          ${suggestions.map(text => `<button type="button" data-suggestion>${e(text)}${icon('arrow', 16)}</button>`).join('')}
         </div>
       </div>
-      <div>
+      <div class="topic-production">
         <fieldset class="topic-voices">
-          <legend>选择主播声音 <span>试听不占次数</span></legend>
+          <legend>主播声音 <span>试听不占次数</span></legend>
           ${Object.entries(voices).map(([key, name]) => `<div class="topic-voice">
-            <label><input type="radio" name="voice" value="${key}"${key === 'casual' ? ' checked' : ''}>${name}</label>
-            <button class="text-link" type="button" data-preview="${key}" aria-pressed="false" aria-label="试听${name}">${previewLabel}</button>
+            <label>
+              <input type="radio" name="voice" value="${key}"${key === 'casual' ? ' checked' : ''}>
+              <span>${name}<small>${voiceSuggestions[key]}</small></span>
+            </label>
+            <button class="text-link" type="button" data-preview="${key}" aria-pressed="false" aria-label="试听${name}" aria-describedby="topic-preview-hint">${previewLabel}</button>
           </div>`).join('')}
+          <p id="topic-preview-hint">每段约 10 秒，试听会选中这组声音。</p>
         </fieldset>
         <p class="topic-error" data-preview-error role="status"></p>
         <details class="topic-quota">
@@ -65,7 +69,7 @@ function editor(prefix) {
         <div class="topic-operation">
           <p class="topic-error" role="alert" data-topic-error></p>
           <p class="topic-notice" role="status" data-topic-notice></p>
-          <button type="submit" class="button primary" data-topic-submit aria-describedby="topic-usage topic-rule">${icon('wave', 20)}<span>生成播客</span></button>
+          <button type="submit" class="button primary" data-topic-submit aria-describedby="topic-usage topic-rule">${icon('wave', 18)}<span>生成播客</span></button>
           <p data-topic-alternatives hidden>可以试听主播声音，或<a class="text-link" href="${e(prefix)}daily">收听每日晨报</a></p>
           <div class="topic-progress" hidden>
             <div>
@@ -78,11 +82,32 @@ function editor(prefix) {
         </div>
       </div>
     </div>
+    ${hasRecordings ? '' : excerptShelf()}
   </form>
-  <div data-topic-result hidden></div>`;
+  <div data-topic-result hidden></div>
+  <div data-topic-recent hidden></div>`;
 }
 
-function episodeView({ title, voice, duration, lines }, url) {
+function recentRow({ title, voice, duration, position }, index) {
+  const name = e(title);
+  const action = position > 0 ? '继续听' : '播放';
+  const progress = position > 0 ? ` · 已听 ${clock(position)}` : '';
+  return `<li>
+    <button type="button" data-topic-replay="${index}">
+      <span class="topic-recent-play">${icon('play', 14)}${action}</span>
+      <span class="topic-recent-copy">
+        <span class="topic-recent-title" dir="auto">${name}</span>
+        <span class="topic-recent-meta" id="topic-recent-meta-${index}">${voices[voice]} · ${clock(duration)}${progress}</span>
+      </span>
+    </button>
+    <button type="button" data-topic-back="${index}" aria-label="讲稿与下载，${name}"
+      aria-describedby="topic-recent-meta-${index}">讲稿与下载 ${icon('arrow', 15)}</button>
+  </li>`;
+}
+
+function episodeView({ title, voice, duration, lines, audio }, url) {
+  const size = audio.size < 1000 ? audio.size + ' B' :
+    audio.size < 1_000_000 ? Math.round(audio.size / 1000) + ' KB' : (audio.size / 1_000_000).toFixed(1) + ' MB';
   const file = title.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '').trim() || '主题播客';
   return `<section class="current-track" aria-label="当前节目">
       ${studioCover}
@@ -94,19 +119,22 @@ function episodeView({ title, voice, duration, lines }, url) {
     </section>
     <div class="listening-layout">
       <section class="topic-actions">
-        <h2>保存这期播客</h2>
-        <p>AI 生成的内容可能有误，请核实重要信息。刷新页面或退出应用后，这期节目不会保留。想留着以后听，请先下载。</p>
+        <h2>保存这期播客 <small id="topic-file-size">MP3 · ${size}</small></h2>
+        <p id="topic-retention">录音室仅保留本次访问中最近生成的 ${recentLimit} 期。刷新页面或退出应用后，节目不会保留，请先下载。</p>
         <div>
-          <a class="button primary" data-topic-download href="${e(url)}" download="${e(file)}.mp3">${icon('download')}下载 MP3</a>
-          <button type="button" class="button" data-topic-edit>${icon('refresh')}换个主题</button>
+          <a class="button primary" data-topic-download href="${e(url)}" download="${e(file)}.mp3" aria-describedby="topic-file-size">${icon('download', 16)}下载 MP3</a>
+          <button type="button" class="button" data-topic-edit aria-describedby="topic-retention">${icon('back', 15)}返回录音室</button>
         </div>
+        <p class="topic-disclaimer">AI 生成的内容可能有误，请核实重要信息。</p>
       </section>
       ${captions(lines, true, { showSpeaker: true })}
     </div>`;
 }
 
 export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') {
-  container.innerHTML = editor(prefix);
+  // The parent owns this in-memory studio across tab changes and drops it on exit.
+  const recent = studio.recent ??= [];
+  container.innerHTML = editor(prefix, recent.length > 0);
   const query = selector => container.querySelector(selector);
   const form = query('[data-topic-form]');
   const input = query('[data-topic-input]');
@@ -115,17 +143,17 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
   const notice = query('[data-topic-notice]');
   const operation = query('.topic-operation');
   const previewError = query('[data-preview-error]');
-  const back = query('[data-topic-back]');
+  const shelf = query('[data-topic-recent]');
   const submit = query('[data-topic-submit]');
   const progress = query('.topic-progress');
   const stage = query('[data-topic-status]');
   const cancel = query('[data-topic-cancel]');
   const result = query('[data-topic-result]');
-  const controls = form.querySelectorAll('textarea, input, button:not([data-topic-cancel])');
   const usage = query('#topic-usage');
   const refresh = query('[data-refresh-quota]');
   const alternatives = query('[data-topic-alternatives]');
-  let preview, request, track, failure;
+  let preview, request, track, failure, returnTo;
+  let destroyed = false;
   let exhausted = false;
 
   function updateSubmit() {
@@ -168,14 +196,40 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
   input.value = studio.topic || '';
   input.oninput = updateDraft;
   updateDraft();
-  form.querySelectorAll('[data-suggestion]').forEach(button => button.onclick = event => {
+
+  const examplesToggle = query('[data-toggle-examples]');
+  const exampleButtons = form.querySelectorAll('[data-suggestion]');
+  const examplesExpanded = () => examplesToggle.getAttribute('aria-expanded') === 'true';
+  examplesToggle.onclick = event => {
+    const open = !examplesExpanded();
+    examplesToggle.setAttribute('aria-expanded', String(open));
+    if (open && !event?.detail) exampleButtons[0]?.focus();
+  };
+  query('#topic-suggestions').onkeydown = event => {
+    if (event.key !== 'Escape' || !examplesExpanded()) return;
+    event.preventDefault();
+    examplesToggle.setAttribute('aria-expanded', 'false');
+    examplesToggle.focus();
+  };
+  exampleButtons.forEach(button => button.onclick = event => {
     input.value = button.textContent;
     updateDraft();
-    // Tapping a suggestion should not open the phone keyboard over the voice samples.
+    // Return touch users to the disclosure without opening the phone keyboard.
+    const wasOpen = examplesExpanded();
+    examplesToggle.setAttribute('aria-expanded', 'false');
     if (!event?.detail) input.focus();
+    else if (wasOpen) examplesToggle.focus({ preventScroll: true });
   });
 
+  const stopExcerpt = attachExcerpts(form, origin, stopPreview, title => {
+    input.value = title;
+    updateDraft();
+    examplesToggle.setAttribute('aria-expanded', 'false');
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+  });
   function stopPreview() {
+    stopExcerpt();
     if (!preview) return;
     const { audio, button, voice } = preview;
     preview = null;
@@ -199,6 +253,7 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
     radio.onchange = () => selectVoice(radio.value);
   });
   form.querySelectorAll('[data-preview]').forEach(button => button.onclick = async () => {
+    if (destroyed || request || form.hidden) return;
     if (preview?.button === button) return stopPreview();
     const voice = button.dataset.preview;
     selectVoice(voice);
@@ -227,40 +282,97 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
     } catch { failed(); }
   });
 
-  function clearTrack() {
-    if (!track) return;
-    track.controller.abort();
-    track.player.destroy();
-    URL.revokeObjectURL(track.url);
-    track = null;
+  function renderRecent() {
+    const rows = recent.map((episode, i) => i === studio.current ? '' : recentRow(episode, i)).join('');
+    shelf.hidden = !rows;
+    shelf.innerHTML = rows ? `<section class="topic-recent" aria-labelledby="topic-recent-title">
+      <div class="topic-recent-heading">
+        <h2 id="topic-recent-title">${form.hidden ? '其他录音' : '最近生成'}</h2>
+        ${form.hidden ? '' : `<p>仅保留最近 ${recentLimit} 期，刷新页面或离开 AI 播客后清空。</p>`}
+      </div>
+      <p class="topic-error" data-topic-open-error role="alert" tabindex="-1" hidden></p>
+      <ol role="list">${rows}</ol>
+    </section>` : '';
+    for (const button of shelf.querySelectorAll('button')) {
+      const play = button.dataset.topicReplay !== undefined;
+      const index = Number(button.dataset.topicReplay ?? button.dataset.topicBack);
+      button.onclick = () => {
+        if (destroyed || request) return;
+        returnTo = play ? 'data-topic-replay' : 'data-topic-back';
+        showEpisode(index, { focus: true, play });
+      };
+    }
   }
-  function showEpisode(focus) {
+
+  // A pending seek may only be reflected in the slider until metadata arrives.
+  function rememberPosition() {
+    const audio = result.querySelector('[data-ai-sources-audio]');
+    const time = audio.readyState && !audio.error && Number.isFinite(audio.currentTime)
+      ? audio.currentTime : Number(result.querySelector('[data-seek]').value);
+    if (Number.isFinite(audio.duration) && audio.duration > 0) track.episode.duration = audio.duration;
+    track.episode.position = !audio.ended && time > 0 && time < track.episode.duration ? time : 0;
+  }
+  function clearTrack(savePosition = true) {
+    if (!track) return;
+    const { controller, player, url } = track;
+    if (savePosition) rememberPosition();
+    track = null;
+    controller.abort();
+    try { player?.destroy(); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  function showEditor(openFailed = false) {
+    if (destroyed) return;
+    if (track) {
+      track.player.pause();
+      rememberPosition();
+    }
+    const index = studio.current;
+    studio.current = null;
+    result.hidden = true;
+    form.hidden = false;
+    renderRecent();
+    let target = returnTo ? query(`[${returnTo}="${index}"]`) : query('#topic-title');
+    if (openFailed) {
+      target = query('[data-topic-open-error]');
+      target.hidden = false;
+      target.textContent = '播放器暂时打不开。录音还在，点下方的节目重试，无需重新生成。';
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }
+  function showEpisode(index, { focus = false, play = false } = {}) {
     stopPreview();
+    const episode = recent[index];
+    if (track && track.episode !== episode) clearTrack();
+    studio.current = index;
     form.hidden = true;
     result.hidden = false;
     if (!track) {
-      const url = URL.createObjectURL(studio.episode.audio);
       const controller = new AbortController();
-      result.innerHTML = episodeView(studio.episode, url);
-      const player = bindPlayer(result, studio.episode, controller.signal);
-      track = { player, url, controller };
-      if (studio.position > 0 && studio.position < studio.episode.duration) player.seek(studio.position);
-      query('[data-topic-edit]').onclick = () => {
-        player.pause();
-        result.hidden = true;
-        form.hidden = false;
-        back.hidden = false;
-        input.focus();
-        input.select();
-      };
+      try {
+        track = { episode, controller, url: URL.createObjectURL(episode.audio) };
+        result.innerHTML = episodeView(episode, track.url);
+        track.player = bindPlayer(result, episode, controller.signal);
+        query('[data-topic-edit]').onclick = () => showEditor();
+        if (!play && episode.position) track.player.seek(episode.position);
+      } catch {
+        // The completed recording is valid even if its player cannot mount.
+        clearTrack(false);
+        result.replaceChildren();
+        showEditor(true);
+        return;
+      }
     }
+    if (play) void track.player.play(episode.position);
+    renderRecent();
     if (focus) {
       query('[data-episode-toggle]').focus({ preventScroll: true });
       query('[data-topic-result] .current-track').scrollIntoView({ block: 'nearest' });
     }
   }
-  back.onclick = () => showEpisode(true);
-  if (studio.episode) showEpisode(false);
+  if (recent[studio.current]) showEpisode(studio.current);
+  else renderRecent();
 
   function showOperation(control) {
     const target = control === submit && exhausted ? query('[data-topic-alternatives] a') : control;
@@ -273,7 +385,8 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
     query('[data-wait-daily]').hidden = !waiting;
   }
   function busy(active) {
-    controls.forEach(control => { control.disabled = active; });
+    const controls = form.querySelectorAll('textarea, input, button:not([data-topic-cancel])');
+    for (const control of [...controls, ...shelf.querySelectorAll('button')]) control.disabled = active;
     submit.hidden = active;
     updateSubmit();
     progress.hidden = !active;
@@ -289,7 +402,7 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    if (request || form.hidden || exhausted) return;
+    if (destroyed || request || form.hidden || exhausted) return;
     const topic = input.value.trim();
     const reason = topicProblem(topic);
     if (reason) {
@@ -322,10 +435,11 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
         }
       });
       if (signal.aborted) return;
-      clearTrack();
-      studio.position = 0;
-      studio.episode = { ...episode, voice };
-      showEpisode(true);
+      if (!recent.length) query('.opening-shelf')?.remove();
+      recent.unshift({ ...episode, voice, position: 0 });
+      if (recent.length > recentLimit) recent.pop();
+      returnTo = null;
+      showEpisode(0, { focus: true });
     } catch (reason) {
       if (signal.aborted) return;
       error.textContent = reason instanceof PodcastError ? reason.message : '这次没能生成播客，请重试。';
@@ -341,10 +455,12 @@ export function mountTopic(container, origin, studio, bindPlayer, prefix = '#') 
     }
   };
   return { destroy() {
+    if (destroyed) return;
+    destroyed = true;
     quota.destroy();
     request?.abort();
     stopPreview();
-    if (track) studio.position = Number(query('[data-seek]').value);
     clearTrack();
+    container.replaceChildren();
   } };
 }

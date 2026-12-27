@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { aiSourcesCaseView, bindEpisode, episodePreview, stopAiSourcesAudio } from '../src/ai-sources-case.js';
-import { attachTransport, clock } from '../src/sources/transport.js';
+import { attachTransport, clock, playhead } from '../src/sources/transport.js';
+import { attachExcerpts, examples } from '../src/sources/excerpts.js';
+import { recordings } from '../src/sources/recordings.js';
 import { followCaptions } from '../src/sources/follow.js';
 
 // Run the actual player mount and navigation code without a stylesheet loader.
@@ -433,6 +435,8 @@ function playerPage(t, request, { prefix = '#', overview = {}, width = 1280 } = 
       for (const chapter of chapters) chapter.parentElement = { matches: () => false, clientHeight: 0 };
       const media = fixture({ bind: false });
       media.audio.src = html.match(/<audio[^>]*src="([^"]+)"/)?.[1] || '';
+      media.button.focus = () => { doc.activeElement = media.button; };
+      media.button.scrollIntoView = options => { media.button.scroll = options; };
       nodes = { ...media.nodes, audio: media.audio };
       for (const [attr, index] of html.matchAll(/data-source-index="(\d+)"/g)) {
         this.querySelector('[' + attr + ']').dataset.sourceIndex = index;
@@ -716,4 +720,97 @@ test('从字幕打开对应来源时高亮并聚焦原文，不会切换播放�
   assert.equal(page.get('.source-list').scrollTop, 0);
   assert.equal(page.get('.source-coverage').open, false);
   assert.equal(target.hasAttribute('data-referenced'), false);
+});
+
+test('手机讲稿、章节、来源和简报互切只改变阅读内容，不聚焦隐藏标题或重建音频', async t => {
+  const page = playerPage(t, () => assert.fail(), { width: 390, overview: {
+    items: [{ title: '访谈', url: 'https://example.org/1' }],
+  } });
+  await page.select('daily');
+  const audio = page.get('audio');
+  await audio.play();
+  audio.currentTime = 75.25;
+  audio.emit('timeupdate');
+  const selectors = ['[data-show-chapters]', '[data-show-sources]', '[data-read-notes]', '[data-read-text]'];
+  for (const [index, pane] of ['chapters', 'sources', 'notes', 'transcript'].entries()) {
+    const target = page.get(selectors[index]);
+    target.focus();
+    target.onclick();
+    assert.equal(page.doc.activeElement, target);
+    assert.equal(page.get('.daily-reader').dataset.reading, pane);
+    for (const [i, selector] of selectors.entries()) assert.equal(page.get(selector)['aria-pressed'], String(index === i));
+    assert.equal(page.get('audio'), audio);
+    assert.equal(audio.currentTime, 75.25);
+    assert.equal(audio.paused, false);
+  }
+  assert.equal(page.get('.source-notes').open, true);
+  assert.equal(page.get('.source-panel').scroll, undefined);
+  assert.equal(page.calls.mock.callCount(), 1);
+});
+
+test('节目单只显示当前标签的有效续听时间，不延用其他录音的进度', t => {
+  const saved = storage(t, { [key]: '27.25' });
+  assert.equal(playhead(src, 300), 27.25);
+  assert.equal(playhead(src + '?v=chat2', 300), 0);
+  assert.equal(playhead('blob:demo', 300), 0);
+  for (const value of ['-3', '300', '400', 'bad', 'Infinity']) {
+    saved.set(key, value);
+    assert.equal(playhead(src, 300), 0);
+  }
+  globalThis.sessionStorage.getItem = () => { throw Error('blocked'); };
+  assert.equal(playhead(src, 300), 0);
+});
+
+test('晨报开场仅在点击后读取，切换或填题时释放上段音频，首章结束即停', async t => {
+  const clips = examples.map(clip => control({ dataset: { clip }, 'aria-label': '试听' + clip }));
+  const take = control({ dataset: { takeTopic: examples[1] } });
+  const message = control();
+  const form = {
+    querySelector: () => message,
+    querySelectorAll: name => name === '[data-clip]' ? clips : [take],
+  };
+  const heard = [];
+  provide(t, 'Audio', class {
+    constructor(url) { this.src = url; this.currentTime = 0; heard.push(this); }
+    play() { this.onplaying(); return Promise.resolve(); }
+    pause() { this.paused = true; }
+    removeAttribute() {}
+    load() { this.released = true; }
+  });
+  let selected, stop;
+  stop = attachExcerpts(form, 'https://example.org', () => stop(), text => { selected = text; });
+  assert.equal(heard.length, 0);
+  await clips[0].onclick();
+  assert.equal(clips[0]['aria-pressed'], 'true');
+  assert.equal(heard[0].src, 'https://example.org/digest/' + examples[0] + '/podcast.mp3?v=chat1');
+  const lateFailure = heard[0].onerror;
+  await clips[1].onclick();
+  assert.ok(heard[0].paused && heard[0].released);
+  lateFailure();
+  assert.equal(message.textContent, '');
+  assert.equal(clips[0]['aria-pressed'], 'false');
+  assert.equal(clips[1]['aria-pressed'], 'true');
+  heard[1].currentTime = recordings[examples[1]].intro;
+  heard[1].ontimeupdate();
+  assert.ok(heard[1].released);
+  await clips[2].onclick();
+  take.onclick();
+  assert.equal(selected, recordings[examples[1]].title);
+  assert.ok(heard[2].released);
+  await clips[0].onclick();
+  heard[3].onerror();
+  assert.match(message.textContent, /暂时无法播放/);
+  assert.ok(heard[3].released);
+});
+
+test('点击简报里的实测时间会从该位置播放，再把焦点放回播放器', async t => {
+  const page = playerPage(t, () => assert.fail(), { width: 390 });
+  await page.select('daily');
+  const notes = page.get('[data-notes]');
+  notes.closest = query => query === '[data-note-start]' ? { dataset: { noteStart: '110.22' } } : null;
+  notes.emit('click');
+  assert.equal(page.get('audio').currentTime, 110.22);
+  assert.equal(page.get('audio').paused, false);
+  assert.equal(page.doc.activeElement, page.get('[data-episode-toggle]'));
+  assert.equal(page.get('[data-episode-toggle]').scroll.block, 'center');
 });

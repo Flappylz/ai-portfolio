@@ -54,6 +54,7 @@
   display:grid; grid-area:timeline; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(6px,1.2vw,15px);
   width:100%; min-width:0; align-items:center; font:400 13px/1.4 var(--mono); font-variant-numeric:tabular-nums;
 }
+.scrubber { display:grid; position:relative; width:100%; min-width:0; align-items:center; }
 .seek-controls input {
   font-size:16px;
   --played:0%; --track-fill:linear-gradient(90deg,var(--portfolio-accent) var(--played),#bacbda var(--played));
@@ -101,6 +102,7 @@
   .track-controls .episode-toggle { transition:none; }
 }
 @media(forced-colors:active) {
-  .seek-controls input { appearance:auto; padding:0; }
+  .scrubber { display:grid; position:relative; width:100%; min-width:0; align-items:center; }
+.seek-controls input { appearance:auto; padding:0; }
   .track-controls .episode-toggle { outline:1px solid ButtonText; }
 }

@@ -58,6 +58,8 @@ export function followCaptions(list, locate) {
   const observer = Observer && new Observer(() => place(true));
   observer?.observe(list);
   return {
+    pause: manual,
+    following: () => automatic,
     update(line) { current = line; place(); },
     resize() { place(true); },
     destroy() { observer?.disconnect(); },

@@ -16,6 +16,9 @@ await build({
     emptyOutDir: true,
     copyPublicDir: false,
     cssCodeSplit: false,
+    // The Worker publishes a single stylesheet. Pages can load and cache
+    // the two covers independently without blocking the application shell.
+    assetsInlineLimit: file => file.endsWith('.webp') ? true : undefined,
     rollupOptions: {
       input: path.resolve(root, 'src/sources/standalone.js'),
       output: {

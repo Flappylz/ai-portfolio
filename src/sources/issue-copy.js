@@ -73,6 +73,12 @@ export function issueGuide(week) {
   return Object.hasOwn(issues, week) ? issues[week] : undefined;
 }
 
+export function episodeTitle(data, topic, fallback = 'AI 中文晨报') {
+  const chapter = data.chapters?.[0];
+  const headline = chapter?.timing_mode && issueGuide(data.week)?.title;
+  return data.title || headline || (chapter?.timing_mode !== 'estimated_source_segment' && topic) || fallback;
+}
+
 export function excerptStart(guide, lines, duration) {
   if (!guide || !Array.isArray(lines)) return null;
   const line = lines.find(item => typeof item?.text === 'string' && item.text.includes(guide.phrase));

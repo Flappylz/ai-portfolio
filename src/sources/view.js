@@ -1,7 +1,10 @@
 import { escape as e, clock, transport } from './transport.js';
+import { art, dayLabel, magnifier } from './library.js';
+import { searchView } from './finder.js';
+import { soundline } from './soundline.js';
 import { icon } from '../icons.js';
 import { currentIndex, externalUrl } from './catalog.js';
-import { excerptStart, issueGuide } from './issue-copy.js';
+import { episodeTitle, excerptStart, issueGuide } from './issue-copy.js';
 
 export function externalLink(url, label, className = 'text-link') {
   return url ? `<a class="${className}" href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)} <span aria-hidden="true">↗</span></a>` : '';
@@ -47,23 +50,47 @@ function briefLabels(text) {
     .replace(/(^- |^|。)动作：/g, '$1可以试试　');
 }
 
+// Apply only to the production note, never to a quoted passage about HTTP
+// or an original source. The plain Markdown download remains verbatim.
+function readerNote(line) {
+  return line
+    .replace(/^## 采集说明$/, '## 资料范围与制作说明')
+    .replace(/OpenAI 摘要接口返回 HTTP 429，(?:改)?由 Codex 编写，双人声音由 AI 合成。/, '本期讲稿由 Codex 编写，两位主播的声音由 AI 合成。')
+    .replace('另有 3 个 B 站候选账号缺少 UID，8 个公众号未接入。', '本期未收录另外 3 个 B 站账号和 8 个公众号的内容。')
+    .replace('9 个 YouTube 频道和 3 个 B 站账号均读取成功，失败源为 0。', '本期查看了 9 个 YouTube 频道和 3 个 B 站账号。')
+    .replace('B 站通过公开 RSS 获取投稿，', 'B 站的公开投稿中，')
+    .replace('B 站通过公开 RSS 读取，', 'B 站的公开投稿中，')
+    .replace('均通过公开 RSS 读取。', '的投稿来自公开订阅。')
+    .replace('的公开 RSS 在窗口内均未检出投稿', '的公开订阅中，这段时间都没有查到新投稿')
+    .replace('在本期窗口内未检出投稿', '在这段时间没有查到新投稿')
+    .replace('在窗口内没有检出投稿', '在这段时间没有查到新投稿')
+    .replace('在窗口内未检出新投稿', '在这段时间没有查到新投稿')
+    .replace('未检出投稿', '没有查到新投稿');
+}
+
 export function notesView(text, data) {
   const rows = text.split(/\r?\n/);
   // A re-recorded episode can have different chapter times than its original brief.
   const chapters = new Map((data?.chapters || []).filter(chapter =>
-    chapter.timing_mode === 'measured_turns' && Number.isFinite(chapter.start_seconds))
-    .map(chapter => [chapter.title, clock(chapter.start_seconds)]));
+    chapter.timing_mode === 'measured_turns' && Number.isFinite(chapter.start_seconds) && chapter.start_seconds >= 0)
+    .map(chapter => [chapter.title, chapter.start_seconds]));
   let retimed = false;
+  let productionNote = false;
   const archived = !!issueGuide(data?.week);
   const body = rows.map(line => {
     const plain = line.trim().replaceAll('**', '').replace(/^\*(.+)\*$/, '$1');
-    const value = archived ? briefLabels(plain) : plain;
+    if (/^## /.test(plain)) productionNote = plain === '## 采集说明';
+    const value = productionNote ? readerNote(plain) : archived ? briefLabels(plain) : plain;
     if (!value || value.startsWith('# ') || value === '---') return '';
-    const marker = /^- (\d+:\d\d)\s+(.+)$/.exec(value);
+    const marker = /^(?:-|#{2,5})\s+(\d+:\d\d)\s+(.+)$/.exec(value);
     if (marker && chapters.has(marker[2])) {
-      const time = chapters.get(marker[2]);
+      const start = chapters.get(marker[2]);
+      const time = clock(start);
       retimed ||= marker[1] !== time;
-      return `<p>${time}　${e(marker[2])}</p>`;
+      const button = `<button type="button" data-note-start="${start}" aria-label="从 ${time} 播放，${e(marker[2])}">
+        ${icon('play', 13)}<span>${time}　${e(marker[2])}</span>
+      </button>`;
+      return value.startsWith('#') ? `<h3>${button}</h3>` : button;
     }
     if (/^#{2,5} /.test(value)) return `<h3>${prose(value.replace(/^#+ /, ''))}</h3>`;
     if (/^\|[- :|]+\|$/.test(value)) return '';
@@ -98,11 +125,6 @@ function sourceView(episode) {
   const names = new Map((episode.sources || []).map(source => [source.id, source.name]));
   return `<details class="source-panel">
     <summary>原始来源 <small>${items.length} 条</small></summary>
-    ${history.length ? `<details class="source-coverage">
-      <summary>本期查看了哪些频道？</summary>
-      <p>${episode.window?.from && episode.window?.to ? e(episode.window.from) + ' 至 ' + e(episode.window.to) + '，' : ''}系统读取了 ${history.filter(row => row.status === 'ok').length} 个频道的更新，本期共收录 ${items.length} 条视频。</p>
-      <ul>${history.map(row => `<li>${e(names.get(row.source_id) || row.source_id)} <span>${statuses[row.status] || '未查看'}</span></li>`).join('')}</ul>
-    </details>` : ''}
     <ol class="source-list">${items.map((item, index) => {
       const href = externalUrl(item.url);
       return `<li data-source-index="${index}" tabindex="-1">
@@ -111,14 +133,13 @@ function sourceView(episode) {
         ${item.summary && !editorialReminder.test(String(item.summary).trim()) ? `<p>${e(item.summary)}</p>` : ''}
       </li>`;
     }).join('')}</ol>
+    ${history.length ? `<details class="source-coverage">
+      <summary>本期查看了哪些频道？</summary>
+      <p>${episode.window?.from && episode.window?.to ? e(episode.window.from) + ' 至 ' + e(episode.window.to) + '，' : ''}系统读取了 ${history.filter(row => row.status === 'ok').length} 个频道的更新，本期共收录 ${items.length} 条视频。</p>
+      <ul>${history.map(row => `<li>${e(names.get(row.source_id) || row.source_id)} <span>${statuses[row.status] || '未查看'}</span></li>`).join('')}</ul>
+    </details>` : ''}
     ${items.length ? '' : '<p>本期没有提供来源链接。</p>'}
   </details>`;
-}
-
-function episodeTitle(data, topic) {
-  const chapter = data.chapters?.[0];
-  const headline = chapter?.timing_mode && issueGuide(data.week)?.title;
-  return data.title || headline || (chapter?.timing_mode !== 'estimated_source_segment' && topic) || 'AI 中文晨报';
 }
 
 function readingView(data, lines, duration, hasNotes) {
@@ -180,17 +201,21 @@ function sourceShortcut(line, data) {
       scope = '本章';
     }
   }
-  const label = (targets.length ? scope : '本期') + '来源';
+  // Issue-wide links appear once in the index, never on every line.
+  if (!targets.length) return '';
+  const label = scope + '来源';
   return `<button type="button" data-line-source="${targets.join(',')}" aria-label="${clock(line.start_seconds)}，查看${label}">${label}</button>`;
 }
 
 export function captionRows(lines, showSpeaker = false, data) {
   return lines.map((line, i) => {
-    const play = `<button type="button" data-line="${i}" title="${e(line.speaker)} · 从 ${clock(line.start_seconds)} 播放">
-      <span>${clock(line.start_seconds)}</span><span><span class="${showSpeaker ? 'caption-speaker' : 'listen-sr'}">${e(line.speaker)}　</span>${e(line.text)}</span>
+    const name = showSpeaker && line.speaker ? `<span class="caption-speaker">${e(line.speaker)}</span>` : '';
+    const play = `<button type="button" data-line="${i}" title="${line.speaker ? e(line.speaker) + ' · ' : ''}从 ${clock(line.start_seconds)} 播放">
+      <span class="cue-stamp">${clock(line.start_seconds)}${name}</span><span data-cue-text>${e(line.text)}</span>
     </button>`;
     const shortcut = sourceShortcut(line, data);
-    return shortcut ? `<div class="caption-entry">${play}${shortcut}</div>` : play;
+    if (shortcut) return `<div class="caption-entry">${play}${shortcut}</div>`;
+    return data?.items?.length ? `<div class="cue-row">${play}</div>` : play;
   }).join('');
 }
 
@@ -204,12 +229,14 @@ export function captions(lines, measured, { script, showSpeaker = false, data } 
     <div class="caption-heading">
       <h2><button type="button" data-caption-toggle aria-expanded="true" aria-controls="caption-lines">边听边读</button></h2>
       <div class="caption-controls">
+        ${hasScript ? `<button type="button" data-find-text aria-label="搜索讲稿" title="搜索讲稿" aria-expanded="false">${magnifier}</button>` : ''}
         ${hasScript ? '<button type="button" data-follow-line aria-controls="caption-lines">定位当前句</button>' : ''}
         <button type="button" data-caption-size="-1" aria-label="缩小字幕" title="缩小字幕">−</button>
         <button type="button" data-caption-size="1" aria-label="放大字幕" title="放大字幕">+</button>
       </div>
     </div>
-    <div id="caption-hint" class="caption-hint">${hasScript ? `<span${measured ? ' class="listen-sr"' : ''}>${hint}。</span>点一句字幕，从这里开始听。` : ''}</div>
+    ${hasScript ? searchView() : ''}
+    <div id="caption-hint" class="caption-hint${measured ? ' listen-sr' : ''}">${hasScript ? `<span${measured ? ' class="listen-sr"' : ''}>${hint}。</span>点一句字幕，从这里开始听。` : ''}</div>
     <div id="caption-lines" tabindex="0" role="region" aria-label="逐句讲稿" aria-describedby="caption-hint">
       ${lines.length ? captionRows(lines, showSpeaker, data) : empty}
     </div>
@@ -222,7 +249,7 @@ export function editionView({ data, library }) {
   if (latest && !dates.includes(latest)) dates.unshift(latest);
   if (!dates.includes(data.week)) dates.unshift(data.week);
   const showYear = dates.some(date => date.slice(0, 4) !== dates[0].slice(0, 4));
-  return `<label><span>节目日期</span><select data-edition aria-label="选择节目日期，共 ${dates.length} 期">
+  return `<label><span class="listen-sr">节目日期</span><select data-edition aria-label="选择节目日期，共 ${dates.length} 期">
     ${dates.map(date => {
       const [year, month, day] = date.split('-');
       const label = month.startsWith('W') ? `第 ${Number(month.slice(1))} 周` : `${Number(month)} 月 ${Number(day)} 日`;
@@ -231,38 +258,44 @@ export function editionView({ data, library }) {
   </select></label>`;
 }
 
-// The faceted edge joins the same studio cover to the editor and both players.
-export const studioCover = `<span class="studio-cover" aria-hidden="true">
-  <svg viewBox="0 0 60 200" preserveAspectRatio="none" focusable="false">
-    <path fill="var(--studio-paper)" d="M60 0V200H0L39 86Z"/>
-    <path fill="var(--studio-mint)" d="M60 0 39 86 22 59Z"/>
-    <path fill="var(--studio-orange)" d="M39 86 0 200 45 170Z"/>
-  </svg>
-</span>`;
+// The programme illustration also identifies custom recordings.
+export const studioCover = art();
 
 export function playerView({ data, lines, urls, duration, topic }) {
   const title = episodeTitle(data, topic);
-  const label = data.week + ' 晨报';
+  const label = (data.week || '') + ' 晨报';
+  const speakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))].slice(0, 2).join('、');
   const measured = data.transcript_timing === 'measured_turns' && lines.length > 0;
   const details = [
-    urls.original && '试听重新配音的版本',
-    data.chapters.length && `<button type="button" data-show-chapters aria-controls="track-chapters" aria-label="查看本期章节，共 ${data.chapters.length} 章">${icon('list', 17)}${data.chapters.length} 个章节</button>`,
-    data.items?.length && `<button type="button" data-show-sources aria-label="查看原始来源，共 ${data.items.length} 条">${icon('book', 17)}${data.items.length} 条来源</button>`,
+    data.chapters.length && `<button type="button" data-show-chapters aria-controls="track-chapters" aria-label="查看本期章节，共 ${data.chapters.length} 章">${icon('list', 15)}${data.chapters.length} 个章节</button>`,
+    data.items?.length && `<button type="button" data-show-sources aria-label="查看原始来源，共 ${data.items.length} 条">${icon('book', 15)}${data.items.length} 条来源</button>`,
   ].filter(Boolean).join('');
-  return `<section class="current-track" aria-label="当前节目">
-      ${studioCover}
+  const graph = soundline(data.week, urls.audio, duration, data.chapters);
+  return `<div class="daily-reader" data-reading="transcript">
+    <div class="track-dock">
+    <section class="current-track" aria-label="当前节目">
+      ${art(data.week)}
       <div class="track-copy">
-        ${details ? `<p class="track-meta track-shortcuts">${details}</p>` : ''}
+        <p class="track-meta">
+          <span>${e(dayLabel(data.week))}${speakers ? ' · ' + e(speakers) : ''}${urls.original ? ' · 试听重新配音的版本' : ''}</span>
+        </p>
         <h2 class="track-title">${e(title)}</h2>
       </div>
-      ${transport(urls.audio, label, duration, '', data.chapters.length > 0)}
+      ${transport(urls.audio, label, duration, '', data.chapters.length > 0, graph)}
     </section>
+    <div class="track-shortcuts" role="group" aria-label="本期内容">
+      <button type="button" data-read-text aria-pressed="true">讲稿</button>
+      ${details}
+      <button type="button" data-read-notes aria-pressed="false">${urls.notes ? '简报' : '文件'}</button>
+    </div>
+    </div>
     <div class="listening-layout">
       <div class="episode-sidebar">
         ${chapterMenu(data)}
         ${sourceView(data)}
       </div>
-      ${captions(lines, measured, { script: urls.script, data })}
+      ${captions(lines, measured, { script: urls.script, showSpeaker: true, data })}
+      ${data.items?.length ? '<button type="button" data-playing-source hidden>本期来源</button>' : ''}
     </div>
     <div class="track-materials">
       <details class="source-notes">
@@ -273,5 +306,6 @@ export function playerView({ data, lines, urls, duration, topic }) {
         <p class="production-note">两位主播的声音由 AI 合成。</p>
         ${readingView(data, lines, duration, !!urls.notes)}
       </details>
-    </div>`;
+    </div>
+  </div>`;
 }

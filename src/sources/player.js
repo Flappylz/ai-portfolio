@@ -6,6 +6,9 @@ import { demoReturn, linkArchitecture } from '../site-frame.js';
 import { attachTransport, escape as e, sourceOrigin } from './transport.js';
 import { catalogue, currentIndex, estimateLines, fileUrl, selection } from './catalog.js';
 import { captionRows, editionView, notesView, playerView } from './view.js';
+import { mountLibrary, mountPortfolioMenu } from './library.js';
+import { bindSearch } from './finder.js';
+import { bindSeekHint, drawClip } from './soundline.js';
 import { mountTopic } from './topic.js';
 
 function setting(key) {
@@ -73,17 +76,49 @@ function bindPlayer(container, model, signal) {
   const captionSection = query('.caption-section');
   const tracking = followCaptions(captions, query('[data-follow-line]'));
   signal.addEventListener('abort', tracking.destroy, { once: true });
+  const finder = bindSearch(captionSection, captions, tracking, signal);
   const toggle = query('[data-caption-toggle]');
   const decrease = query('[data-caption-size="-1"]');
   const increase = query('[data-caption-size="1"]');
   const chapterButtons = [...container.querySelectorAll('[data-chapter-index]')];
   let lineButtons = [...container.querySelectorAll('[data-line]')];
+  // A single edition-wide shortcut follows the current turn when no more
+  // specific source exists. Never move a control away from the keyboard user.
+  const issueLink = query('[data-playing-source]');
+  function placeSource(line) {
+    if (!issueLink || issueLink === issueLink.ownerDocument?.activeElement) return;
+    const row = line?.closest?.('.cue-row');
+    issueLink.hidden = !row;
+    if (row) row.append(issueLink);
+  }
+  if (issueLink) {
+    issueLink.onblur = () => placeSource(lineButtons[currentLine]);
+    issueLink.onclick = () => showSources();
+  }
   const retryScript = query('[data-script-retry]');
   const previous = query('[data-skip="-1"]');
   const forward = query('[data-skip="1"]');
   const indexToggle = query('[data-index-toggle]');
   const chapterList = query('#track-chapters');
   const chapters = data?.chapters ?? [];
+  const slider = query('[data-seek]');
+  bindSeekHint(slider, chapters, model.audio ? lines : []);
+  if (model.audio) void drawClip(slider, model.audio, model.duration, signal);
+  const daily = query('.daily-reader');
+  const transcriptTab = query('[data-read-text]');
+  const notesTab = query('[data-read-notes]');
+  const compact = indexToggle && window.matchMedia?.('(max-width: 760px)');
+  function readPane(pane) {
+    if (!daily || !indexToggle) return;
+    daily.dataset.reading = pane;
+    for (const [selector, name] of [['[data-read-text]', 'transcript'], ['[data-show-chapters]', 'chapters'],
+      ['[data-show-sources]', 'sources'], ['[data-read-notes]', 'notes']]) {
+      const button = query(selector);
+      if (compact?.matches) button?.setAttribute('aria-pressed', String(name === pane));
+      else button?.removeAttribute('aria-pressed');
+    }
+    if (pane === 'transcript') tracking.resize();
+  }
   let selectedChapter = -1;
   let currentLine = -1;
   let position = 0;
@@ -110,11 +145,15 @@ function bindPlayer(container, model, signal) {
     buttons[old]?.removeAttribute('aria-current');
     const active = buttons[current];
     active?.setAttribute('aria-current', 'true');
-    if (buttons === lineButtons) tracking.update(active);
+    if (buttons === lineButtons) {
+      placeSource(active);
+      tracking.update(active);
+    }
     else if (!active?.parentElement.matches(':focus-within')) keepVisible(active);
   }
   function sync(time) {
     position = time;
+    model.onPosition?.(time);
     const chapter = currentIndex(chapters, time);
     if (chapter !== selectedChapter) {
       highlight(chapterButtons, selectedChapter, chapter);
@@ -131,18 +170,30 @@ function bindPlayer(container, model, signal) {
   const player = attachTransport(container, sync);
   controls();
   function playAt(seconds) {
+    finder?.close(false);
     player.play(+seconds);
     tracking.resume();
   }
-  const excerpt = query('[data-issue-excerpt]');
-  if (excerpt) excerpt.onclick = () => {
-    playAt(Number(excerpt.dataset.issueExcerpt));
+  function playFromNotes(seconds) {
+    playAt(Number(seconds));
     const toggle = query('[data-episode-toggle]');
     toggle.focus({ preventScroll: true });
     toggle.scrollIntoView({ block: 'center' });
-  };
-  query('[data-seek]').addEventListener('input', tracking.resume);
-  container.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', tracking.resume));
+  }
+  const excerpt = query('[data-issue-excerpt]');
+  if (excerpt) excerpt.onclick = () => playFromNotes(excerpt.dataset.issueExcerpt);
+  query('[data-notes]')?.addEventListener('click', event => {
+    const jump = event.target.closest('[data-note-start]');
+    if (jump) playFromNotes(jump.dataset.noteStart);
+  });
+  function resumeLine() {
+    finder?.close(false);
+    tracking.resume();
+  }
+  const followButton = query('[data-follow-line]');
+  if (followButton) followButton.onclick = resumeLine;
+  slider.addEventListener('input', resumeLine);
+  container.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', resumeLine));
   function step(by) {
     const chapter = chapters[selectedChapter + by];
     if (chapter) playAt(chapter.start_seconds);
@@ -158,19 +209,36 @@ function bindPlayer(container, model, signal) {
     if (open) keepVisible(chapterButtons[selectedChapter], true);
   }
   if (indexToggle) {
-    const compact = window.matchMedia?.('(max-width: 760px)');
-    const layout = () => showChapters(!compact?.matches);
+    const layout = () => {
+      readPane('transcript');
+      showChapters(!compact?.matches);
+    };
     layout();
     compact?.addEventListener?.('change', layout, { signal });
     indexToggle.onclick = () => showChapters(chapterList.hidden);
+    if (transcriptTab) transcriptTab.onclick = () => {
+      readPane('transcript');
+      if (collapsed) toggle.click();
+    };
+    if (notesTab) notesTab.onclick = () => {
+      readPane('notes');
+      const panel = query('.source-notes');
+      panel.open = true;
+    };
+    const panel = query('.source-panel');
+    if (panel && !compact?.matches && chapters.length <= 7 && data?.items?.length) panel.open = true;
   }
   const chapterLink = query('[data-show-chapters]');
   if (chapterLink) chapterLink.onclick = () => {
+    readPane('chapters');
     showChapters(true);
-    indexToggle.focus({ preventScroll: true });
-    query('.track-index').scrollIntoView({ block: 'nearest' });
+    if (!compact?.matches) {
+      indexToggle.focus({ preventScroll: true });
+      query('.track-index').scrollIntoView({ block: 'nearest' });
+    }
   };
   function showSources(indices = '') {
+    readPane('sources');
     const panel = query('.source-panel');
     panel.open = true;
     const targets = indices ? indices.split(',') : [];
@@ -183,12 +251,15 @@ function bindPlayer(container, model, signal) {
       const coverage = query('.source-coverage');
       if (coverage) coverage.open = false;
     }
-    (first || query('.source-panel > summary')).focus({ preventScroll: true });
-    (first || panel).scrollIntoView({ block: 'start' });
+    if (first || !compact?.matches) {
+      (first || query('.source-panel > summary')).focus({ preventScroll: true });
+      (first || panel).scrollIntoView({ block: 'start' });
+    }
   }
   const sourceLink = query('[data-show-sources]');
   if (sourceLink) sourceLink.onclick = () => showSources();
   toggle.onclick = () => {
+    finder?.close(false);
     collapsed = !collapsed;
     persist('collapsed', collapsed);
     controls();
@@ -212,7 +283,7 @@ function bindPlayer(container, model, signal) {
       lines = estimateLines(script, model.duration);
       if (!lines.length) throw new Error();
       const restoreFocus = retryScript === captions.ownerDocument.activeElement;
-      captions.innerHTML = captionRows(lines, false, data);
+      captions.innerHTML = captionRows(lines, true, data);
       lineButtons = [...captions.querySelectorAll('[data-line]')];
       controls();
       sync(position);
@@ -245,15 +316,23 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   let controller;
   let active;
   let studio = {};
-  host.innerHTML = `${demoReturn('ai-sources', podcastName, base)}
+  host.innerHTML = `<div class="listen-bar">${demoReturn('ai-sources', podcastName, base)}
     <header class="listen-heading">
       <h1 class="portfolio-page-title">${podcastName}</h1>
       <nav class="listen-switch" aria-label="收听内容">
         <a data-mode="daily" href="${prefix}daily">${icon('wave', 19)}每日晨报</a>
         <a data-mode="topic" href="${prefix}topic">${icon('mic', 19)}主题播客</a>
       </nav>
+      <button type="button" class="library-opener" data-open-library hidden aria-expanded="false" aria-haspopup="dialog">${icon('list', 16)}节目单 <small></small></button>
       <div class="edition-picker"></div>
-    </header><div data-player-body></div>`;
+    </header></div>
+    <div class="listen-bench">
+      <aside data-library-slot hidden aria-label="查找晨报"><div data-show-library></div></aside>
+      <div data-player-body></div>
+    </div>
+    <dialog class="library-dialog" data-library-dialog aria-label="晨报节目单"></dialog>`;
+  const restoreMenu = mountPortfolioMenu(host);
+  const shelf = mountLibrary(host, prefix, origin);
   const body = host.querySelector('[data-player-body]');
   const picker = host.querySelector('.edition-picker');
   const dailyTab = host.querySelector('[data-mode="daily"]');
@@ -265,6 +344,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
   }
   dailyTab.onclick = topicTab.onclick = keepPlaying;
   function showDates(week) {
+    shelf?.show(library, week);
     picker.innerHTML = editionView({ data: { week }, library });
     const edition = picker.querySelector('select');
     edition.onchange = () => { location.hash = prefix + 'daily/' + edition.value; };
@@ -293,6 +373,7 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
     picker.replaceChildren();
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (isTopic) {
+      shelf?.hide();
       active = mountTopic(body, origin, studio, bindPlayer, prefix);
       return;
     }
@@ -328,8 +409,9 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       if (!Array.isArray(data.items) || !Array.isArray(data.chapters)) throw new Error();
       const lines = Array.isArray(data.transcript) ? data.transcript : [];
       const topic = data.transcript_timing === 'measured_turns' ? data.chapters?.[0]?.title : '';
-      const model = { data, lines, duration, urls, topic };
+      const model = { data, lines, duration, urls, topic, onPosition: shelf?.position };
       body.innerHTML = playerView(model);
+      shelf?.update(data.week, body.querySelector('.track-title').textContent, duration);
       dailyTab.href = prefix + 'daily/' + data.week;
       active = bindPlayer(body, model, signal);
       if (urls.notes) bindNotes(body, urls.notes, signal, data);
@@ -344,5 +426,5 @@ export function mountPlayer(host, { base = '', prefix = '#/apps/ai-sources/', or
       body.querySelector('button').onclick = () => { library = null; select(route); };
     }
   }
-  return { select, destroy() { stop(); studio = {}; } };
+  return { select, destroy() { stop(); shelf?.destroy(); restoreMenu?.(); studio = {}; } };
 }

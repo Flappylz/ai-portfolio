@@ -1,0 +1,142 @@
+/* The cover and the audio share a compact band so the transcript, chapter
+   rail and programme list have room to be read at the same time. */
+.daily-reader, .track-dock { min-width:0; position:relative; }
+.track-dock { z-index:3; background:var(--portfolio-bg); }
+.sources-app .current-track {
+  --on-air:#c2d2e6;
+  display:grid; grid-template-columns:110px minmax(0,1fr);
+  grid-template-areas:"art title" "art audio";
+  column-gap:19px; row-gap:6px; align-items:center; min-width:0; padding:14px 18px 14px 14px;
+  color:white; border-radius:12px; background:linear-gradient(105deg,#142c47 25%,#132a43 74%,#12253e);
+  container:studio / inline-size;
+}
+.current-track .studio-cover { grid-area:art; width:100%; aspect-ratio:1; border-radius:7px; }
+.current-track .track-copy { grid-area:title; min-width:0; align-self:center; }
+.current-track .track-meta {
+  color:var(--on-air); font:450 13px/1.5 var(--portfolio-font); font-variant-numeric:tabular-nums;
+  margin:0 0 5px;
+}
+.daily-reader .track-meta { padding-right:190px; }
+.sources-app .current-track .track-title {
+  font:650 23px/1.32 var(--portfolio-font); margin:0; letter-spacing:-.015em; text-wrap:pretty;
+  color:#fff; overflow-wrap:anywhere;
+}
+.current-track .player-track { grid-area:audio; align-self:center; color:white; }
+.track-shortcuts {
+  position:absolute; right:15px; top:6px; display:flex; align-items:center; gap:10px;
+}
+.track-shortcuts button { display:inline-flex; justify-content:center; align-items:center; gap:6px;
+  height:40px; color:#dceaff; font-size:13px; font-weight:500; padding:0 5px; border-radius:5px; }
+.track-shortcuts button:hover { background:#ffffff15; color:white; }
+.track-shortcuts :is([data-read-text],[data-read-notes]) { display:none; }
+.sources-app .track-controls { gap:3px; grid-template-columns:38px 48px 38px minmax(0,1fr) 48px; grid-template-areas:"back play forward timeline rate"; }
+.sources-app .track-controls.with-chapters {
+  grid-template-columns:34px 40px 48px 40px 34px minmax(0,1fr) 48px;
+  grid-template-areas:"prev back play forward next timeline rate";
+}
+.sources-app .track-controls :is(.track-skip,.track-jump,.rate-control) { width:100%; height:42px; color:#edf4ff; }
+.sources-app .track-controls :is(.track-skip,.track-jump,.rate-control):disabled { opacity:.5; }
+.sources-app .track-controls :is(.track-skip,.track-jump,.rate-control):enabled:hover { background:#ffffff1c; color:white; }
+.sources-app .track-controls .episode-toggle { width:44px; height:44px; background:#fff; color:#132b45; }
+.sources-app .track-controls .episode-toggle:hover { background:#c9ffed; }
+.sources-app .episode-toggle .play-symbol { border-block-width:8px; border-left-width:13px; margin-left:4px; }
+.sources-app .episode-toggle.playing .play-symbol { border-block-width:0; border-inline-width:4px; height:16px; margin:0; }
+.sources-app .episode-toggle.is-loading::after { border-color:#2857ed35; border-top-color:#2857ed; }
+.sources-app .track-skip svg { width:19px; height:19px; }
+.sources-app .track-jump svg { width:28px; height:28px; }
+.sources-app .track-jump span { font-size:11px; font-weight:550; }
+.sources-app .track-controls .rate-control {
+  font:500 13px/1 var(--portfolio-font); background:#ffffff0c; border-color:#ffffff52; height:32px; border-radius:8px;
+}
+.current-track .seek-controls { font-size:12px; gap:10px; padding:0 10px; color:#e3ecfa; }
+.current-track .scrubber { --needle:#64e6cb; }
+.current-track .scrubber input {
+  --track-fill:linear-gradient(90deg,var(--needle) var(--played),#8094ac var(--played));
+  height:40px; position:relative; z-index:1;
+}
+.current-track input::-webkit-slider-thumb { background:var(--needle); width:12px; height:12px; margin-top:-4px; }
+.current-track input::-moz-range-thumb { background:var(--needle); width:12px; height:12px; }
+.current-track .measured input { --track-fill:transparent; }
+.current-track .measured input::-webkit-slider-thumb {
+  width:12px; height:28px; border-radius:4px; margin-top:-11px;
+  background:linear-gradient(90deg,transparent 4px,#83ffe3 4px 8px,transparent 8px);
+}
+.current-track .measured input::-moz-range-thumb {
+  height:28px; border-radius:4px;
+  background:linear-gradient(90deg,transparent 4px,#83ffe3 4px 8px,transparent 8px);
+}
+.current-track .measured input:hover::-webkit-slider-thumb { box-shadow:none; }
+.current-track .measured input:active::-webkit-slider-thumb { background:white; }
+.soundline { position:absolute; inset:5px 6px; pointer-events:none; }
+.soundline svg { position:absolute; inset:0; width:100%; height:100%; color:#96b0cb; }
+.soundline svg:nth-child(2) { color:var(--needle); clip-path:inset(0 calc(100% - var(--played, 0%)) 0 0); }
+.soundline .chapter-marks { opacity:.9; }
+.seek-hint {
+  pointer-events:none; z-index:4; position:absolute; bottom:calc(100% + 4px); transform:translateX(-50%);
+  padding:6px 10px; border-radius:6px; white-space:nowrap; color:var(--portfolio-ink); background:white;
+  box-shadow:0 2px 10px #07101f44; max-width:min(320px,90vw); overflow:hidden; text-overflow:ellipsis;
+  font:500 13px/1.45 var(--portfolio-font); font-variant-numeric:tabular-nums;
+}
+.listen-bench .episode-feedback:not(:empty) { font-size:13px; color:#ffd4bf; }
+.current-track :focus-visible,.track-shortcuts button:focus-visible { outline-color:#68e4cb; outline-offset:1px; }
+
+@media(min-width:761px) and (min-height:660px) {
+  .track-dock { position:sticky; top:0; }
+}
+@media(max-width:1100px) {
+  .sources-app .current-track { grid-template-columns:98px minmax(0,1fr); column-gap:14px; }
+  .sources-app .current-track .track-title { font-size:21px; }
+}
+@media(max-width:760px) {
+  .sources-app .current-track {
+    grid-template-areas:"art title" "audio audio"; grid-template-columns:62px minmax(0,1fr);
+    padding:13px 14px 11px; gap:2px 13px; border-radius:10px;
+  }
+  .current-track .studio-cover { border-radius:5px; }
+  .current-track .track-meta { font-size:12px; padding:0; margin-bottom:3px; }
+  .sources-app .current-track .track-title { font-size:18px; line-height:1.35; letter-spacing:-.012em; }
+  .track-shortcuts {
+    position:static; display:flex; gap:0; justify-content:space-between; border-bottom:1px solid var(--portfolio-line);
+    margin-top:2px; background:var(--portfolio-bg);
+  }
+  .track-shortcuts button, .track-shortcuts :is([data-read-text],[data-read-notes]) {
+    display:inline-flex; position:relative; border-radius:0; min-width:44px; height:44px;
+    font-size:14px; background:transparent; color:var(--portfolio-copy); padding:0 5px;
+  }
+  .track-shortcuts .icon { display:none; }
+  .track-shortcuts button:focus-visible { outline-color:var(--portfolio-accent); }
+  .track-shortcuts button:is(:hover,[aria-pressed=true]) { background:transparent; color:var(--portfolio-accent); }
+  .track-shortcuts button[aria-pressed=true] { font-weight:650; }
+  .track-shortcuts button[aria-pressed=true]::after {
+    content:""; position:absolute; bottom:-1px; left:4px; right:4px;
+    background:currentColor; height:3px; border-radius:2px;
+  }
+}
+@container audio-track (max-width:539px) {
+  .sources-app .track-controls, .sources-app .track-controls.with-chapters {
+    gap:0 4px; grid-template-columns:repeat(3,minmax(0,1fr)) 54px;
+    grid-template-areas:"timeline timeline timeline timeline" "back play forward rate";
+  }
+  .sources-app .track-controls.with-chapters {
+    grid-template-columns:repeat(5,minmax(0,1fr)) 48px;
+    grid-template-areas:"timeline timeline timeline timeline timeline timeline" "prev back play forward next rate";
+  }
+  .current-track .seek-controls { padding:0; }
+  .current-track .scrubber input { height:38px; }
+  .soundline { inset-block:6px; }
+  .sources-app .track-controls :is(.track-skip,.track-jump) { width:min(100%,48px); height:44px; }
+  .sources-app .track-controls .rate-control { height:42px; background:none; border:0; font-size:14px; }
+  .sources-app .track-skip svg { width:21px; height:21px; }
+  .sources-app .track-jump svg { width:30px; height:30px; }
+}
+@media(max-width:365px) {
+  .sources-app .current-track { grid-template-columns:52px minmax(0,1fr); padding:10px; gap:2px 10px; }
+  .sources-app .current-track .track-title { font-size:16px; }
+  .track-shortcuts button, .track-shortcuts :is([data-read-text],[data-read-notes]) { font-size:13px; padding:0 2px; }
+}
+@media(forced-colors:active) {
+  .current-track .scrubber input { appearance:auto; }
+  .soundline { display:none; }
+  .sources-app .current-track { border:1px solid CanvasText; }
+  .track-shortcuts button[aria-pressed=true] { border-bottom:3px solid Highlight; }
+}

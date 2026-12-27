@@ -1,0 +1,35 @@
+.opening-shelf { margin-top:6px; padding-top:16px; border-top:1px solid var(--portfolio-line); }
+.opening-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 16px; margin-bottom:12px; }
+.opening-head h3 { margin:0; font:650 16px/1.5 var(--portfolio-font); }
+.opening-head span,.opening p { font:400 13px/1.4 var(--portfolio-font); color:var(--portfolio-muted); margin:0; }
+.opening-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,2.4vw,38px); }
+.opening { min-width:0; display:flex; align-items:flex-start; gap:14px; }
+.opening .studio-cover { width:clamp(64px,6.9vw,92px); aspect-ratio:1; border-radius:8px; flex:none; }
+.opening h4 { font:550 15px/1.5 var(--portfolio-font); margin:4px 0 0; text-wrap:pretty; }
+.opening-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0 18px; margin:1px 0 -4px; }
+.opening-actions button {
+  display:inline-flex; height:44px; align-items:center; gap:5px; justify-content:center;
+  font:500 13px/1.5 var(--portfolio-font); color:var(--portfolio-accent);
+}
+.opening-actions [data-clip] { min-width:60px; font-variant-numeric:tabular-nums; color:var(--portfolio-ink); }
+.opening-actions [aria-pressed=true] { color:var(--portfolio-accent); }
+.opening-actions i { width:10px; height:10px; background:currentColor; margin-right:4px; }
+.opening-actions [data-take-topic] { padding-right:4px; }
+.opening-actions [data-take-topic] .icon { transform:rotate(-135deg); }
+.opening-actions button:enabled:hover { text-decoration:underline; text-underline-offset:3px; }
+.opening-actions button:disabled { opacity:.55; }
+@media(max-width:960px) {
+  .opening { gap:10px; }
+  .opening-actions { gap:0 10px; }
+  .opening h4 { font-size:14px; }
+}
+@media(max-width:830px) {
+  .opening-head { gap:0 10px; }
+  .opening-head span { font-size:12px; }
+  .opening-grid { grid-template-columns:1fr; gap:0; }
+  .opening { gap:14px; padding-block:12px; }
+  .opening + .opening { border-top:1px solid var(--portfolio-line); }
+  .opening .studio-cover { width:76px; }
+  .opening-head { margin-bottom:0; }
+  .opening-actions { gap:0 20px; }
+}

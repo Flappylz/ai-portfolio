@@ -5,6 +5,12 @@ import { editionView, notesView, playerView } from '../src/sources/view.js';
 import { excerptStart, issueGuide } from '../src/sources/issue-copy.js';
 import { aiSourcesCaseView } from '../src/ai-sources-case.js';
 import { clock, sourceOrigin, transport } from '../src/sources/transport.js';
+import { entries, matchesShow, playlistView, art } from '../src/sources/library.js';
+import { matchesInText } from '../src/sources/finder.js';
+import { drawClip, soundline } from '../src/sources/soundline.js';
+import { envelope } from '../src/sources/envelope.js';
+import { recordings } from '../src/sources/recordings.js';
+import { examples, excerptShelf } from '../src/sources/excerpts.js';
 import { followCaptions } from '../src/sources/follow.js';
 import { header, footer, shell } from '../src/site-frame.js';
 
@@ -132,7 +138,9 @@ test('录音时间发生变化时，简报只校正同名章节的实测时间�
     {title:'别的话题',start_seconds:121,timing_mode:'estimated_source_segment'}
   ]});
   assert.match(updated,/当前录音.*原始简报/);
-  assert.match(updated,/00:28　客服回复.*02:11　别的话题.*04:00　未分章.*正文里也有 00:25/);
+  assert.match(updated,/00:28　客服回复.*02:11　别的话题.*04:00　未分章.*正文里也有 00:25/s);
+  assert.equal((updated.match(/data-note-start=/g) || []).length, 1);
+  assert.match(updated,/data-note-start="27.5"/);
   assert.doesNotMatch(updated,/\*编辑说明\*|00:25　客服回复/);
   assert.match(notesView(text),/00:25　客服回复/);
   assert.doesNotMatch(notesView(text),/当前录音/);
@@ -270,7 +278,7 @@ test('小屏下字幕框底部超出视口时仍能看见当前句，用户翻�
   follow.destroy();
 });
 
-test('逐句来源、实测章节频道、无对应来源的整期入口区分展示，不把同频道多个视频猜成单句引用', () => {
+test('逐句与实测章节保留各自引用，没有对应关系时只显示统一的来源入口', () => {
   const items = [
     { title: '对谈 A', source_name: "Lenny's Podcast", url: 'https://example.org/a' },
     { title: '对谈 B', source_name: '频道二', url: 'https://example.org/b' },
@@ -290,7 +298,149 @@ test('逐句来源、实测章节频道、无对应来源的整期入口区分�
   const data = { ...latest, items, chapters, transcript_timing: 'measured_turns' };
   const render = () => playerView({ data, lines, urls: { audio: '/podcast.mp3' }, duration: 30 });
   const shortcuts = [...render().matchAll(/data-line-source="([^"]*)"[^>]*>([^<]+)/g)].map(match => match.slice(1));
-  assert.deepEqual(shortcuts, [['', '本期来源'], ['0,1', '本章来源'], ['1', '本句来源'], ['', '本期来源'], ['2', '本句来源']]);
+  assert.deepEqual(shortcuts, [['0,1', '本章来源'], ['1', '本句来源'], ['2', '本句来源']]);
+  assert.equal((render().match(/data-show-sources/g) || []).length, 1);
+  assert.doesNotMatch(render(), /data-line-source=""/);
   data.transcript_timing = 'estimated';
   assert.doesNotMatch(render(), /本章来源/);
+});
+
+test('节目单以实时目录为准。当日标题覆盖索引，历史节目带时长和不同封面', () => {
+  const library = catalogue({
+    ...latest, week: '2027-01-02', title: '新话题 <研究> & 设计', podcast: '/digest/2027-01-02/podcast.mp3',
+    audio_duration: 333.2, episodes: lib.episodes,
+  });
+  const list = entries(library);
+  assert.deepEqual(list.map(row => row.date), ['2027-01-02', '2026-12-15', '2026-12-14']);
+  assert.equal(list[0].duration, 333.2);
+  assert.match(list[0].label, /2027 年/);
+  assert.ok(list[1].duration > 0);
+  assert.match(list[1].title, /客服/);
+  assert.notEqual(art(list[1].date), art(list[2].date));
+  for (const prefix of ['#', '#/apps/ai-sources/']) {
+    const html = playlistView(library, prefix, latest.week);
+    assert.ok(html.includes('href="' + prefix + 'daily/2026-12-15" aria-current="page"'));
+    assert.equal((html.match(/aria-current=/g) || []).length, 1);
+    assert.match(html, /新话题 &lt;研究&gt; &amp; 设计/);
+    assert.match(html, /05:33/);
+    assert.doesNotMatch(html, /<研究>|style=|2026-12-22|learning/);
+  }
+});
+
+test('节目搜索接受中文标题、全角字母、中文日期和常见的数字日期', () => {
+  const [week] = entries(lib);
+  for (const request of ['客服', '１２月 １５', '12/15', '12-15', '20261215', '2026-12-15', '12.15', ' ']) {
+    assert.ok(matchesShow(week, request), request);
+  }
+  assert.ok(matchesShow({ ...week, title: 'AI 的声音' }, '　ａＩ 　的'));
+  assert.equal(matchesShow(week, '荒岛'), false);
+  assert.equal(matchesShow(week, '.*'), false);
+});
+
+test('讲稿匹配忽略英文大小写，正则标点、表情和看似标签的输入只当作文本', () => {
+  assert.deepEqual(matchesInText('AI 有用吗？ai', ' Ai '), [[0, 2], [7, 9]]);
+  assert.deepEqual(matchesInText('不是 .* 吗？', '.*'), [[3, 5]]);
+  assert.deepEqual(matchesInText('[?]或[?]', '[?]'), [[0, 3], [4, 7]]);
+  assert.deepEqual(matchesInText('问🎧', '🎧'), [[1, 3]]);
+  assert.deepEqual(matchesInText('示例', '<img>'), []);
+  assert.deepEqual(matchesInText('示例', ' '), []);
+});
+
+test('波形、实测分章点和封面兼容独立站 CSP。未知或重录音频只用常规进度条', () => {
+  const figures = new Set();
+  for (const [day, row] of Object.entries(recordings)) {
+    assert.match(row.wave, /^[0-9a-z]{144}$/);
+    assert.ok(Number.isFinite(row.seconds) && row.seconds > 0);
+    figures.add(row.wave);
+    const url = fileUrl('/digest/' + day + '/podcast.mp3', 'https://example.org');
+    const chapters = [{ start_seconds: 0, timing_mode: 'measured_turns' },
+      { start_seconds: row.seconds / 2, timing_mode: 'measured_turns' }];
+    const chart = soundline(day, url, row.seconds, chapters);
+    assert.match(chart, /class="soundline" aria-hidden="true"/);
+    assert.match(chart, /M288\.00 0v36/);
+    assert.doesNotMatch(chart + art(day), /\sstyle=/);
+    assert.doesNotMatch(soundline(day, url, row.seconds, [{ start_seconds: 10 }]), /chapter-marks/);
+    assert.equal(soundline(day, url, row.seconds + 1, chapters), '');
+    assert.equal(soundline(day, 'blob:new-recording', row.seconds, chapters), '');
+    assert.equal(soundline('2027-06-12', url, row.seconds, chapters), '');
+  }
+  assert.equal(figures.size, Object.keys(recordings).length);
+});
+
+test('选题试听仅使用有实测第一章结束时间的已发布节目，生成按钮另行提交', () => {
+  const html = excerptShelf();
+  assert.equal(new Set(examples).size, 3);
+  for (const day of examples) {
+    const row = recordings[day];
+    assert.ok(row.intro > 0 && row.intro < row.seconds);
+    assert.ok(html.includes('data-clip="' + day + '"'));
+    assert.ok(html.includes('data-take-topic="' + day + '"'));
+    assert.ok(html.includes(clock(row.intro)));
+  }
+  assert.doesNotMatch(html, /type="submit"|autoplay|style=|<audio/);
+});
+
+test('简报标题中的实测时间也能跳转，采集说明与正文中的技术用语分开处理', () => {
+  const source = [
+    '## 收听章节', '### 01:51  为什么要确认？', '文章讨论 HTTP 429 对重试的影响。',
+    '## 采集说明', '本次覆盖 24 日起的内容，未覆盖 23 日。另有 3 个 B 站候选账号缺少 UID，8 个公众号未接入。',
+    '报价单、邀请函与测试均为假设案例。OpenAI 摘要接口返回 HTTP 429，由 Codex 编写，双人声音由 AI 合成。',
+  ].join('\n');
+  const html = notesView(source, { chapters: [
+    { title: '为什么要确认？', timing_mode: 'measured_turns', start_seconds: 110.22 },
+  ] });
+  assert.match(html, /<h3><button type="button" data-note-start="110.22".*01:50　为什么要确认？/s);
+  assert.match(html, /文章讨论 HTTP 429 对重试的影响/);
+  assert.match(html, /未覆盖 23 日.*假设案例.*Codex 编写.*AI 合成/);
+  assert.doesNotMatch(html, /摘要接口|缺少 UID|未接入/);
+});
+
+test('从左右声道实测波形，过短、静音及无效的样本不显示虚构的波形', () => {
+  assert.equal(envelope([[1,-1,0,0],[0,0,2,-2]], 2), '9z');
+  assert.equal(envelope([new Float32Array(144)]), '');
+  assert.equal(envelope([new Float32Array(10).fill(1)]), '');
+  assert.equal(envelope([new Float32Array(150).fill(NaN)]), '');
+});
+
+test('主题音频仅在本地解码一次，退出页面、解码失败或时长不匹配时不覆盖进度条', async () => {
+  let decodes = 0, seconds = 5;
+  class Decoder {
+    constructor(channels, _, rate) {
+      assert.equal(channels, 1);
+      assert.equal(rate, 8000);
+    }
+    async decodeAudioData() {
+      decodes++;
+      if (!seconds) throw Error('no decoder');
+      return { duration: seconds, numberOfChannels: 1, getChannelData: () => new Float32Array(40000).fill(.1) };
+    }
+  }
+  function track() {
+    const activity = [];
+    const live = {
+      isConnected: true, classList: { add: name => activity.push(name) },
+      querySelector: () => null,
+      insertAdjacentHTML: (where, html) => activity.push([where, html]),
+    };
+    return { closest: () => live, ownerDocument: { defaultView: { OfflineAudioContext: Decoder } }, activity };
+  }
+  const first = track();
+  const controller = new AbortController();
+  const clip = new Blob(['mock decoding']);
+  const abandoned = drawClip(first, clip, 5, controller.signal);
+  controller.abort();
+  await abandoned;
+  assert.equal(first.activity.length, 0);
+  const live = track(), signal = new AbortController().signal;
+  await drawClip(live, clip, 5, signal);
+  assert.equal(decodes, 1);
+  assert.equal(live.activity[0][0], 'afterbegin');
+  assert.match(live.activity[0][1], /class="soundline"/);
+  assert.doesNotMatch(live.activity[0][1], /chapter-marks|style=/);
+  assert.equal(live.activity[1], 'measured');
+  for (seconds of [1, 0]) {
+    const silent = track();
+    await drawClip(silent, new Blob(['different']), 5, signal);
+    assert.equal(silent.activity.length, 0);
+  }
 });
