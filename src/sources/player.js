@@ -249,8 +249,13 @@ function bindPlayer(container, model, signal) {
       if (cueTools.parentElement !== home) home.prepend(cueTools);
       if (!compact?.matches) showSize(false);
       controls();
-      readPane('transcript');
-      showChapters(!compact?.matches);
+      // Preserve the last selected pane through rotation. A search opened on
+      // the wider layout takes priority so its active match remains visible.
+      const pane = query('.text-find')?.hidden === false ? 'transcript' : daily.dataset.reading || 'transcript';
+      readPane(pane);
+      showChapters(!compact?.matches || pane === 'chapters');
+      if (compact?.matches && pane === 'sources') query('.source-panel').open = true;
+      if (compact?.matches && pane === 'notes') query('.source-notes').open = true;
     };
     layout();
     compact?.addEventListener?.('change', layout, { signal });

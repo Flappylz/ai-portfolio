@@ -219,6 +219,7 @@
 }
 @media(max-width:365px) {
   .daily-reader { --reading-height:clamp(298px,100svh - 312px,720px); }
+  #track-chapters button { min-height:44px; }
 }
 @media(max-width:369px) {
   .caption-controls button { width:36px; }

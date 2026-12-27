@@ -851,3 +851,40 @@ test('窄屏讲稿共用同一组搜索和定位，字号可收放，旋转后�
   assert.equal(group.parentElement, tools);
   assert.equal(get('audio').paused, true);
 });
+
+test('手机横竖屏切换保留章节、来源和简报，桌面查词时优先展示讲稿', async t => {
+  const page = playerPage(t, () => assert.fail(), { width: 390, overview: {
+    items: [{ title: '访谈', url: 'https://example.org/1' }],
+  } });
+  await page.select('daily');
+  const get = page.get;
+  const audio = get('audio');
+  await audio.play();
+  audio.currentTime = 127.5;
+  function phone(on) {
+    page.compact.matches = on;
+    page.compact.emit('change');
+  }
+  for (const [tab, pane, details] of [
+    ['[data-show-chapters]', 'chapters', null],
+    ['[data-show-sources]', 'sources', '.source-panel'],
+    ['[data-read-notes]', 'notes', '.source-notes'],
+  ]) {
+    get(tab).onclick();
+    phone(false);
+    if (details) get(details).open = false;
+    phone(true);
+    assert.equal(get('.daily-reader').dataset.reading, pane);
+    assert.equal(get(tab)['aria-pressed'], 'true');
+    if (details) assert.equal(get(details).open, true);
+    else assert.equal(get('#track-chapters').hidden, false);
+  }
+  phone(false);
+  get('.text-find').hidden = false;
+  phone(true);
+  assert.equal(get('.daily-reader').dataset.reading, 'transcript');
+  assert.equal(get('.text-find').hidden, false);
+  assert.equal(get('audio'), audio);
+  assert.equal(audio.currentTime, 127.5);
+  assert.equal(audio.paused, false);
+});
