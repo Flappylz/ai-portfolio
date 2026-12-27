@@ -3,7 +3,7 @@
 import AppKit
 
 let ids = Array(CommandLine.arguments.dropFirst())
-precondition(ids.count == 4 && ids.first == "bank")
+precondition(ids.count == 4 && Set(ids).count == ids.count)
 let width = 1200, height = 630
 let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,

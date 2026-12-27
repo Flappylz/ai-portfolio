@@ -7,7 +7,10 @@ import { esc } from '../src/template.js';
 import { header, footer, demoReturn, podcastHeader } from '../src/site-frame.js';
 import { noteText, workbook } from '../src/builder/workbook.js';
 import { cover } from '../src/cover.js';
-import { appLauncher, directoryFallback, methods } from '../src/portfolio.js';
+import { appLauncher, directoryFallback } from '../src/portfolio.js';
+import { methods, questionCount } from '../src/data/method-index.js';
+import { notes } from '../src/data/method-notes.js';
+import { outcomes, scoreExample, compareDrafts, possession } from '../src/method-examples.js';
 import { projectsView, methodView } from '../src/reading.js';
 import { apps, companionProject, course, voiceScenarios } from '../src/data/projects.js';
 import { podcastName, productNames } from '../src/data/product-names.js';
@@ -17,8 +20,8 @@ import { architectureFor } from '../src/data/architecture.js';
 import { controller } from '../src/bank/app.js';
 import { renderApp } from '../src/bank/views.js';
 
-const ids = ['bank', 'companion', 'football', 'ai-sources'];
-const names = ['对话式银行', '小关面对面', '球风鉴定所', 'AI播客'];
+const ids = ['ai-sources', 'companion', 'football', 'bank'];
+const names = ['AI播客', '小关面对面', '球风鉴定所', '对话式银行'];
 const titles = html => [...html.matchAll(/data-(?:app|case)="([^"]+)"/g)].map(match => match[1]);
 const articleFor = topic => methodView(topic).split('id="method-' + topic + '"')[1].split('</article>')[0];
 const fallback = link => {
@@ -40,19 +43,20 @@ test('四款应用、案例、方法与下一篇的顺序相同，语音场景�
   assert.deepEqual(apps.map(item => item.id), ids);
   assert.deepEqual(apps.map(item => item.number), ['01', '02', '03', '04']);
   assert.deepEqual(apps.map(item => item.productTitle), names);
-  assert.deepEqual(apps.map(item => item.access), ['bank', 'companion', 'call', 'listen']);
-  assert.deepEqual(methods.map(method => method[4]), ids);
+  assert.deepEqual(apps.map(item => item.access), ['listen', 'companion', 'call', 'bank']);
+  assert.deepEqual(methods.map(method => method.id), ids);
   assert.deepEqual(voiceScenarios.map(item => item.id), ['football']);
   assert.equal(voiceScenarios[0].title, productNames.football);
   assert.equal(companionProject, apps[1]);
-  assert.equal(podcastName, names[3]);
+  assert.equal(podcastName, names[0]);
   const home = appLauncher();
   assert.equal(projectsView(), null);
   assert.deepEqual(titles(home), ids);
   assert.doesNotMatch(home, /collection-filter|collection-all|data-group|按场景筛选|case-directory/);
   for (const [i, item] of apps.entries()) {
     const detail = projectsView(item.id);
-    const [topic, , route, question] = methods[i];
+    const { topic, route, questions } = methods[i];
+    const question = questions[0].title;
     assert.equal(productNames[item.id], names[i]);
     assert.equal(item.caseRoute, '#/projects/' + item.id);
     for (const html of [home, detail]) assert.ok(html.includes('href="' + item.route + '"'), item.id);
@@ -63,13 +67,16 @@ test('四款应用、案例、方法与下一篇的顺序相同，语音场景�
     assert.ok(detail.includes('href="./evidence/' + item.id + '/"'));
     assert.ok(detail.includes('href="' + route + '"'));
     assert.ok(detail.includes('href="' + apps[(i + 1) % apps.length].caseRoute + '"'));
-    assert.ok(home.includes('href="' + route + '">' + question));
+    assert.ok(home.includes('href="' + route + '"') && home.includes(question));
     const article = articleFor(topic);
     assert.ok(article.includes(item.productTitle) && article.includes(item.caseRoute));
     assert.ok(article.includes('<h2>' + question + '</h2>'));
     assert.ok(!article.split('>')[0].includes('hidden'));
     assert.equal((methodView(topic).match(/aria-current="page"/g) || []).length, 1);
-    assert.equal((methodView(topic).match(/tabindex="-1" hidden>/g) || []).length, 3);
+    assert.equal((methodView(topic).match(/class="decision-card"/g) || []).length, 1);
+    assert.equal((methodView(topic).match(/aria-current="step"/g) || []).length, 1);
+    assert.equal(questions.length, 8);
+    for (const q of questions) assert.ok(methodView(topic).includes(esc(q.title)));
   }
 });
 
@@ -179,7 +186,7 @@ test('两个旧目录与失效案例直达同一个首页，所有有效体验�
 });
 
 test('页面中的站内链接均可直接访问，流程和章节的辅助阅读标签指向本页唯一元素', () => {
-  const pages = [appLauncher(), ...methods.map(([topic]) => methodView(topic))];
+  const pages = [appLauncher(), ...methods.flatMap(m => m.questions.map(q => methodView(m.topic, q.key)))];
   for (const app of apps) {
     for (const { key } of architectureFor(app).paths) pages.push(projectsView(app.id, key));
   }
@@ -245,7 +252,7 @@ test('下架链接、无效参数和多余路径回到目录，合法深链交�
     assert.equal(fallback('#/projects/' + id + '?view=architecture'), '#/');
     assert.equal(fallback('#/apps/voice?scenario=' + id + '&mode=text'), '#/');
     assert.equal(fallback('#/method?topic=' + id), '#/method');
-    assert.equal(methodView(id), methodView('bank'));
+    assert.equal(methodView(id), methodView('sources'));
   }
   assert.equal(fallback('#/apps?group=old'), '#/');
   assert.equal(fallback('#/projects?group=old'), '#/');
@@ -259,7 +266,7 @@ test('下架链接、无效参数和多余路径回到目录，合法深链交�
   }
   for (const route of ['#/', '#/contact', '#/course', '#/course?day=09&tab=quiz',
     '#/apps/voice?scenario=football', '#/apps/ai-sources/topic', '#/apps/ai-sources/daily/2026-12-15',
-    '#/apps/companion?flow=motion', ...methods.map(m => m[2])]) {
+    '#/apps/companion?flow=motion', ...methods.map(m => m.route)]) {
     assert.equal(fallback(route), null, route);
   }
 });
@@ -331,7 +338,8 @@ test('小关案例区分语音面试与本地动作，注明单次音轨测试�
   const record = JSON.parse(await readFile('public/evidence/companion/observations.json', 'utf8'));
   assert.ok(item.caseStudy.result.includes(record.interrupt.stopMs + ' 毫秒'));
   assert.match(item.caseStudy.result, /一次通话测试.*音轨.*扬声器延迟/);
-  assert.match(method, /流畅度.*同步性/);
+  assert.match(method, /每秒更新 44.66 帧/);
+  assert.match(method, /唇缝高度/);
   assert.ok(method.includes('href="' + item.route + '"'));
   assert.ok(method.includes('href="' + item.caseRoute + '"'));
 });
@@ -412,7 +420,7 @@ test('面试实录附带字幕，真实语音服务的两组测试可与画面�
   const page = await readFile('evidence/companion/index.html', 'utf8');
   assert.ok(projectsView('companion').includes('evidence/companion/#interview'));
   // The recording link should land directly on the player, even on narrow phones.
-  assert.match(page, /id="interview"[^>]*>\s*<h2[^>]*>27 秒面试陪练实录<\/h2>\s*<video /);
+  assert.match(page, /id="interview"[^>]*>\s*<h2[^>]*>调整前的 27 秒面试陪练实录<\/h2>\s*<video /);
   assert.match(page, /<video [^>]*controls[^>]*preload="none"/);
   assert.match(page, /<track default kind="captions"[^>]*interview\.zh\.vtt/);
   const captions = await readFile(directory + 'interview.zh.vtt', 'utf8');
@@ -431,5 +439,132 @@ test('面试实录附带字幕，真实语音服务的两组测试可与画面�
     assert.ok(sample.fromStart.rollingMin >= 30);
     assert.ok(sample.fromFirstVoice.rollingMin >= 30);
     assert.equal(sample.endStatus, 200);
+  }
+});
+
+test('四个系列中每一问都能直达，问题、试验和用于核对的材料匹配', () => {
+  const urls = new Set();
+  assert.equal(questionCount, 32);
+  for (const { topic, route, questions, caseRoute } of methods) {
+    assert.equal(fallback(route + '&q=unknown'), route);
+    assert.equal(fallback(route), null);
+    assert.equal(methodView(topic, '<script>'), methodView(topic));
+    assert.deepEqual(Object.keys(notes[topic]), questions.map(q => q.key));
+    for (const { key, href, title } of questions) {
+      assert.ok(!urls.has(href));
+      urls.add(href);
+      assert.equal(fallback(href), null);
+      const page = methodView(topic, key);
+      assert.ok(page.includes('href="' + esc(href) + '" aria-current="step"'));
+      assert.ok(page.includes('<h2>' + title + '</h2>'));
+      assert.ok(page.includes('href="' + caseRoute + '"'));
+      assert.doesNotMatch(page, /undefined|<script>|NaN|模拟本金|href="#\/course/);
+      assert.equal((page.match(/class="decision-check"/g) || []).length, 1);
+      assert.equal((page.match(/<h1/g) || []).length, 1);
+      const { points, check } = notes[topic][key];
+      assert.ok(points.length >= 2 && check);
+      for (const [label, text] of points) assert.ok(page.includes(esc(label)) && page.includes(esc(text)));
+    }
+  }
+  assert.equal(urls.size, questionCount);
+  assert.equal(fallback('#/method?q=unknown'), '#/method');
+});
+
+test('方法页按真实计分计算否定、主语、追问和 108 种路径，模拟账本不写入访客账户', async () => {
+  assert.equal(scoreExample('不回防，先反抢')[0], '主动进攻型 +1');
+  assert.equal(scoreExample('队友上抢，我回防')[0], '稳健防守型 +1');
+  assert.equal(scoreExample('回防还是反抢？')[0], '本题未计分');
+  assert.deepEqual(Object.fromEntries(outcomes()), {
+    主动进攻型: 44, 并列: 37, 稳健防守型: 12, 团队协作型: 12, 冷静决策型: 3,
+  });
+  const simulation = await compareDrafts();
+  assert.deepEqual(simulation, [
+    { balance: 28643.86, receipts: 0, added: 0 },
+    { balance: 28623.86, receipts: 1, added: 1 },
+    { balance: 28623.86, receipts: 1, added: 1 },
+  ]);
+  assert.deepEqual(await compareDrafts(), simulation);
+});
+
+test('方法中的反击试验与比赛共用第二题判定，询问不播，切换不累计分数', () => {
+  const chapter = methodView('football', 'scene');
+  assert.ok(chapter.includes('data-action-view'));
+  assert.ok(chapter.includes('counter-sm.webp'));
+  assert.doesNotMatch(chapter, /<video|<audio|autoplay/);
+  for (const [label, filename, expected] of [
+    ['传给队友', 'counter-a.mp4', '团队协作型'],
+    ['自己射门', 'counter-b.mp4', '主动进攻型'],
+    ['带球突破', 'counter-dribble.mp4', '主动进攻型'],
+  ]) {
+    assert.ok(chapter.includes('>' + label + '</button>'));
+    const answer = possession(label);
+    assert.equal(answer.clip?.round, 2);
+    assert.ok(answer.clip.src.endsWith('/' + filename));
+    assert.equal(answer.label, expected);
+    assert.deepEqual(possession('传还是射？'), { clip: null, label: undefined });
+    assert.deepEqual(possession(label), answer);
+  }
+});
+
+test('小关的离线对照、通话实录和连续发音时的浏览器绘制数据分开呈现', async () => {
+  const path = 'public/evidence/companion/';
+  const record = await readFile('evidence/companion/index.html', 'utf8');
+  const method = methodView('companion', 'quality');
+  const proof = JSON.parse(await readFile(path + 'motion-timing.json', 'utf8'));
+  for (const page of [record, method]) {
+    assert.match(page, /离线重绘/);
+    assert.match(page, /<video[^>]*preload="none"[^>]*motion\.mp4"/);
+    assert.match(page, /<track[^>]*motion\.zh\.vtt"/);
+    assert.doesNotMatch(page, /<video[^>]*autoplay/);
+    for (const { p95 } of proof.runs.slice(0, 2)) assert.ok(page.includes(p95.toFixed(1) + ' 毫秒'));
+  }
+  assert.ok(record.includes('motion-timing.json'));
+  assert.match(record, /id="interview".*?[\s\S]+?interview\.mp4/);
+  const captions = await readFile(path + 'motion.zh.vtt', 'utf8');
+  assert.equal((captions.match(/-->/g) || []).length, 4);
+  assert.match(captions, /00:00:01\.040[\s\S]+00:00:11\.100/);
+  assert.equal(proof.runs.length, 10);
+  const movement = proof.movement.runs;
+  assert.deepEqual(movement.map(run => run.capHz), [0, 0, 60, 60, 30, 0]);
+  for (const { mesh, pairs, p95, maximum } of movement) {
+    const delta = [];
+    for (let i = 1; i < mesh.length; i++) {
+      const [previous, t0, gap0, width0, e0] = mesh[i - 1];
+      const [current, t1, gap1, width1, e1] = mesh[i];
+      assert.ok(current > previous && t1 > t0 && width0 > 0 && width1 > 0);
+      if (previous + 1 === current && e0 > 0 && e1 > 0) {
+        delta.push(Math.abs(100 * gap1 / width1 - 100 * gap0 / width0));
+      }
+    }
+    delta.sort((a, b) => a - b);
+    const pos = (delta.length - 1) * .95;
+    const at = Math.floor(pos);
+    assert.equal(delta.length, pairs);
+    assert.equal(Number((delta[at] + (delta[at + 1] - delta[at]) * (pos - at)).toFixed(3)), p95);
+    assert.equal(Number(delta.at(-1).toFixed(3)), maximum);
+  }
+  for (const i of [0, 2]) {
+    assert.equal(movement[i].variant, '调整后');
+    assert.equal(movement[i + 1].variant, '调整前');
+    assert.ok(movement[i].p95 < movement[i + 1].p95);
+  }
+  for (const page of [record, method]) {
+    for (const run of movement.slice(0, 2)) assert.ok(page.includes(run.p95.toFixed(1) + ' 像素'));
+  }
+  for (const page of [record, method]) assert.ok(page.includes(movement[4].p95.toFixed(1) + ' 像素'));
+  const rerun = proof.runs.filter(r => r.group === 'B' && r.path === 'webcodecs');
+  assert.deepEqual(rerun.map(r => r.variant), ['调整后', '调整前', '调整后']);
+  for (const row of rerun) assert.ok(record.includes(row.p95.toFixed(1)));
+  const native = proof.runs.filter(r => r.group !== 'A' && r.path === 'native');
+  assert.equal(native.length, 4);
+  // A visible worst case must not disappear when its follow-ups are faster.
+  const slowest = Math.max(...native.map(r => r.maxMs));
+  for (const page of [record, method]) assert.ok(page.includes(slowest.toFixed(1) + ' 毫秒'));
+  for (const { intervalsMs, intervalCount, p95, maxMs, faceFps } of proof.runs) {
+    assert.equal(Math.max(...intervalsMs), maxMs);
+    assert.ok(faceFps >= 30 && faceFps <= 45.1);
+    assert.equal(intervalsMs.length, intervalCount);
+    assert.ok(intervalsMs.every(n => n > 0));
+    assert.equal(intervalsMs.sort((a,b) => a - b)[Math.floor(.95 * (intervalCount - 1))], p95);
   }
 });

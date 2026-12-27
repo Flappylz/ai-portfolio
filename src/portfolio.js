@@ -1,4 +1,5 @@
 import { apps, course, voiceScenarios } from './data/projects.js';
+import { methods, questionCount } from './data/method-index.js';
 import { icon } from './icons.js';
 import { cover } from './cover.js';
 import { asset, esc } from './template.js';
@@ -23,13 +24,6 @@ function workCard(item) {
   </article>`;
 }
 
-export const methods = [
-  ['bank', '转账确认', '#/method?topic=bank', '客服听懂了转账要求，为什么还要我确认？', 'bank'],
-  ['companion', '口型同步', '#/method?topic=companion', '怎么判断小关的口型和声音对上了？', 'companion'],
-  ['football', '球风计分', '#/method?topic=football', '同一道题改了答案，前一次的分数怎么办？', 'football'],
-  ['sources', '播客选题', '#/method?topic=sources', '视频简介没给出答案，晨报里怎么讲？', 'ai-sources'],
-];
-
 function courseBookmark(query) {
   const day = query.get('day');
   const tab = query.get('tab');
@@ -44,7 +38,12 @@ function courseBookmark(query) {
 // Old bookmarks should open a useful directory without resurrecting retired
 // products, private query parameters, or empty subsets.
 export function directoryFallback([section = '', slug, child], query = new URLSearchParams()) {
-  if (section === 'method' && !slug && query.has('topic') && !methods.some(([key]) => key === query.get('topic'))) return '#/method';
+  if (section === 'method' && !slug) {
+    const series = methods.find(item => item.topic === query.get('topic'));
+    if (!series) return query.has('topic') || query.has('q') ? '#/method' : null;
+    if (query.has('q') && !series.questions.some(item => item.key === query.get('q'))) return series.route;
+    return null;
+  }
   if (!['', 'apps', 'projects'].includes(section)) return null;
   const cases = section === 'projects';
   // Both former directories are aliases of the homepage. Keep deep links intact.
@@ -67,9 +66,9 @@ export function appLauncher() {
     </header>
     <div class="work-grid" data-collection>${apps.map(workCard).join('')}</div>
     <section class="method-preview" aria-labelledby="home-method-title">
-      <div class="work-heading"><h2 id="home-method-title">为什么这样设计</h2><a class="text-link" href="#/method">查看方法 ${icon('arrow')}</a></div>
-      <div class="method-questions">${methods.map(([, , route, question]) =>
-        `<a href="${route}">${esc(question)} ${icon('arrow',16)}</a>`).join('')}</div>
+      <div class="work-heading"><h2 id="home-method-title">为什么这样设计</h2><a class="text-link" href="#/method">查看全部 ${questionCount} 个问题 ${icon('arrow')}</a></div>
+      <div class="method-questions">${methods.map(({ route, questions, productTitle }) =>
+        `<a href="${route}"><span><small>${esc(productTitle)} · ${questions.length} 问</small>${esc(questions[0].title)}</span> ${icon('arrow',16)}</a>`).join('')}</div>
     </section>
   </section>`;
 }

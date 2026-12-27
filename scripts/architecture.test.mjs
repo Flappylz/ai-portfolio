@@ -157,7 +157,8 @@ test('球风分数由五道题的真实规则计算，来电确认和正式答�
   const [score, coach] = pathsFor('football');
   assert.match(score.note, /2 次.*2 次.*团队协作型.*稳健防守型.*混合/);
   assert.match(copy(coach), /接听.*现在方便.*不方便/);
-  assert.match(copy(coach), /普通话男声.*题号换图.*只切一次/);
+  assert.match(copy(coach), /普通话男声.*教练确认.*题号和第一个明确动作.*静音回放.*只播一次/);
+  assert.match(copy(coach), /预览.*动画加载失败.*跑位示意/);
   assert.match(copy(coach), /GPT-6\.3 Astra.*DeepSeek V4\.1 Flash/);
 });
 
@@ -168,6 +169,7 @@ test('小关区分云端通话和本地渲染，交代模型选择、打断和�
   assert.match(copy(call), /LiveKit.*主动开麦.*Nova-3.*GPT-6\.3 Astra.*直连 DeepSeek V4\.1 Flash.*ElevenLabs/);
   assert.match(copy(call), /插话.*中止.*挂断.*停止采集.*退出房间/);
   assert.match(copy(motion), /LivePortrait.*9 段动作.*9 种口型.*Web Audio.*频谱.*双唇.*逐帧混合.*停顿.*打断/);
+  assert.match(copy(motion), /45 帧.*两帧之间.*同一张底图/);
   assert.match(copy(motion), /估算口型.*音素.*无需建立通话/);
 });
 

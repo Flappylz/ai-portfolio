@@ -1,16 +1,18 @@
 # 冯良泽 · AI 产品经理
 
-[打开作品集](https://fengliangze.pages.dev/) · [下载简历](https://fengliangze.pages.dev/resume/fengliangze-ai-product-manager.pdf?v=a55ae75a)
+[打开作品集](https://fengliangze.pages.dev/) · [下载简历](https://fengliangze.pages.dev/resume/fengliangze-ai-product-manager.pdf?v=c75f0af4)
 
 首页的「作品」收录四款应用。每件作品都能直接体验、查看案例或跳到技术架构。案例保留设计取舍和验证记录，AI 实验课有独立入口。旧目录 `#/apps` 和 `#/projects` 都会回到首页，应用、案例详情和架构流程的原链接继续可用。
 
 展示名称集中维护在 `src/data/product-names.js`。应用与案例共用名称。调整名字时保持路由、业务 ID、节目标题和实测对话原文不变，同时更新验证记录和独立站的分享预览。更换作品封面后，在装有 Swift 和苹方字体的 macOS 上运行 `npm run generate:share`，按首页顺序生成分享卡并更新缓存版本。
 
-- [对话式银行](https://fengliangze.pages.dev/#/projects/bank)使用本地模拟账本。客服可以查账、领券、提交待确认的转账。用户可以只用本机规则。云端分类服务只接收经过筛选的一句提问和类别标签，不能访问账本。所有金额均以分计算，提交前重新校验余额、限额、卡状态和操作编号。
-- [球风鉴定所](https://fengliangze.pages.dev/#/projects/football)有文字和实时语音两种入口。文字版可以改选，实时通话需要浏览器的麦克风权限。
-- [小关面对面](https://fengliangze.pages.dev/#/projects/companion)可打字或开麦聊天。浏览器根据回复音轨驱动口型，并支持点选动作和打断。
 - [AI播客](https://fengliangze.pages.dev/#/projects/ai-sources)以 12 月 15 日晨报为例，附 12 条原始更新。[站内应用](https://fengliangze.pages.dev/#/apps/ai-sources)和[独立播放器](https://fengliangze.pages.dev/podcast/)共用播放器，收听和生成播客与课程相互独立。
+- [小关面对面](https://fengliangze.pages.dev/#/projects/companion)可打字或开麦聊天。浏览器用回复音轨驱动口型，整脸换帧之间仍可重绘嘴部。查看[同一段面试回复的口型对照](https://fengliangze.pages.dev/evidence/companion/#motion)。
+- [球风鉴定所](https://fengliangze.pages.dev/#/projects/football)有文字和实时语音两种入口，使用同一套五轮比赛场景。13 个标准选项和 6 种自由回答各有一段静音动作，确认后可跳过或回看。文字版可以改选，实时通话需要浏览器的麦克风权限。
+- [对话式银行](https://fengliangze.pages.dev/#/projects/bank)使用本地模拟账本。客服可以查账、领券、提交待确认的转账。用户可以只用本机规则。云端分类服务只接收经过筛选的一句提问和类别标签，不能访问账本。所有金额均以分计算，提交前重新校验余额、限额、卡状态和操作编号。
 - [AI 实验课](https://fengliangze.pages.dev/#/course)改编自《Builder Lab · 两周 AI 实战课》，共十堂互动课，含一套摸底题和 30 道随堂题。课程使用脱敏的实验记录和本地模拟数据，学习进度只保存在当前浏览器。
+
+[产品方法](https://fengliangze.pages.dev/#/method)有四组内容，每组 8 问。每一问都可复制链接，旧的分组地址会打开该组第一问。题目、案例及相关的验证材料可以相互对照。
 
 ## 技术架构
 

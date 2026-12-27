@@ -5,7 +5,9 @@ import './portfolio.css';
 import './coach-match.css';
 import './field-view.css';
 import { bindFieldView } from './field-view.js';
-import { coachMatch, focusMatch, nextCoachRound, warmNextPlay } from './coach-match.js';
+import { advanceCoach, coachField, focusCallPitch, focusMatch, updateCoachPanel, warmNextPlay } from './coach-match.js';
+import { matchAction, textAction } from './football/actions.js';
+import { createActionPlayer } from './football/playback.js';
 import { watchNavigation, restoreCollection } from './navigation.js';
 import { icon } from './icons.js';
 import { asset, esc } from './template.js';
@@ -13,7 +15,7 @@ import { appLauncher, directoryFallback, portraitSources } from './portfolio.js'
 import { resumePath, shell as pageShell, demoReturn, resumeLink } from './site-frame.js';
 import { coachTts, createCoachReader } from './coach-audio.js';
 import { newVoiceSettings } from './voice-defaults.js';
-import { captureCoachInput, eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
+import { eventTitle, footballCallLabels, footballCaptionLines, voiceSessionLabels } from './session-labels.js';
 import { voiceDetails } from './voice-details.js';
 import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
@@ -50,6 +52,9 @@ const demoPreferences = {
 let demoRoute = false;
 let textRoute = false;
 let textSession;
+const actionPlayer = createActionPlayer(app, round => textSession
+  ? matchAction(round, textSession.answers[round - 1]?.action)
+  : state.coachMoves?.[round - 1]);
 // Only keep the current scenario's text while switching modes in this tab.
 let pausedText;
 let micPublished = false;
@@ -144,6 +149,7 @@ function demoCallDuration() {
 }
 
 function resetDemoCall() {
+  actionPlayer.stop();
   textSession = null;
   micPublished = false;
   micPending = false;
@@ -174,6 +180,9 @@ function resetDemoCall() {
   state.voiceStep = 0;
   state.coachRound = 0;
   state.coachInput = null;
+  state.coachMoves = [];
+  state.coachReport = '';
+  state.coachRetry = false;
   state.voicePartial = '';
   state.voiceTtsPartial = '';
   state.voiceTtsText = '';
@@ -541,46 +550,43 @@ function voiceScenarioView(id) {
     </div>
     <p class="archive-meta">「等到 Leo 开口」从你说完算到服务端开始播报，不含声音传到设备的时间。横线表示暂无数据。</p>
   </details>`;
-  const incoming = scenario.direction === 'outbound';
-  const match = incoming && callActive && coachMatch(state.coachRound);
-  const hint = match ? match.cue : '教练会先问你是否方便。说「可以」开始答题，说「不方便」结束测试。';
-  const observation = `<section class="voice-observe-panel" aria-label="对话进度与详情">
-    <div class="call-guide"><h2>${callActive ? (match ? match.title : '答题提示') : state.voiceCallStatus === 'ended' ? '通话回顾' : '可以这样试'}</h2>
-      <p>${state.voiceCallStatus === 'ended' ? (state.voiceConversation.length ? '打开「完整对话」核对双方说了什么，也可以在「会话日志」里搜索关键词。' : '这次没有对话记录。你可以再试一次，或切换到文字体验。') : hint}</p>
-      <div class="voice-workflow" role="list" aria-label="${incoming ? '五轮测试' : '来电处理流程'}">${steps}</div>
-    </div>
+  const match = coachField(state, scenario.agentName);
+  const observation = `<section class="coach-notes" aria-label="通话回顾与详情">
     ${conversationArchive}
     ${modelDetail}${metricDetail}
-    <details class="observe-detail" data-detail-key="pipeline"><summary>语音处理阶段</summary>${pipelineStrip}</details>
+    <details class="observe-detail" data-detail-key="pipeline"><summary>语音处理阶段</summary>
+      <div class="voice-workflow" role="list" aria-label="五轮测试">${steps}</div>${pipelineStrip}</details>
     <details class="observe-detail" data-detail-key="knowledge"><summary>知识库 <span>演示规则</span></summary><ul class="knowledge-list">${knowledge}</ul></details>
     <details class="observe-detail" data-detail-key="events"><summary>最近的通话事件 <span>${Math.min(6, state.voiceLogs.length)} 条</span></summary>
       <ul class="voice-log">${logs || '<li class="trace-empty">通话开始后，这里会显示最近的 6 条记录。</li>'}</ul></details>
     ${tracePanel}
+    ${detailPages}
   </section>`;
   return shell(`<section class="voice-screen section-pad" data-direction="${scenario.direction}">
     ${demoReturn(scenario.id, scenario.title, '', 'call')}${conversationHeading(scenario, false)}
-    <div class="voice-console">
-      <section class="voice-stage" aria-label="通话区">
-        <div class="call-visual${match ? ' call-play' : ''}">
-          ${match ? match.image + match.scores : ''}
-          <div class="call-session-strip">
-            <strong class="voice-state" role="status" aria-live="polite"><span class="avatar-state-dot" aria-hidden="true"></span>${esc(headline)}</strong>${sessionReadout}
-          </div>
+    <football-play class="voice-console match-layout match-play" data-shot="${match.shot}">
+      ${match.field}
+      <section class="voice-observe-panel match-panel" aria-label="场上通话">
+        <div class="call-session-strip">
           <div class="caller-orb ${esc(state.voiceCallStatus)} ${esc(state.voiceStatus)} ${esc(avatar.accent)}">
             <canvas class="avatar-pulse-canvas" aria-hidden="true"></canvas><span class="avatar-aura" aria-hidden="true"></span>
             <div class="avatar-figure">
-              <img class="avatar-figure-image idle" ${portraitSources(avatar.image, '230px')} alt="${esc(avatar.alt)}">
-              <img class="avatar-figure-image speaking" ${portraitSources(avatar.speakingImage || avatar.image, '230px')} alt="" aria-hidden="true">
+              <img class="avatar-figure-image idle" ${portraitSources(avatar.image, '44px')} alt="${esc(avatar.alt)}">
+              <img class="avatar-figure-image speaking" ${portraitSources(avatar.speakingImage || avatar.image, '44px')} alt="" aria-hidden="true">
             </div>
           </div>
+          <div class="call-name">${match.name}
+            <span class="voice-state" role="status" aria-live="polite"><span class="avatar-state-dot" aria-hidden="true"></span>${esc(headline)}</span>
+          </div>
           <div class="call-wave ${esc(state.voiceStatus)}" data-audio-state="${esc(state.voiceStatus)}" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
-          <div class="call-name"><h2>${esc(scenario.agentName)}</h2></div>
+          ${sessionReadout}
         </div>
+        ${match.guide}
         <div class="call-actions" role="group" aria-label="通话控制">
           ${callActive ? '' : callButton}
           ${muteButton}${endButton}
           <button class="call-action caption-toggle" type="button" data-voice-captions aria-pressed="${state.voiceSubtitleVisible}" aria-label="${state.voiceSubtitleVisible ? '隐藏字幕' : '显示字幕'}">字幕</button>
-          <button type="button" class="call-action voice-settings-trigger" data-open-voice-settings aria-haspopup="dialog"${probingRuntime ? ' disabled' : ''}>${icon('tune')}语音设置</button>
+          <button type="button" class="call-action voice-settings-trigger" data-open-voice-settings aria-label="语音设置" title="语音设置" aria-haspopup="dialog"${probingRuntime ? ' disabled' : ''}>${icon('tune')}<span>语音设置</span></button>
         </div>
         ${playbackBlocked && callActive ? `<div class="audio-rescue" role="status">
           <p>${playbackRecovery === 'retry' ? '请允许浏览器播放声音，然后重试。' : '浏览器暂时没有播放通话声音。你可以手动开启声音，也可以看字幕。'}</p>
@@ -588,6 +594,9 @@ function voiceScenarioView(id) {
         </div>` : ''}
         <p class="mic-hint">${esc(micHint)}</p>
         ${liveCaption}
+      </section>
+    </football-play>
+    <div class="coach-disclosures">
         <p class="call-privacy">
           <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M12 7v6m0 2v2"/></svg>
           请勿提供真实账号或验证码。
@@ -597,10 +606,9 @@ function voiceScenarioView(id) {
           <p>LiveKit 传输声音，${asrModel === speechModel ? 'Deepgram Nova-3' : esc(asrModel)} 转写语音，${fastDisplay} 生成回答，ElevenLabs 合成语音。</p>
           ${activeModels?.switched ? switchNote : fastModel === astra ? '<p>GPT 额度不足或请求受限时，改用 DeepSeek V4.1 Flash。</p>' : slowModel === astra ? '<p>GPT-6.3 Astra 参与核验。</p>' : ''}
         </details>
-      </section>
-      ${observation}
     </div>
-    ${detailPages}
+    ${match.review}
+    ${observation}
   </section>`);
 }
 
@@ -664,6 +672,7 @@ async function flushDemoEvents(batch) {
 }
 
 async function finishVoiceCall(reason, update = true) {
+  actionPlayer.stop();
   const session = state.voiceSession;
   const runtime = voiceRuntimeUrl();
   const batch = session && traceBatches.get(session.sessionId);
@@ -772,6 +781,7 @@ function traceEventTime(event) {
 }
 function applyRuntimeEvent(event, source = 'runtime') {
   if (!event || typeof event !== 'object') return;
+  let confirmedAction;
   if (isDemo()) {
     if (event.sessionId && event.sessionId !== state.voiceSession?.sessionId) return;
     if (source === 'runtime' && !['session_created', 'token_issued', 'ice_checking', 'call_answered', 'agent_joined'].includes(event.type)) return;
@@ -794,8 +804,8 @@ function applyRuntimeEvent(event, source = 'runtime') {
     }
     state.voiceStep = nextVoiceStep(state.voiceScenario, state.voiceStep, event);
     if (state.voiceScenario === 'football') {
-      captureCoachInput(state, event);
-      state.coachRound = nextCoachRound(state.coachRound, event);
+      confirmedAction = advanceCoach(state, event);
+      if (event.type === 'knowledge_hit' && (event.code === 'football.declined' || event.code === 'football.retry_' + state.coachRound)) actionPlayer.stop();
     }
     if (event.type === 'knowledge_hit') {
       if (Number.isFinite(event.latencyMs)) state.voiceLatency.kb = event.latencyMs;
@@ -862,6 +872,7 @@ function applyRuntimeEvent(event, source = 'runtime') {
   if (event.emotion) state.voiceInsights = { ...state.voiceInsights, emotion: event.emotion, confidence: event.confidence || state.voiceInsights.confidence };
   if (event.age || event.gender) state.voiceInsights = { ...state.voiceInsights, age: event.age || state.voiceInsights.age, gender: event.gender || state.voiceInsights.gender, confidence: event.confidence || state.voiceInsights.confidence };
   render(true);
+  if (confirmedAction && state.voiceStatus !== 'reconnecting') actionPlayer.play(confirmedAction);
 }
 function subscribeRuntimeEvents(sessionId) {
   if (!voiceRuntimeUrl() || !sessionId) return;
@@ -1159,6 +1170,7 @@ function processVoiceInput(text, source) {
   addConversationMessage('assistant', reply, 'text');
   voiceLog(textSession.note, 'cyan');
   render(true);
+  actionPlayer.play(textAction(prior, textSession));
 }
 function beginTextDemo(notice) {
   if (pausedText) {
@@ -1273,7 +1285,9 @@ function bindTextDemo() {
     focusMatch(app, source === 'input' && textSession.retry);
   };
   app.querySelectorAll('[data-voice-sample]').forEach(button => {
-    button.addEventListener('click', () => send(button.dataset.voiceSample, 'choice'));
+    button.addEventListener('click', event => {
+      if (button.isConnected && event.detail <= 1) send(button.dataset.voiceSample, 'choice');
+    });
   });
   app.querySelector('.demo-input')?.addEventListener('submit', event => {
     event.preventDefault();
@@ -1299,24 +1313,39 @@ function bindTextDemo() {
   coachReader.bind(app.querySelector('[data-voice-read]'), textSession);
 }
 
-function bindVoiceEvents() {
-  document.querySelectorAll('[data-open-voice-settings]').forEach((button) => {
-    button.addEventListener('click', () => openVoiceSettings(button));
-  });
-  if (textSession) {
-    bindTextDemo();
+// A single stable handler also works when the controls survive a caption update.
+function onCoachControl(event) {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  if (button.matches('[data-open-voice-settings]')) return openVoiceSettings(button);
+  if (button.matches('[data-voice-call], [data-voice-answer]')) {
+    void startDemoCall();
+    focusCallPitch(app);
     return;
   }
-  if (state.voiceScenario === 'football') warmNextPlay(state.coachRound ?? 0, app.querySelector('.live-match img'));
-  app.querySelector('[data-voice-call]')?.addEventListener('click', startDemoCall);
-  app.querySelector('[data-voice-answer]')?.addEventListener('click', startDemoCall);
-  app.querySelector('[data-voice-reject]')?.addEventListener('click', () => {
+  if (button.matches('[data-voice-mute]')) return toggleLiveMute();
+  if (button.matches('[data-voice-end]')) {
+    void finishVoiceCall('user');
+    app.querySelector('[data-voice-call], [data-voice-answer]')?.focus({preventScroll: true});
+  } else if (button.matches('[data-voice-captions]')) {
+    state.voiceSubtitleVisible = !state.voiceSubtitleVisible;
+    render(true);
+  } else if (button.matches('[data-voice-reject]')) {
     // A simulated invitation does not start a session or access the microphone.
     state.voiceCallStatus = state.voiceStatus = 'ended';
     voiceLog('已拒接本次来电', 'orange');
     render(true);
     app.querySelector('[data-voice-answer]')?.focus({preventScroll: true});
-  });
+  }
+}
+
+function bindVoiceEvents() {
+  if (textSession) {
+    bindTextDemo();
+    return;
+  }
+  if (state.voiceScenario === 'football') warmNextPlay(state.coachRound ?? 0, app.querySelector('.live-match img'));
+  app.querySelector('.call-actions')?.addEventListener('click', onCoachControl);
   app.querySelector('[data-resume-call]')?.addEventListener('click', async event => {
     const room = state.voiceRoom;
     const button = event.currentTarget;
@@ -1337,14 +1366,6 @@ function bindVoiceEvents() {
     const retry = app.querySelector('[data-resume-call]');
     (retry || app.querySelector('[data-voice-captions]'))?.focus({preventScroll:true});
   });
-  const mute = document.querySelector('[data-voice-mute]');
-  if (mute) mute.addEventListener('click', () => toggleLiveMute());
-  app.querySelector('[data-voice-end]')?.addEventListener('click', () => {
-    void finishVoiceCall('user');
-    app.querySelector('[data-voice-call], [data-voice-answer]')?.focus({preventScroll: true});
-  });
-  const captions = document.querySelector('[data-voice-captions]');
-  if (captions) captions.addEventListener('click', () => { state.voiceSubtitleVisible = !state.voiceSubtitleVisible; render(true); });
   const traceLoad = document.querySelector('[data-voice-trace-load]');
   if (traceLoad) traceLoad.addEventListener('click', () => loadSessionTrace());
   const logQuery = document.querySelector('[data-voice-log-query]');
@@ -1367,9 +1388,9 @@ function bindVoiceEvents() {
 // after a visitor has left it while the module was still loading.
 async function openReading(host, page, id, query, focusMethod) {
   try {
-    const { projectsView, methodView, bindArchitecture } = await import('./reading.js');
+    const { projectsView, methodView, bindMethod, bindArchitecture } = await import('./reading.js');
     if (!host.isConnected) return;
-    const content = page === 'method' ? methodView(query.get('topic')) : projectsView(id, query.get('flow'));
+    const content = page === 'method' ? methodView(query.get('topic'), query.get('q')) : projectsView(id, query.get('flow'));
     host.innerHTML = content;
     const section = id ? '产品案例' : '';
     document.title = [host.querySelector('h1').textContent.trim(), section, brandName].filter(Boolean).join(' · ');
@@ -1383,10 +1404,10 @@ async function openReading(host, page, id, query, focusMethod) {
         record.scrollIntoView({ block: 'start', behavior: 'instant' });
       }
     }
-    const topic = page === 'method' && document.getElementById('method-' + query.get('topic'));
-    if (topic) {
-      const tab = host.querySelector('.method-nav [aria-current]');
-      (focusMethod ? tab : topic)?.focus({ preventScroll: true });
+    if (page === 'method') {
+      bindMethod(host, focusMethod);
+      document.title = [host.querySelector('.decision-card h2').textContent,
+        host.querySelector('.question-index h2').firstChild.textContent, '产品方法', brandName].join(' · ');
     }
   } catch {
     if (!host.isConnected) return;
@@ -1527,6 +1548,7 @@ function render(preserveScroll = false) {
   const panels = ['.archive-thread', '.trace-query-results', '.voice-log:not(.trace-query-results)', '.voice-transcript'];
   const scrolls = isDemo() && preserveScroll ? panels.map((selector) => app.querySelector(selector)?.scrollTop || 0) : [];
   const initialHome = app.hasAttribute('data-initial-home');
+  let keptCoachPitch = false;
   app.removeAttribute('data-initial-home');
   if (!segments.length) {
     if (!initialHome) app.innerHTML = shell(appLauncher());
@@ -1544,7 +1566,15 @@ function render(preserveScroll = false) {
     openBuilder(app.querySelector('main'), query);
   }
   else if (nextCompanion) app.innerHTML = shell(companionView(companionProject, query.get('flow')));
-  else if (segments[0] === 'apps' && segments[1] === 'voice') app.innerHTML = voiceScenarioView(scenario);
+  else if (nextDemo) {
+    const html = voiceScenarioView(scenario);
+    if (state.voiceStatus === 'reconnecting') actionPlayer.stop();
+    keptCoachPitch = preserveScroll && !textSession && updateCoachPanel(app, html);
+    if (!keptCoachPitch) {
+      actionPlayer.stop();
+      app.innerHTML = html;
+    }
+  }
   else if (nextSources) {
     app.innerHTML = shell(`<section class="portfolio-page section-pad sources-app" data-sources-app aria-label="${podcastName}"></section>`);
     const host = app.querySelector('[data-sources-app]');
@@ -1554,7 +1584,9 @@ function render(preserveScroll = false) {
   }
   else if ((activePage === 'projects' && segments.length === 2) ||
            (activePage === 'method' && segments.length === 1)) {
-    const focusMethod = !!document.activeElement?.closest('.method-nav');
+    const from = document.activeElement;
+    const focusMethod = from?.closest('.method-nav') ? 'product' : from?.closest('.question-index') ? 'item'
+      : from?.closest('.method-next') ? 'next' : '';
     app.innerHTML = shell('<section class="section-pad portfolio-page"><p role="status">正在载入内容…</p></section>');
     openReading(app.querySelector('main'), activePage, segments[1], query, focusMethod);
   }
@@ -1576,7 +1608,7 @@ function render(preserveScroll = false) {
     });
     if (focusSelector) visibleControl(app, focusSelector)?.focus({ preventScroll: true });
   }
-  app.querySelector('.skip-link')?.addEventListener('click', event => {
+  if (!keptCoachPitch) app.querySelector('.skip-link')?.addEventListener('click', event => {
     event.preventDefault();
     document.querySelector('#main-content')?.focus();
   });
@@ -1609,6 +1641,7 @@ window.addEventListener('pagehide', () => {
     onCompanionRoute = false;
   }
   if (demoRoute) {
+    actionPlayer.stop();
     voiceRouteController?.abort();
     if (state.voiceCallStatus !== 'ended') void finishVoiceCall('navigation', false);
     demoRoute = false;

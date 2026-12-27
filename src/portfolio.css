@@ -38,6 +38,7 @@
 .method-questions a::before {content:"";flex:none;width:10px;height:12px;background:var(--accent);clip-path:polygon(0 0,100% 45%,12% 100%);}
 .method-questions a:nth-child(even)::before {background:#f57444}
 .method-questions a:nth-child(n+3) {border-top:1px solid var(--line)}
+.method-preview .method-questions small {display:block;color:var(--muted);font-weight:520;margin-bottom:4px;font-size:13px}
 .method-questions a:hover {color:var(--accent)}
 .method-questions .icon {margin-left:auto;color:var(--muted)}
 .course-tools {display:flex;align-items:center;flex-wrap:wrap;gap:0 25px;margin:4px 0 18px}

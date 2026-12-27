@@ -4,7 +4,7 @@ import { asset } from './template.js';
 // illustrated. Descriptive link names live on the surrounding card.
 export function cover(id, use = 'thumb') {
   const [width, height] = id === 'companion' ? [623, 414] : [1672, 941];
-  const eager = use === 'detail' || (use === 'tile' && ['bank', 'companion'].includes(id));
+  const eager = use === 'detail' || (use === 'tile' && ['ai-sources', 'companion'].includes(id));
   const src = asset('assets/gallery/' + id + '.webp') + '?v=facets1';
   const digital = id === 'companion' && (use === 'tile' || use === 'detail');
   const semantics = digital ? 'role="img" aria-label="小关，原创 AI 数字人"' : 'aria-hidden="true"';

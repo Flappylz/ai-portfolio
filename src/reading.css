@@ -13,13 +13,13 @@
 }
 .case-facts div:first-child { padding-right: 7%; }
 .case-facts div + div { padding-left: 7%; border-left: 1px solid var(--line); }
-.case-facts dt, .decision-facts dt { margin-bottom: 6px; font-weight: 640; }
-.case-facts dd, .decision-facts dd { color: var(--portfolio-copy); line-height: 1.8; }
+.case-facts dt { margin-bottom: 6px; font-weight: 640; }
+.case-facts dd { color: var(--portfolio-copy); line-height: 1.8; }
 .case-sections, .case-proof, .portfolio-case > .case-technical, .case-method {
   max-width: 936px; margin-inline: auto;
 }
 .case-proof { margin-bottom: 32px; }
-.case-proof > p, .case-technical p, .decision-card h2 + p, .case-sections p, .record-notes p {
+.case-proof > p, .case-technical p, .case-sections p, .record-notes p {
   line-height: 1.85; color: var(--portfolio-copy); margin-top: 10px; overflow-wrap: anywhere;
 }
 .case-dialogue { background: var(--portfolio-surface); padding: 22px 26px; border-radius: 14px; margin-top: 17px; }
@@ -60,25 +60,6 @@
 .case-card-actions { margin-top: 12px; gap: 4px 26px; }
 .case-card-actions .text-link { justify-content: flex-start; }
 
-.method-layout { display: grid; grid-template-columns: minmax(200px,26%) minmax(0,1fr); gap: clamp(30px,5vw,80px); }
-.method-nav { display: flex; flex-direction: column; gap: 8px; }
-.method-nav a {
-  display: flex; align-items: center; gap: 14px; min-height: 66px;
-  padding: 10px 18px 10px 10px; border-radius: 12px; color: var(--portfolio-copy); font-weight: 570;
-}
-.method-nav a:hover { background: var(--portfolio-surface); }
-.method-nav a[aria-current] { color: var(--accent); background: var(--portfolio-selected); }
-.method-nav .project-scene { height: 48px; width: 52px; flex: none; border-radius: 9px; }
-.method-nav a > .icon { margin-left: auto; visibility: hidden; }
-.method-nav [aria-current] > .icon { visibility: visible; }
-.decision-card { outline: none; max-width: 772px; padding-top: 8px; }
-.decision-topic { color: var(--accent); font-size: 15px; font-weight: 580; }
-.decision-card h2 { margin: 10px 0 16px; font-size: clamp(24px, 2.3vw, 31px); }
-.decision-card h2 + p { font-size: 17px; }
-.decision-facts { margin-top: 24px; padding: 22px 26px; border-radius: var(--portfolio-radius); background: var(--portfolio-surface); }
-.decision-facts div + div { margin-top: 18px; }
-.decision-card .case-technical { margin-top: 24px; }
-
 .contact-layout {
   display: grid; grid-template-columns: 1.4fr 1fr; gap: clamp(22px, 4vw, 60px); align-items: center;
 }
@@ -109,6 +90,7 @@
 .record-stats dd { font-size: clamp(23px,2.2vw,32px); color: #173fba; font-weight: 660; font-variant-numeric: tabular-nums; }
 .record-speech { display: block; margin-block: 14px; width: min(100%, 460px); }
 .record-notes section { padding-block: 28px; border-bottom: 1px solid var(--line); }
+.record-motion video { display:block; width:min(100%,760px); height:auto; border-radius:var(--radius-control); margin:18px auto; background:var(--ink); }
 .record-film {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(230px, 35%);
@@ -144,7 +126,7 @@
 }
 @media (max-width: 740px) {
   .page-header { padding: 16px 0 24px; }
-  .contact-layout, .case-header, .case-facts, .case-sections section, .method-layout { grid-template-columns: 1fr; }
+  .contact-layout, .case-header, .case-facts, .case-sections section { grid-template-columns: 1fr; }
   .case-header { gap: 20px; }
   .case-art { aspect-ratio: 1.96; border-radius: 14px; }
   .case-facts { padding-block: 20px; margin-block: 22px; gap: 16px; }
@@ -156,14 +138,8 @@
   .case-dialogue div + div { margin-top: 14px; }
   .case-proof { margin-bottom: 22px; }
   .case-sections section { padding-block: 19px; gap: 8px; }
-  .case-sections p, .case-facts dd, .case-technical p, .decision-facts dd, .case-proof > p { line-height: 1.75; }
+  .case-sections p, .case-facts dd, .case-technical p, .case-proof > p { line-height: 1.75; }
   .case-method { margin-top: 24px; }
-  .method-layout { gap: 18px; }
-  .method-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
-  .method-nav a { flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; font-size: 14px; }
-  .method-nav .project-scene { width: 50px; height: 39px; }
-  .method-nav a > .icon { display: none; }
-  .decision-facts { padding: 18px; }
   .contact-layout { gap: 28px; }
   .portfolio-qr { display: none; }
   .contact-panel { padding: 26px 22px 60px; border-radius: 9px; }
@@ -186,5 +162,4 @@
 @media (max-width: 370px) {
   .contact-panel { padding-inline: 15px; }
   .contact-panel .button { font-size: 14px; padding-inline: 9px; }
-  .method-nav a { font-size: 13px; }
 }

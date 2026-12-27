@@ -2,18 +2,11 @@ import { asset, esc } from '../template.js';
 import { icon } from '../icons.js';
 import { plays, fullTime, coachTips } from './scenes.js';
 import { registerPitch } from './controls.js';
+import { coachName, pitch, pitchParts, replayButton } from './pitch.js';
 
 // main.js moves focus to the one active prompt after every choice and undo.
 const current = 'role="status" aria-live="polite" aria-atomic="true" tabindex="-1"';
 const letters = 'ABC';
-
-function shirt(team) {
-  return `<svg class="match-shirt ${team}" viewBox="0 0 32 30" aria-hidden="true">
-    <path fill="currentColor" d="M10 2 3 5 0 13l6 3 2-4v16h16V12l2 4 6-3-3-8-7-3Z"/>
-    <path fill="#112842" opacity=".25" d="m10 2-2 10 4-4 12 16v4H8V12l-2 4-6-3Zm12 0 2 10 2 4 6-3Z"/>
-    <path fill="#fff" d="M11 2q5 6 10 0h-2q-3 2-6 0ZM1 11l6 3-1 2-6-3Zm30 0-6 3 1 2 6-3Z"/>
-  </svg>`;
-}
 
 export function conversationHeading(scenario, writing) {
   const route = '#/apps/voice?scenario=' + encodeURIComponent(scenario.id);
@@ -26,54 +19,10 @@ export function conversationHeading(scenario, writing) {
   </header>`;
 }
 
-function still({ shot, alt }) {
-  const url = asset('assets/football/' + shot);
-  return `<img class="match-still" src="${url}.webp" srcset="${url}-sm.webp 836w, ${url}.webp 1672w"
-    sizes="(min-width: 700px) and (max-width: 860px) and (max-height: 510px) 46vw, (max-width: 860px) 91vw, (max-width: 1304px) 54vw, 708px"
-    width="1672" height="941" alt="${esc(alt)}" fetchpriority="high" draggable="false">`;
-}
-
-function scoreboard(play, round, revising) {
-  return `<div class="match-ribbon">
-    <div class="match-clock"><b>${play.minute}</b><span>${play.phase}</span></div>
-    <div class="match-score" role="img" aria-label="模拟比分，蓝队 ${play.score[0]} 比 ${play.score[1]} 橙队">
-      ${shirt('blue')}蓝队 <b>${play.score.join(' : ')}</b> 橙队${shirt('orange')}
-    </div>
-    <div class="match-round">${revising ? '改选' : ''}第 ${round} 题${revising ? '' : `<span>共 ${plays.length} 题</span>`}</div>
-  </div>`;
-}
-
-function previewRoutes(moves) {
-  return `<svg class="match-routes" viewBox="0 0 1000 563" aria-hidden="true" focusable="false">
-    ${moves.map(({ path, x, y }, i) => `<g class="match-route route-${i}">
-      ${path ? `<path class="route-shadow" d="${path}"/><path class="route-line" d="${path}"/>` : ''}
-      <circle cx="${x}" cy="${y}" r="33" class="route-ring"/>
-      <circle cx="${x}" cy="${y}" r="25" class="route-letter"/>
-      <text x="${x}" y="${y}" dy=".34em" text-anchor="middle">${letters[i]}</text>
-    </g>`).join('')}
-  </svg>`;
-}
-
-function pitch(play, round, revising) {
-  return `<figure class="match-frame">
-    ${scoreboard(play, round, revising)}
-    <input type="checkbox" class="sr-only match-toggle" id="match-tactics" aria-controls="match-picture match-choices">
-    <div class="match-picture" id="match-picture">
-      ${still(play)}
-      ${previewRoutes(play.moves)}
-    </div>
-    <figcaption class="match-caption">
-      <span class="match-player">${shirt('blue')}你是蓝队 8 号</span>
-      ${play.moves.map(({ hint }, i) => `<span class="match-hint hint-${i}" aria-hidden="true">${esc(hint)}</span>`).join('')}
-      <label for="match-tactics">战术视角<i aria-hidden="true"></i></label>
-    </figcaption>
-  </figure>`;
-}
-
-function coach(scenario, done) {
+function coach(scenario, done, label) {
   return `<div class="match-coach">
     <img src="${esc(asset(scenario.avatar?.image || 'assets/avatars/football-leo.webp'))}" alt="" width="38" height="38">
-    <strong>${esc(scenario.agentName)}</strong>
+    ${coachName(scenario.agentName, label)}
     <button type="button" data-voice-read aria-pressed="false">${icon('speaker', 17)}<span>${done ? '听教练点评' : '听教练读题'}</span></button>
   </div>`;
 }
@@ -115,9 +64,9 @@ function playView(session, scenario) {
       ${icon('arrow', 18)}
     </button>`).join('');
   return `<football-play class="match-layout match-play" data-round="${round}" data-shot="${play.shot}">
-    ${pitch(play, round, session.revising)}
+    ${pitch(pitchParts(round, session.revising), session.answers.length)}
     <section class="match-panel" aria-label="临场选择">
-      ${coach(scenario, false)}
+      ${coach(scenario, false, label)}
       <div class="match-prompt demo-reply" ${current}>
         <span class="sr-only">${label}，${play.phase}，蓝队 ${play.score.join(' 比 ')} 橙队。</span>
         <h2>${esc(play.question)}</h2>
@@ -146,10 +95,7 @@ function reportView(session, scenario) {
   const leaders = [...rounds].filter(([, items]) => items.length === most);
   const mixed = leaders.length > 1;
   return `<div class="match-layout match-report" data-shot="${fullTime.shot}">
-    <figure class="match-frame">
-      <div class="match-ribbon"><strong>终场</strong><span>${shirt('blue')}蓝队 8 号</span><span>已答 5 / 5 题</span></div>
-      ${still(fullTime)}
-    </figure>
+    ${pitch(pitchParts(plays.length + 1), session.answers.length)}
     <section class="match-panel" aria-label="球风报告">
       <div class="match-verdict demo-reply" ${current}>
         <h2>球风报告${mixed ? ' · 混合风格' : ''}</h2>
@@ -180,7 +126,9 @@ function records(session, complete) {
       <span class="match-situation"><span class="match-minute">${minute}</span>第 ${i + 1} 题 · ${title}</span>
       <span class="match-action">${esc(choiceText(answer))}</span>
       <b>${esc(answer.label)} +1</b>
-      ${complete ? `<button type="button" data-voice-revise="${i + 1}" aria-label="改这题，第 ${i + 1} 题，${title}">改这题</button>` : ''}
+      <span class="match-row-tools">${replayButton(i + 1, true)}
+        ${complete ? `<button type="button" data-voice-revise="${i + 1}" aria-label="改这题，第 ${i + 1} 题，${title}">改这题</button>` : ''}
+      </span>
     </li>`;
   }).join('');
   const last = session.answers.at(-1);

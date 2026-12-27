@@ -64,7 +64,7 @@ export function footballCallLabels(state, { probing, progress, active, ready }) 
   return {
     headline, canAnswer: ready && !probing && !active,
     micHint: state.voiceCallStatus === 'ended' ? '麦克风已关闭。再次接听时会申请麦克风权限。'
-      : !active ? '实时语音通话，点「接听」后申请麦克风权限。'
+      : !active ? '实时通话，接听后申请麦克风权限。'
       : permission ? '请在浏览器中允许使用麦克风。' : mic,
   };
 }

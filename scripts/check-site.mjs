@@ -96,7 +96,7 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
 }
 
 const fileHash = createHash('sha256').update(resume).digest('hex');
-assert.equal(fileHash, 'a55ae75aee69e004422e35012bfdb512497da46a2c682b99c072facd0873ddc3');
+assert.equal(fileHash, 'c75f0af43a61e320000e22c63b88c30582de25925dc394307b8b1d5c4b38bfb4');
 const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=' + fileHash.slice(0, 8);
 assert.ok(frame.includes(resumePath), 'Use the current PDF fingerprint for cached links');
 assert.ok((await readFile('README.md', 'utf8')).includes('https://fengliangze.pages.dev/' + resumePath + ')'), 'Keep the README download in sync');
@@ -111,7 +111,7 @@ assert.ok(header('apps').includes('download="冯良泽-AI应用产品经理-简�
 
 const appIds = apps.map((item) => item.id).join(',');
 const scenarioIds = voiceScenarios.map((item) => item.id).join(',');
-if (appIds !== 'bank,companion,football,ai-sources' || scenarioIds !== 'football') {
+if (appIds !== 'ai-sources,companion,football,bank' || scenarioIds !== 'football') {
   console.error(`Unexpected product scope: apps=${appIds} scenarios=${scenarioIds}`);
   failed = true;
 }
@@ -164,7 +164,7 @@ for (const match of (portfolioStyles + demoStyles).matchAll(/var\((--portfolio-[
 }
 assert.doesNotMatch(baseStyles + portfolioStyles, /fonts\.googleapis\.com/);
 for (const topic of ['bank', 'companion', 'football', 'sources']) {
-  assert.ok(portfolio.includes('#/method?topic=' + topic));
+  assert.ok(home.includes('#/method?topic=' + topic));
   assert.ok(methodView(topic).includes('id="method-' + topic + '" tabindex="-1">'));
 }
 for (const stem of ['football-leo', 'football-leo-speaking']) {

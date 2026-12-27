@@ -46,7 +46,7 @@
 .route-ring { fill: #11284244; stroke: white; stroke-width: 3; }
 .route-letter { fill: var(--ink); }
 .match-route text { fill: white; font-size: 32px; font-family: var(--portfolio-font); font-weight: 700; }
-.match-hint { display: none; color: #79f7d6; }
+.match-hint { display: none; min-width: 0; color: #79f7d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-panel { min-width: 0; display: flex; flex-direction: column; }
 .match-coach, .match-coach button, .demo-tools, .demo-tools button, .match-finish, .match-finish button {
   display: flex; align-items: center; gap: 8px;
@@ -94,7 +94,7 @@
 .demo-scope:empty { display: none; }
 
 /* Match review */
-.match-report { grid-template-columns: minmax(0, 1.25fr) minmax(324px, 1fr); align-items: center; }
+.match-report { align-items: center; }
 .match-report .match-ribbon strong { font-size: 17px; color: #62e5c6; }
 .match-verdict h2 { font-size: 17px; color: var(--portfolio-copy); font-weight: 550; }
 .football-leaders { margin: 9px 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -142,28 +142,15 @@
 .demo-answers button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .match-log .turn p { white-space: pre-wrap; }
 
-/* The landscape behind Leo is the same ground, seen before kick-off. */
-[data-direction="outbound"] .call-visual {
-  background: #112842 url('/assets/football/stadium.webp') center / cover;
-  border-radius: 13px; isolation: isolate;
-}
-[data-direction="outbound"] .call-visual::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
-  background: linear-gradient(180deg, #071d37e6, #071d37b8 18%, #071d371a 41%, #071d3728 53%, #071d37bd 81%, #071d37e6);
-}
-[data-direction="outbound"] .call-visual :is(.call-session-strip, .voice-state, .call-name h2) { color: white; }
-[data-direction="outbound"] .avatar-figure { box-shadow: 0 0 0 3px #fff; }
-[data-direction="outbound"] .avatar-state-dot { background: #ff946e; }
-[data-direction="outbound"] .call-visual:has(.caller-orb.connected) .avatar-state-dot { background: #56edc7; }
-[data-direction="outbound"] .call-wave i { background: white; }
-
 /* The switch displays all routes for touch users. A focused decision previews
    just its own move, even if the persistent tactical layer is already open. */
-.match-play[data-preview] .match-toggle:not(:checked) ~ .match-caption .match-player { display: none; }
+.match-play[data-preview] .match-toggle:not(:checked) ~ .match-caption :is(.match-player, .match-replay),
+.voice-console[data-preview] .match-caption :is(.match-player, .match-replay) { display: none; }
 .match-play[data-preview] .match-picture .match-routes .match-route { opacity: 0; }
-.match-play[data-preview="0"] .match-toggle:not(:checked) ~ .match-caption .hint-0,
-.match-play[data-preview="1"] .match-toggle:not(:checked) ~ .match-caption .hint-1,
-.match-play[data-preview="2"] .match-toggle:not(:checked) ~ .match-caption .hint-2 { display: inline; }
+.match-play[data-preview="0"] .match-caption .hint-0,
+.match-play[data-preview="1"] .match-caption .hint-1,
+.match-play[data-preview="2"] .match-caption .hint-2 { display: inline; }
+.text-demo-grid .match-toggle:checked ~ .match-caption .match-hint { display: none; }
 .match-play[data-preview="0"] .match-picture .match-routes .match-route.route-0,
 .match-play[data-preview="1"] .match-picture .match-routes .match-route.route-1,
 .match-play[data-preview="2"] .match-picture .match-routes .match-route.route-2 { opacity: 1; }
@@ -216,7 +203,8 @@
   .demo-scope { font-size: 13px; margin: 4px 0 12px; }
   .football-leaders { margin: 2px 0 9px; padding-bottom: 9px; }
   .match-finish { margin-top: 14px; }
-  .demo-answers li { grid-template-columns: 76px 1fr 1fr 106px auto; gap: 10px; }
+  .demo-answers li { grid-template-columns: 76px minmax(0,1fr) minmax(0,1.25fr) 106px auto; gap: 10px; }
+  .match-row-tools { gap: 8px; }
   .match-situation { display: block; }
   .match-minute { display: block; }
 }
@@ -251,15 +239,12 @@
     grid-template-columns: 72px minmax(0, 1fr) auto;
     grid-template-rows: auto auto; gap: 2px 10px; padding-block: 10px; font-size: 14px;
   }
-  .demo-answers img { grid-row: 1 / 3; width: 72px; height: auto; }
+  .demo-answers img { grid-row: 1 / 4; width: 72px; height: auto; }
   .demo-answers .match-situation { color: var(--muted); font-size: 13px; }
   .match-minute { display: none; }
   .demo-answers .match-action { grid-area: 2 / 2; }
-  .demo-answers b { grid-area: 2 / 3; font-size: 13px; }
-  .demo-answers button { grid-area: 1 / 3 / 3; justify-self: end; }
-  .match-report ~ .demo-breakdown .match-action { grid-column: 2; }
-  .match-report ~ .demo-breakdown b { grid-area: 3 / 2; }
-  .match-report ~ .demo-breakdown :is(button,img) { grid-row: 1 / 4; }
+  .demo-answers b { grid-area: 3 / 2; font-size: 13px; }
+  .demo-answers .match-row-tools { grid-area: 1 / 3 / 4; flex-direction: column; gap: 0; }
   .text-demo-grid summary { font-size: 14px; gap: 8px; }
   .demo-breakdown summary span { font-size: 13px; }
   .football-leaders dd { gap: 7px; font-size: 13px; }
@@ -283,7 +268,8 @@
 }
 
 /* In phone landscape a full-width shot would push every decision below it. */
-@media (min-width: 560px) and (max-width: 1050px) and (max-height: 510px) {
+@media (min-width: 532px) and (max-width: 1050px) and (max-height: 510px),
+       (min-width: 720px) and (max-width: 860px) and (max-height: 900px) {
   .match-layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(12px,2vw,20px); }
   .match-ribbon, .match-caption { min-height: 40px; padding-inline: 10px; font-size: 13px; }
   .match-ribbon > * { gap: 5px; }
@@ -301,8 +287,9 @@
   }
   .demo-choices b { flex: none; height: 21px; font-size: 13px; }
   .demo-choices .icon { display: none; }
+  [data-field-view="wide"] .voice-screen .match-frame { margin-inline-end: 0; }
 }
-@media (min-width: 560px) and (max-width: 699px) and (max-height: 510px) {
+@media (min-width: 532px) and (max-width: 699px) and (max-height: 510px) {
   .match-score .match-shirt { display: none; }
   .match-coach { gap: 6px; }
   .match-coach img { width: 30px; height: 30px; }
@@ -310,4 +297,87 @@
   .match-coach button, .demo-tools { gap: 5px; }
   .match-play .match-ribbon { display: flex; }
   .match-caption { font-size: 13px; }
+}
+@media (min-width: 532px) and (max-width: 620px) and (max-height: 350px) {
+  .match-play .match-prompt h2 { font-size: 18px; }
+  .match-play .demo-choices button { padding-block: 3px; gap: 2px; }
+  .match-play .demo-input { margin-top: 6px; }
+  .match-play .match-prompt { margin-block: 1px 6px; }
+  .match-play .match-prompt p { line-height: 1.4; margin-top: 3px; }
+}
+
+@media (min-width: 532px) and (max-width: 584px) and (max-height: 510px) {
+  .match-play .match-ribbon { padding-inline: 6px; gap: 3px; }
+  .match-play .match-ribbon > * { gap: 2px; }
+  .match-play .match-prompt h2 { font-size: 3vw; }
+  .demo-choices button { padding-inline: 2px; font-size: 13px; }
+}
+@media (min-width: 621px) and (max-width: 680px) and (max-height: 330px) {
+  .football-header h1 { font-size: 22px; }
+}
+
+/* The replay lives over the full, uncropped pitch. The upcoming question
+   and, in a call, the mic and hang-up controls remain available beside it. */
+.match-frame .match-replay, .match-row-tools, .match-row-tools .match-replay,
+.cut-line, .match-cut button {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.match-frame .match-replay, .match-cut button {
+  color: #83f1dc; font-weight: 600; min-height: 44px; flex: none;
+}
+.match-frame button:hover { color: white; }
+.match-frame button:focus-visible { outline: 2px solid #83f1dc; outline-offset: -2px; }
+.match-row-tools { gap: 16px; justify-self: end; }
+.match-row-tools .match-replay { justify-content: center; min-width: 52px; }
+.match-up-next { display: none; }
+[data-replaying] .coach-role { display: none; }
+[data-replaying] .match-up-next { display: inline; color: var(--accent); }
+[data-replaying] .match-frame > :not(.match-cut) { visibility: hidden; }
+.match-cut {
+  position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+  background: var(--ink); color: white;
+}
+.match-cut .match-ribbon { display: flex; }
+.match-cut .match-ribbon strong { color: #83f1dc; font-size: 14px; }
+.cut-picture { position: relative; overflow: hidden; background: #174b52; }
+.cut-picture .match-still, .cut-picture video {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+}
+.cut-picture video { opacity: 0; pointer-events: none; }
+.match-cut[data-mode="film"] video { opacity: 1; }
+.match-cut[data-mode="film"] .match-routes { visibility: hidden; }
+.cut-picture .match-route { opacity: 1; }
+.cut-picture .route-ring { fill: var(--ink); }
+.cut-picture .route-letter { fill: #70f2d6; }
+.cut-picture .match-route text { fill: var(--ink); }
+.cut-picture .route-line { stroke: #70f2d6; }
+.cut-progress {
+  position: absolute; inset: auto 0 0; height: 3px; background: #70f2d6;
+  transform-origin: left; transform: scaleX(0);
+}
+.cut-marker {
+  position: absolute; inset: 4%; border: 2px solid #70f2d6; border-radius: 4px;
+}
+.cut-line { min-width: 0; gap: 9px; }
+.cut-line b {
+  color: var(--ink); background: #70f2d6; min-width: 23px; padding: 1px 4px; border-radius: 5px;
+  text-align: center; font-family: var(--mono);
+}
+.cut-line strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cut-line span { color: #d5e2ef; font-weight: 450; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .cut-progress { transition: transform .2s linear; }
+  .cut-picture .route-line { animation: match-trace .9s linear 2; }
+  .cut-marker, .cut-picture .route-ring { animation: match-signal .7s ease-in-out 2; }
+}
+@keyframes match-signal { 50% { stroke-width: 10px; opacity: .55; } }
+@media (max-width: 620px) {
+  .match-cut .match-ribbon strong { font-size: 13px; }
+}
+@media (max-width: 540px), (max-height: 510px) and (max-width: 1050px) {
+  .cut-line span { display: none; }
+  .cut-line { gap: 6px; }
+}
+@media (max-width: 435px) {
+  [data-field-view="wide"] .match-cut .match-caption { padding-inline-end: 20px; }
 }

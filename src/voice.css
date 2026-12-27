@@ -1,9 +1,5 @@
 @import './football/match.css';
 
-.voice-console {
-  display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start;
-  gap: clamp(24px,3.6vw,48px);
-}
 .chat-scroll, .conversation-thread {
   display: flex; flex-direction: column; gap: 16px;
   min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: 18px 6px 20px 0; scrollbar-width: thin;
@@ -47,11 +43,6 @@
 }
 
 /* Voice. Leave the call, microphone status, and live captions in one place. */
-.voice-stage { position: sticky; top: 12px; }
-.call-visual {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 18px 22px 22px; background: #ffddc5; border-radius: 18px;
-}
 .call-session-strip {
   display: flex; align-self: stretch; gap: 18px; justify-content: space-between;
   color: #343e46; font-size: 14px; font-weight: 550;
@@ -72,7 +63,7 @@
 .call-name { text-align: center; }
 .voice-state { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); font-size: 15px; }
 .avatar-state-dot { border-radius: 50%; width: 7px; height: 7px; flex: none; background: #596570; }
-.call-visual:has(.caller-orb.connected) .avatar-state-dot { background: var(--portfolio-success); }
+.call-session-strip:has(.caller-orb.connected) .avatar-state-dot { background: var(--portfolio-success); }
 .audio-rescue { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border-radius: 12px; margin-top: 12px; padding: 14px; background: var(--portfolio-hover); font-size: 15px; }
 .call-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
 .call-action {
@@ -188,9 +179,6 @@
 .detail-boundary span { font-weight: 650; }
 
 @media (max-width: 740px) {
-  .voice-console { grid-template-columns: minmax(0,1fr); gap: 25px; }
-  .voice-stage { position: static; }
-  .call-visual { gap: 4px; padding: 14px 16px; }
   .call-actions { gap: 6px; margin-top: 10px; }
   .call-action { font-size: 14px; gap: 5px; padding-inline: 8px; }
   .call-name h2 { font-size: 18px; }

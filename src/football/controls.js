@@ -1,5 +1,5 @@
-// The existing buttons are the only submission path. Each render gets a
-// fresh pitch, so pointer and keyboard previews never carry over to another play.
+// Only text choices submit an answer. On a call a tap, key or pointer
+// previews the route while Leo waits for a spoken decision.
 export function bindPitch(pitch) {
   const preview = target => {
     const move = target?.closest('[data-move]')?.dataset.move;
@@ -10,12 +10,21 @@ export function bindPitch(pitch) {
   pitch.addEventListener('pointermove', event => {
     if (event.pointerType !== 'touch') preview(event.target);
   });
-  pitch.addEventListener('pointerleave', () => preview(null));
+  pitch.addEventListener('pointerleave', event => {
+    if (event?.pointerType !== 'touch') preview(null);
+  });
+  pitch.addEventListener('click', event => {
+    // Tapping a button doesn't always move focus on iOS.
+    const button = event.target.closest('.coach-options [data-move]');
+    if (!button) return;
+    button.focus({ preventScroll: true });
+    preview(button);
+  });
   pitch.addEventListener('focusin', event => preview(event.target));
   pitch.addEventListener('focusout', () => preview(null));
   pitch.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey ||
-        !event.target.closest('.demo-reply, .demo-choices')) return;
+        !event.target.closest('.demo-reply, .demo-choices, .coach-options')) return;
     const buttons = [...pitch.querySelectorAll('[data-move]')];
     const { key } = event;
     if (/^[abc123]$/i.test(key)) {
