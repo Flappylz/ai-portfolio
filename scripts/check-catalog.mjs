@@ -17,7 +17,8 @@ export async function checkCatalog(root) {
   }
   const missing = await readFile(join(root, '404.html'), 'utf8');
   assert.ok(missing.includes('<base href="/ai-portfolio/">'));
-  assert.ok(missing.includes('href="#/projects"') && missing.includes('href="#/"'));
+  assert.ok(missing.includes('href="#/">查看全部作品</a>'));
+  assert.doesNotMatch(missing, /href="#\/(?:apps|projects)"|全部案例|全部应用/);
   assert.ok(missing.includes('class="site-header portfolio-header"'));
   const staleName = /(?:^|\/)(?:carrier|knowledge|reschedule|evaluation|rental)(?:[./-]|$)/i;
   const staleText = /小满|宽带听诊室|问答有据|改期预演|客服考场|相机租赁|七个(?:应用|作品|案例|项目)|(?:apps|projects|gallery|evidence)\/(?:knowledge|reschedule|evaluation)|[?&]group=|[?&]topic=(?:approval|quality)|data-lab-host|lab-board|lab-attribution/i;

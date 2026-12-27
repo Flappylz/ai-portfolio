@@ -22,7 +22,7 @@ export default defineConfig({
         // Resolve its links and stylesheet against the published site root.
         if (context.path === '/404.html') {
           return html.replace('<!-- site-base -->', context.server ? '<base href="/">' : '<base href="/ai-portfolio/">')
-            .replace('<!-- site-header -->', () => header('projects'))
+            .replace('<!-- site-header -->', () => header('missing'))
             .replace('<!-- site-footer -->', () => footer());
         }
         const page = html

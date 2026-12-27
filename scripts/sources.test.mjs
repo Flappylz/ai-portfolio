@@ -205,7 +205,8 @@ test('播放器有完整的播放与讲稿控制，双入口都能返回作品�
   assert.match(transport('/abc.mp3', '样本', 30), /preload="none"/);
   const base = 'https://flappylz.github.io/ai-portfolio/';
   for (const path of [base,'../../','']) {
-    assert.ok(header('apps', path).includes('href="' + path + '#/projects"'));
+    assert.ok(header('apps', path).includes('href="' + path + '#/" aria-current="page">作品</a>'));
+    assert.doesNotMatch(shell('', 'apps', path), /#\/(?:projects|apps)"|>案例<|>应用</);
     assert.ok(header('apps', path).includes('href="' + path + 'resume/fengliangze-ai-product-manager.pdf'));
     assert.ok(footer(path).includes('href="' + path + '#/"'));
     assert.equal((shell('', 'apps', path).match(/aria-current="page"/g) || []).length, 1);

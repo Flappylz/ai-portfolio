@@ -14,7 +14,7 @@ const footballAvatar = {
 export const apps = [
   {
     id: 'bank',
-    invitation: '找客服查账单，试试模拟转账。',
+    invitation: '让客服查一笔消费，再试试模拟转账。',
     capability: '对话式银行服务设计',
     context: '岚湾银行是一家虚构银行。你可以向客服查询余额、样例账单和优惠活动，也可以给样例联系人模拟转账。全程不涉及真实资金。',
     responsibility: '我把查询和办理分开设计。查账可以直接出结果，转账必须由用户确认，越权请求要明确拒绝。',
@@ -69,7 +69,7 @@ export const apps = [
   },
   {
     id: 'football',
-    invitation: '穿上蓝队 8 号球衣，测测你的球风。',
+    invitation: '回答教练的五道题，测测你的球风。',
     capability: '多轮对话设计',
     context: '教练用五个比赛场景提问，最后结合你的选择解读踢球风格。',
     responsibility: '我把五个临场决定做成一场比赛。用文字答题时，可以先看跑位、再选动作。用语音答题时，球场会随教练的问题切换。',
@@ -98,7 +98,7 @@ export const apps = [
   },
   {
     id: 'ai-sources',
-    invitation: '出个话题，听两位 AI 主播聊聊。',
+    invitation: '听每日晨报，或自选话题生成双人播客。',
     capability: '播客设计与内容核查',
     context: '听众可以自己出题，也可以听每日 AI 晨报，回看节目提到的视频。',
     responsibility: '我把自由选题和每日晨报分开设计。听众能为自己的播客选声音，也能在晨报里核对消息出处。',

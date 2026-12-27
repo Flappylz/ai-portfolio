@@ -8,53 +8,19 @@ export function portraitSources(path, sizes) {
   return `src="${image}.webp" srcset="${image}.webp 384w, ${image}@2x.webp 768w" sizes="${sizes}"`;
 }
 
-const accessModes = {
-  bank: ['模拟银行', '在对话里查余额、账单和活动，用样例账户体验转账确认。'],
-  companion: ['数字人对话', '打字或开麦，小关用语音回答。也可以直接点按钮看她做动作。'],
-  call: ['语音与文字', '可以直接打字体验，也可以切换到语音通话。'],
-  listen: ['生成与收听', '选个话题做一期播客，也可以听晨报、读讲稿、回看原视频。'],
-};
-
-export function accessBadge(mode) {
-  return `<span class="access-badge access-${mode}">${accessModes[mode][0]}</span>`;
-}
-
-export function accessLegend() {
-  const modes = [...new Set(apps.map(item => item.access))];
-  return `<details class="case-technical access-help"><summary>各个应用能做什么？</summary>
-    <dl class="access-legend" data-count="${modes.length}" aria-label="体验方式">${modes.map(mode =>
-      `<div><dt>${accessBadge(mode)}</dt><dd>${accessModes[mode][1]}</dd></div>`).join('')}</dl></details>`;
-}
-
-function caseLink(item) {
-  return `<a class="text-link case-open" href="${item.caseRoute}" aria-label="查看案例，${esc(item.productTitle)}">查看案例 ${icon('arrow',16)}</a>`;
-}
-
-export function applicationLinks(item) {
-  const open = `<a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">打开应用 ${icon('arrow',17)}</a>`;
-  const architecture = `<a class="text-link architecture-open" href="${item.caseRoute}?view=architecture" aria-label="查看${esc(item.productTitle)}的技术架构">技术架构 ${icon('arrow',16)}</a>`;
-  return caseLink(item) + architecture + open;
-}
-
-function experienceCard(item) {
-  // The title link covers the image too. Only the case has a separate tab stop.
+function workCard(item) {
+  const name = esc(item.productTitle);
   return `<article class="work-tile" data-app="${item.id}">
-    <div class="tile-image">${cover(item.id, 'tile')}</div>
-    <div class="tile-copy">
-      <h2><a class="text-link app-open" href="${item.route}" aria-label="打开应用，${esc(item.productTitle)}">${esc(item.productTitle)}${icon('arrow',20)}</a></h2>
-      <p>${esc(item.invitation)}</p>
-      <div class="tile-links">${caseLink(item)}</div>
+    <a class="app-open" href="${item.route}" aria-label="${name}，立即体验">
+      <div class="tile-image">${cover(item.id, 'tile')}</div>
+      <div class="tile-heading"><h2>${name}</h2><span>立即体验 ${icon('arrow', 18)}</span></div>
+    </a>
+    <p>${esc(item.invitation)}</p>
+    <div class="tile-links">
+      <a class="text-link case-open" href="${item.caseRoute}" aria-label="查看案例，${name}">${icon('book', 17)}查看案例</a>
+      <a class="text-link architecture-open" href="${item.caseRoute}?view=architecture" aria-label="技术架构，${name}">${icon('layers', 17)}技术架构</a>
     </div>
   </article>`;
-}
-
-export function collection(renderCard, cases = false, intro = '') {
-  const view = cases ? 'projects' : 'apps';
-  const title = cases ? '产品案例' : 'AI 应用作品集';
-  return `<header class="identity-hero folio-page-head">
-      <div><h1 class="display-title">${title}</h1><p class="folio-lede">${esc(intro)}</p></div>
-    </header>
-    <div class="${cases ? 'case-directory' : 'work-grid'}" data-collection="${view}">${apps.map(renderCard).join('')}</div>`;
 }
 
 export const methods = [
@@ -81,8 +47,9 @@ export function directoryFallback([section = '', slug, child], query = new URLSe
   if (section === 'method' && !slug && query.has('topic') && !methods.some(([key]) => key === query.get('topic'))) return '#/method';
   if (!['', 'apps', 'projects'].includes(section)) return null;
   const cases = section === 'projects';
-  const target = cases ? '#/projects' : '#/';
-  if (!slug) return query.has('group') ? target : null;
+  // Both former directories are aliases of the homepage. Keep deep links intact.
+  const target = '#/';
+  if (!slug) return (section || query.has('group')) ? target : null;
   if (child && (cases || slug !== 'ai-sources')) return target;
   if (section === 'apps' && slug === course.id) return courseBookmark(query);
   if (section === 'apps' && slug === 'voice' && query.has('scenario') &&
@@ -92,9 +59,13 @@ export function directoryFallback([section = '', slug, child], query = new URLSe
 }
 
 export function appLauncher() {
-  const intro = '我是冯良泽，专注对话式 AI 产品设计。试着让银行客服改个金额，或打断正在说话的小关。';
   return `<section class="portfolio-home section-pad">
-    ${collection(experienceCard, false, intro)}
+    <header class="identity-hero folio-page-head">
+      <div><h1 class="display-title">AI 应用作品集</h1>
+        <p class="folio-lede">我是冯良泽，专注对话式 AI 产品设计。试试这四款应用，看看背后的设计取舍。</p>
+      </div>
+    </header>
+    <div class="work-grid" data-collection>${apps.map(workCard).join('')}</div>
     <section class="method-preview" aria-labelledby="home-method-title">
       <div class="work-heading"><h2 id="home-method-title">为什么这样设计</h2><a class="text-link" href="#/method">查看方法 ${icon('arrow')}</a></div>
       <div class="method-questions">${methods.map(([, , route, question]) =>

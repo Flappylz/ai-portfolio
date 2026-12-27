@@ -8,30 +8,30 @@
 }
 .identity-hero > div {padding-block:12px}
 .identity-hero .display-title {font-size:clamp(38px,5.1vw,69px);letter-spacing:-.045em;line-height:1.12}
-.identity-hero .folio-lede, .tile-copy p {text-wrap:pretty}
-.identity-hero .folio-lede {margin-top:16px}
-.work-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:42px clamp(24px,3vw,46px);counter-reset:work}
-.work-tile {min-width:0; position:relative; isolation:isolate;counter-increment:work}
+.identity-hero .folio-lede {margin-top:16px;text-wrap:balance}
+.work-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(24px,3vw,46px)}
+.work-tile {min-width:0;display:flex;flex-direction:column}
 .tile-image {
   overflow:hidden; aspect-ratio:16/9; background:var(--portfolio-surface);
   clip-path:polygon(0 0,calc(100% - 24px) 0,100% 24px,100% 100%,0 100%);
 }
 .work-tile[data-app=companion] .tile-image {clip-path:none; border-radius:var(--portfolio-radius)}
-.tile-copy {display:grid; grid-template-columns:1fr auto; align-items:center;gap:4px 10px; padding-top:14px}
-.tile-copy h2 .app-open {
-  display:inline-flex; min-height:36px;align-items:center;gap:9px;color:var(--ink);
-  font-size:clamp(22px,2.25vw,30px);font-weight:690;line-height:1.25;
+.work-tile .app-open {display:block; color:var(--ink)}
+.tile-heading {
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+  min-height:44px; margin-top:10px;
 }
-.tile-copy h2 .app-open .icon {width:.84em;height:.84em}
-.tile-copy .app-open:hover {text-decoration:none;color:var(--accent)}
-.tile-copy .app-open::after,.case-directory .case-open::after {content:"";position:absolute;inset:0}
-.tile-copy .app-open:focus-visible,.case-directory .case-open:focus-visible {outline:0}
-.tile-copy .app-open:focus-visible::after,.case-directory .case-open:focus-visible::after {outline:3px solid var(--portfolio-focus);outline-offset:5px}
-.tile-copy p {grid-column:1/-1;color:var(--portfolio-copy); font-size:clamp(15px,1.36vw,17px)}
-.tile-links {display:flex;grid-column:2;grid-row:1}
-.tile-links .case-open,.directory-actions .app-open,.directory-actions .architecture-open {position:relative;z-index:1}
-.tile-links .case-open {display:inline-flex; gap:6px;min-height:44px; font-weight:560}
-.method-preview {padding-top:32px;margin-top:50px;border-top:2px solid var(--ink)}
+.tile-heading h2 {font-size:clamp(22px,2.25vw,30px); font-weight:690; line-height:1.3}
+.tile-heading span {
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  color:var(--accent);font-size:15px;font-weight:600;
+}
+.work-tile .app-open:is(:hover,:focus-visible) h2 {color:var(--accent)}
+.work-tile p {text-wrap:pretty;color:var(--portfolio-copy);font-size:clamp(15px,1.33vw,17px);padding-block:4px}
+.tile-links {display:flex;gap:24px;flex-wrap:wrap;margin-top:auto}
+.tile-links .text-link {gap:7px;color:var(--muted);font-size:14px;font-weight:540}
+.tile-links .text-link:is(:hover,:focus-visible) {color:var(--accent)}
+.method-preview {padding-top:32px;margin-top:34px;border-top:2px solid var(--ink)}
 .work-heading h2 {font-size:clamp(22px,2.3vw,30px)}
 .method-questions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6%;margin-top:12px}
 .method-questions a {padding-block:18px;display:flex;align-items:center;gap:12px;}
@@ -46,21 +46,22 @@
 @media(max-width:940px){
   .identity-hero::after {width:42%}
   .identity-hero .folio-lede {font-size:16px}
-  .work-grid {row-gap:32px}
-  .tile-copy {padding-top:8px;row-gap:0}
+  .work-grid {row-gap:22px}
+  .tile-heading {margin-top:6px}
 }
 @media(max-width:710px){
   .work-grid,.method-questions {grid-template-columns:minmax(0,1fr)}
-  .work-grid {row-gap:26px}
+  .work-grid {row-gap:20px}
   .identity-hero {display:block; padding:16px 0 18px}
   .identity-hero > div {padding:0}
   .identity-hero .display-title {font-size:clamp(25px,7.8vw,38px);line-height:1.3}
   .identity-hero::after {position:absolute;top:8px;right:0;width:min(37%,165px)}
   .identity-hero .folio-lede {font-size:15px;margin-top:14px}
-  .method-preview {margin-top:32px;padding-top:22px}
+  .method-preview {margin-top:22px;padding-top:22px}
   .method-questions a + a {border-top:1px solid var(--line)}
   .method-questions a {font-size:15px;gap:8px}
-  .tile-copy .case-open {font-size:14px}
+  .tile-heading span {font-size:14px}
+  .work-tile p {padding-block:0}
   .tile-image {clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)}
   .builder .demo-heading {display:flex; flex-direction:column;align-items:start;gap:14px}
   .builder .demo-cover {width:100%;aspect-ratio:2.75;display:block}

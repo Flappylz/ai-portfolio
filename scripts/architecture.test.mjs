@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { apps, course } from '../src/data/projects.js';
 import { architectureFor } from '../src/data/architecture.js';
+import { appLauncher } from '../src/portfolio.js';
 import { projectsView } from '../src/reading.js';
 import { demoReturn } from '../src/site-frame.js';
 import { esc } from '../src/template.js';
@@ -16,10 +17,10 @@ const pathsFor = id => architectureFor(itemFor(id)).paths;
 const copy = path => JSON.stringify(path);
 
 for (const app of apps) {
-  test(app.productTitle + '的目录、应用、案例均可进入技术架构，两种流程支持直接访问', () => {
+  test(app.productTitle + '从作品卡、应用和案例均可进入技术架构，两种流程支持直接访问', () => {
     const path = app.caseRoute + '?view=architecture';
     const demo = demoReturn(app.id, app.productTitle);
-    for (const html of [projectsView(), demo, projectsView(app.id)]) {
+    for (const html of [appLauncher(), demo, projectsView(app.id)]) {
       assert.ok(html.includes('href="' + path + '"'));
     }
     const { paths } = architectureFor(app);

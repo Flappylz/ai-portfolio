@@ -1,5 +1,6 @@
-// Keep list context per tab, without changing shared links or storing visitor data.
-const remembered = new Map();
+// Remember the link on each history entry so Back can return to the right
+// project even after visiting several. Only the card's public URL is recorded.
+let lastCard;
 let returning;
 
 export function watchNavigation(app) {
@@ -7,46 +8,34 @@ export function watchNavigation(app) {
   app.addEventListener('click', event => {
     const link = event.target.closest('a[href]');
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
-    const listing = link.closest('[data-collection]');
-    if (listing) {
-      const { collection } = listing.dataset;
-      remembered.set(collection, { hash: location.hash || '#/', target: link.getAttribute('href'), top: scrollY });
+    if (link.closest('[data-collection]')) {
+      lastCard = { href: link.getAttribute('href'), top: scrollY };
+      history.replaceState({ ...history.state, workCard: lastCard }, '');
     }
-    if (link.dataset.collectionBack) returning = link.dataset.collectionBack;
+    if (link.hasAttribute('data-collection-back')) returning = lastCard;
     if (link.closest('.site-nav,.brand,.footer-brand,.footer-links')) {
-      remembered.clear();
-      returning = null;
-    }
-    if (link.hash && link.hash === location.hash && link.origin === location.origin && link.pathname === location.pathname) {
-      if (link.closest('.site-nav,.brand,.footer-brand,.footer-links')) {
+      lastCard = returning = null;
+      if (link.hash && link.hash === location.hash && link.origin === location.origin && link.pathname === location.pathname) {
         event.preventDefault();
         window.scrollTo({ top: 0, behavior: 'instant' });
         app.querySelector('main')?.focus({preventScroll: true});
       }
     }
   });
-  window.addEventListener('popstate', () => {
-    for (const [view, item] of remembered) {
-      if ((location.hash || '#/') === item.hash) returning = view;
-    }
+  window.addEventListener('popstate', event => {
+    if ((location.hash || '#/') === '#/' && event.state?.workCard) returning = event.state.workCard;
   });
 }
 
-export function backTo(view) {
-  return view === 'apps' ? ['#/', '全部应用'] : ['#/projects', '全部案例'];
-}
-
 export function restoreCollection(root) {
-  const listing = root.querySelector('[data-collection]');
-  if (!listing) return;
-  const key = listing.dataset.collection;
-  const item = remembered.get(key);
-  if (key !== returning || !item) return;
+  const item = returning;
   returning = null;
-  const origin = [...listing.querySelectorAll('a')].find(link => link.getAttribute('href') === item.target);
+  if (!item) return;
+  const origin = [...root.querySelectorAll('[data-collection] a')].find(link => link.getAttribute('href') === item.href);
   if (!origin) return;
+  lastCard = item;
   window.scrollTo({ top: item.top, behavior: 'instant' });
   origin.focus({preventScroll: true});
   const box = origin.getBoundingClientRect();
-  if (box.top < 0 || box.bottom > innerHeight) origin.scrollIntoView({block:'nearest'});
+  if (box.bottom <= 0 || box.top >= innerHeight) origin.scrollIntoView({block:'nearest'});
 }

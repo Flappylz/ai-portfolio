@@ -9,5 +9,5 @@
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .project-scene img { transition:transform .45s cubic-bezier(.18,.8,.3,1); }
-  :is(.work-tile:has(.app-open:hover),.case-directory-entry:has(.case-open:hover)) .project-scene img { transform:scale(1.035); }
+  .work-tile .app-open:hover .project-scene img { transform:scale(1.035); }
 }

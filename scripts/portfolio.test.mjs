@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { watchNavigation, restoreCollection } from '../src/navigation.js';
 import { esc } from '../src/template.js';
-import { header } from '../src/site-frame.js';
+import { header, footer, demoReturn, podcastHeader } from '../src/site-frame.js';
 import { noteText, workbook } from '../src/builder/workbook.js';
 import { cover } from '../src/cover.js';
 import { appLauncher, directoryFallback, methods } from '../src/portfolio.js';
@@ -46,23 +47,17 @@ test('四款应用、案例、方法与下一篇的顺序相同，语音场景�
   assert.equal(companionProject, apps[1]);
   assert.equal(podcastName, names[3]);
   const home = appLauncher();
-  const directory = projectsView();
-  for (const html of [home, directory]) {
-    assert.deepEqual(titles(html), ids);
-    assert.doesNotMatch(html, /collection-filter|collection-all|data-group|按场景筛选/);
-  }
+  assert.equal(projectsView(), null);
+  assert.deepEqual(titles(home), ids);
+  assert.doesNotMatch(home, /collection-filter|collection-all|data-group|按场景筛选|case-directory/);
   for (const [i, item] of apps.entries()) {
     const detail = projectsView(item.id);
     const [topic, , route, question] = methods[i];
     assert.equal(productNames[item.id], names[i]);
     assert.equal(item.caseRoute, '#/projects/' + item.id);
-    assert.ok(directory.includes('class="case-capability">' + names[i] + '</span>'));
-    for (const html of [home, directory, detail]) {
-      assert.ok(html.includes('href="' + item.route + '"'), item.id);
-    }
-    for (const html of [home, directory]) {
-      assert.ok(html.includes('href="' + item.caseRoute + '"'), item.id);
-    }
+    for (const html of [home, detail]) assert.ok(html.includes('href="' + item.route + '"'), item.id);
+    assert.ok(home.includes('href="' + item.caseRoute + '"'), item.id);
+    assert.ok(detail.includes(esc(item.question)) && detail.includes(esc(item.responsibility)), item.id);
     assert.equal((detail.match(/<h1\b/g) || []).length, 1);
     assert.ok(detail.includes('<h1>' + names[i] + '</h1>'));
     assert.ok(detail.includes('href="./evidence/' + item.id + '/"'));
@@ -78,24 +73,113 @@ test('四款应用、案例、方法与下一篇的顺序相同，语音场景�
   }
 });
 
-test('四张首页卡片各有一张图、一句体验文案和两个独立入口，首页不加载播放器', () => {
+test('每件作品只展示一次，体验、案例和架构各有一个入口，首页不加载播放器', () => {
   const home = appLauncher();
-  assert.match(home, /class="work-grid" data-collection="apps"/);
+  assert.match(home, /class="work-grid" data-collection>/);
   assert.doesNotMatch(home, /<audio|<button|data-episode|feature-episode|topic-open|player-cover|\/ai-sources\/topic/);
   for (const { id, route, caseRoute, productTitle, invitation } of apps) {
     const card = home.split('data-app="' + id + '"')[1].split('</article>')[0];
     assert.ok(card.includes('<div class="tile-image">' + cover(id, 'tile') + '</div>'));
-    assert.ok(card.includes('<h2><a class="text-link app-open" href="' + route + '" aria-label="打开应用，' + productTitle + '">' + productTitle));
+    assert.ok(card.includes('<a class="app-open" href="' + route + '" aria-label="' + productTitle + '，立即体验">'));
+    assert.ok(card.includes('<h2>' + productTitle + '</h2>'));
+    assert.ok(card.includes('class="text-link architecture-open" href="' + caseRoute + '?view=architecture" aria-label="技术架构，' + productTitle + '"'));
     assert.ok(card.includes('class="text-link case-open" href="' + caseRoute + '" aria-label="查看案例，' + productTitle + '"'));
-    assert.equal((card.match(/<a\b/g) || []).length, 2);
+    assert.equal((card.match(/<a\b/g) || []).length, 3);
+    assert.equal((card.match(/<img\b/g) || []).length, 1);
+    assert.equal((card.match(/<h2\b/g) || []).length, 1);
     assert.match(invitation, /^[^。！？\r\n]+[。！？]$/);
     assert.equal((card.match(/<p>/g) || []).length, 1);
     assert.ok(card.includes('<p>' + esc(invitation) + '</p>'));
   }
 });
 
+test('首页、应用、详情与验证记录共用唯一的作品入口，方法和课程保持独立', () => {
+  for (const base of ['', '../../', 'https://flappylz.github.io/ai-portfolio/']) {
+    for (const route of ['', 'apps', 'projects', 'method', 'course', 'contact']) {
+      const html = header(route, base);
+      const nav = html.split('<nav ')[1].split('</nav>')[0];
+      const links = [...nav.matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)];
+      assert.deepEqual(links.map(m => m[1]), ['#/', '#/method', '#/course', '#/contact'].map(path => base + path));
+      assert.deepEqual(links.map(m => m[3]), ['作品', '方法', productNames.builder, '联系']);
+      const current = ['method', 'course', 'contact'].includes(route) ? route : '';
+      assert.deepEqual(links.filter(m => m[2]).map(m => m[1]), [base + '#/' + current]);
+    }
+    assert.ok(footer(base).includes('href="' + base + '#/">全部作品'));
+    assert.doesNotMatch(footer(base) + podcastHeader(base), /#\/(apps|projects)"|全部案例|全部应用|>应用<|>案例</);
+  }
+  for (const app of apps) {
+    for (const html of [demoReturn(app.id, app.productTitle), projectsView(app.id)]) {
+      assert.ok(html.includes('data-collection-back href="#/"'));
+      assert.match(html, /全部作品<\/a>/);
+      assert.doesNotMatch(html, /#\/(apps|projects)"|全部案例|全部应用/);
+    }
+  }
+});
+
+test('从不同作品往返时，页面返回和浏览器后退各自恢复到原来的入口', t => {
+  const handlers = {};
+  const listen = (event, fn) => { handlers[event] = fn; };
+  const history = {
+    state: { existing: 1 }, scrollRestoration: 'auto',
+    replaceState(state) { this.state = state; },
+  };
+  const visited = [];
+  const win = { addEventListener: listen, scrollTo: ({ top }) => visited.push(top) };
+  const doc = { hash: '#/' };
+  for (const [name, value] of Object.entries({ history, window: win, location: doc, scrollY: 620, innerHeight: 800 })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  function anchor(href, back = false) {
+    return {
+      closest(selector) {
+        if (selector === 'a[href]') return this;
+        return selector === '[data-collection]' && !back;
+      },
+      hasAttribute: key => key === 'data-collection-back' && back,
+      getAttribute: key => key === 'href' ? href : null,
+      getBoundingClientRect: () => ({ top: 180, bottom: 224 }),
+      focus: ({ preventScroll }) => { assert.ok(preventScroll); visited.push(href); }
+    };
+  }
+  const first = anchor(apps[2].route);
+  const second = anchor(apps[3].caseRoute + '?view=architecture');
+  const root = { querySelectorAll: () => [first, second] };
+  watchNavigation({ addEventListener: listen });
+  assert.equal(history.scrollRestoration, 'manual');
+  handlers.click({ target: first });
+  const firstVisit = history.state;
+  assert.equal(firstVisit.existing, 1);
+  handlers.click({ target: anchor('#/', true) });
+  restoreCollection(root);
+  assert.deepEqual(visited, [620, apps[2].route]);
+  globalThis.scrollY = 960;
+  handlers.click({ target: second });
+  handlers.click({ target: first, metaKey: true });
+  handlers.popstate({ state: history.state });
+  restoreCollection(root);
+  assert.deepEqual(visited.slice(-2), [960, apps[3].caseRoute + '?view=architecture']);
+  handlers.popstate({ state: firstVisit });
+  restoreCollection(root);
+  restoreCollection(root);
+  assert.deepEqual(visited.slice(4), [620, apps[2].route]);
+});
+
+test('两个旧目录与失效案例直达同一个首页，所有有效体验和架构链接继续可用', () => {
+  for (const url of ['#/apps', '#/projects', '#/projects/', '#/apps/', '#/projects?view=all',
+    '#/projects/airline', '#/projects?group=old&private=x', '#/apps?private=x', '#/?group=old']) {
+    assert.equal(fallback(url), '#/', url);
+  }
+  assert.equal(fallback('#/'), null);
+  for (const app of apps) {
+    for (const route of [app.route, app.caseRoute, ...architectureFor(app).paths.map(p =>
+      app.caseRoute + '?view=architecture&flow=' + p.key)]) assert.equal(fallback(route), null, route);
+  }
+});
+
 test('页面中的站内链接均可直接访问，流程和章节的辅助阅读标签指向本页唯一元素', () => {
-  const pages = [appLauncher(), projectsView(), ...methods.map(([topic]) => methodView(topic))];
+  const pages = [appLauncher(), ...methods.map(([topic]) => methodView(topic))];
   for (const app of apps) {
     for (const { key } of architectureFor(app).paths) pages.push(projectsView(app.id, key));
   }
@@ -121,13 +205,13 @@ test('课程保留独立入口和实验文案，应用、案例、方法和播�
   assert.equal(projectsView('course'), null);
   const { before, after, replays } = replay();
   for (const value of [before, after, replays]) assert.ok(course.caseStudy.result.includes(String(value)));
-  for (const html of [appLauncher(), projectsView(), methodView(), ...apps.map(({ id }) => projectsView(id))]) {
+  for (const html of [appLauncher(), methodView(), ...apps.map(({ id }) => projectsView(id))]) {
     assert.doesNotMatch(html, /builder|#\/course|课程|实验课|随堂题|听课|订阅课|学习进度/i);
     assert.ok(!html.includes(course.productTitle));
   }
 });
 
-test('课程旧书签只迁移合法的课号与标签，旧案例和方法回到各自的目录', () => {
+test('课程旧书签只迁移合法的课号与标签，旧案例回到作品，失效方法回到方法页', () => {
   const old = '#/apps/' + course.id;
   assert.equal(fallback(old), course.route);
   assert.equal(fallback(old + '?day=09&tab=quiz&note=private'), '#/course?day=09&tab=quiz');
@@ -137,7 +221,7 @@ test('课程旧书签只迁移合法的课号与标签，旧案例和方法回�
   for (const day of ['-1', '11', '001', '1.5', '2%26note%3Dx']) {
     assert.equal(fallback(old + '?day=' + day + '&tab=unknown'), '#/course');
   }
-  assert.equal(fallback('#/projects/' + course.id + '?view=architecture'), '#/projects');
+  assert.equal(fallback('#/projects/' + course.id + '?view=architecture'), '#/');
   assert.equal(fallback('#/method?topic=' + course.id), '#/method');
 });
 
@@ -158,22 +242,22 @@ test('下架链接、无效参数和多余路径回到目录，合法深链交�
   for (const id of ['retired', 'constructor', '__proto__', 'missing']) {
     assert.equal(projectsView(id), null);
     assert.equal(fallback('#/apps/' + id + '?private=1'), '#/');
-    assert.equal(fallback('#/projects/' + id + '?view=architecture'), '#/projects');
+    assert.equal(fallback('#/projects/' + id + '?view=architecture'), '#/');
     assert.equal(fallback('#/apps/voice?scenario=' + id + '&mode=text'), '#/');
     assert.equal(fallback('#/method?topic=' + id), '#/method');
     assert.equal(methodView(id), methodView('bank'));
   }
   assert.equal(fallback('#/apps?group=old'), '#/');
-  assert.equal(fallback('#/projects?group=old'), '#/projects');
+  assert.equal(fallback('#/projects?group=old'), '#/');
   assert.equal(fallback('#/apps/voice?scenario='), '#/');
   assert.equal(fallback('#/method?topic=voice'), '#/method');
   assert.equal(fallback('#/apps/bank/missing'), '#/');
-  assert.equal(fallback('#/projects/ai-sources/missing'), '#/projects');
+  assert.equal(fallback('#/projects/ai-sources/missing'), '#/');
   for (const app of apps) {
     assert.equal(fallback(app.route), null);
     assert.equal(fallback(app.caseRoute + '?view=architecture'), null);
   }
-  for (const route of ['#/', '#/apps', '#/projects', '#/contact', '#/course', '#/course?day=09&tab=quiz',
+  for (const route of ['#/', '#/contact', '#/course', '#/course?day=09&tab=quiz',
     '#/apps/voice?scenario=football', '#/apps/ai-sources/topic', '#/apps/ai-sources/daily/2026-12-15',
     '#/apps/companion?flow=motion', ...methods.map(m => m[2])]) {
     assert.equal(fallback(route), null, route);
@@ -238,7 +322,7 @@ test('小关案例区分语音面试与本地动作，注明单次音轨测试�
   assert.equal(item.access, 'companion');
   const detail = projectsView(item.id);
   const method = articleFor(item.id);
-  assert.match(projectsView(), /access-companion/);
+  assert.match(appLauncher(), /小关面对面，立即体验/);
   assert.match(detail, /模拟面试[\s\S]*先打字[\s\S]*不用开麦[\s\S]*中途插话[\s\S]*用户访谈/);
   for (const label of ['眨眼', '点头', '笑一笑', '摇头', '靠近一点']) {
     assert.ok(detail.includes('「' + label + '」'));
@@ -261,13 +345,12 @@ for (const { id, caseRoute, productTitle } of apps) {
   });
 }
 
-test('首页、目录和详情沿用同一幅封面，四幅 WebP 均可读取且不重复', async () => {
+test('作品页和案例详情沿用同一幅封面，四幅 WebP 均可读取且不重复', async () => {
   const home = appLauncher();
-  const directory = projectsView();
   const fingerprints = new Set();
   let total = 0;
   for (const { id } of apps) {
-    for (const html of [home, directory, projectsView(id)]) {
+    for (const html of [home, projectsView(id)]) {
       assert.equal(html.split('data-scene="' + id + '"').length, 2, id);
     }
     const art = cover(id);

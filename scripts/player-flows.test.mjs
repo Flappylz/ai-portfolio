@@ -316,7 +316,10 @@ test('独立站主导航回到作品集，只有播客在本站切换，跳到�
   }
   const base = 'https://flappylz.github.io/ai-portfolio/';
   assert.doesNotMatch(app.innerHTML + host.innerHTML, /course|learning|课程|订阅课|学习进度/);
-  for (const path of ['#/', '#/projects', '#/method', '#/contact', 'resume/fengliangze-ai-product-manager.pdf']) {
+  assert.ok(app.innerHTML.includes('href="' + base + '#/" aria-current="page">作品</a>'));
+  assert.doesNotMatch(app.innerHTML + host.innerHTML, /#\/(?:projects|apps)"|>案例<|>应用<|全部应用|全部案例/);
+  assert.ok(host.innerHTML.includes('全部作品</a>'));
+  for (const path of ['#/', '#/method', '#/contact', 'resume/fengliangze-ai-product-manager.pdf']) {
     assert.ok(app.innerHTML.includes('href="' + base + path), path);
   }
   assert.ok(host.innerHTML.includes('href="' + base + '#/projects/ai-sources"'));

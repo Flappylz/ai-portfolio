@@ -1,8 +1,8 @@
 # 冯良泽 · AI 产品经理
 
-[打开作品集](https://flappylz.github.io/ai-portfolio/) · [产品案例](https://flappylz.github.io/ai-portfolio/#/projects) · [下载简历](https://flappylz.github.io/ai-portfolio/resume/fengliangze-ai-product-manager.pdf?v=806db15e)
+[打开作品集](https://flappylz.github.io/ai-portfolio/) · [下载简历](https://flappylz.github.io/ai-portfolio/resume/fengliangze-ai-product-manager.pdf?v=806db15e)
 
-四个应用可以直接体验。每个案例都附设计取舍、技术架构和验证记录。已失效的应用、案例和分组分享链接会回到对应目录。
+首页的「作品」收录四款应用。每件作品都能直接体验、查看案例或跳到技术架构。案例保留设计取舍和验证记录，AI 实验课有独立入口。旧目录 `#/apps` 和 `#/projects` 都会回到首页，应用、案例详情和架构流程的原链接继续可用。
 
 展示名称集中维护在 `src/data/product-names.js`。应用与案例共用名称。调整名字时保持路由、业务 ID、节目标题和实测对话原文不变，同时更新验证记录和独立站的分享预览。更换作品封面后，在装有 Swift 和苹方字体的 macOS 上运行 `npm run generate:share`，按首页顺序生成分享卡并更新缓存版本。
 

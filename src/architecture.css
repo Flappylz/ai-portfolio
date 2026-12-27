@@ -2,8 +2,6 @@
 .architecture-shortcut, .case-nav [data-architecture-link] { margin-left: auto; }
 .case-nav [data-architecture-link] .icon { transform: rotate(90deg); }
 .case-nav [data-architecture-link]:hover .icon { transform: translateY(2px) rotate(90deg); }
-.directory-actions .architecture-open { color: var(--portfolio-copy); }
-.directory-actions .architecture-open:hover { color: var(--accent); }
 
 .case-architecture {
   margin-inline: auto;
@@ -89,12 +87,10 @@
   .architecture-heading h2 { gap: 4px 10px; }
   .architecture-heading h2 span { padding-left: 10px; font-size: 14px; }
   .case-architecture .architecture-intro { font-size: 15px; }
-  .directory-actions { gap: clamp(12px, 4vw, 22px); }
 }
 @media (max-width: 420px) {
   .portfolio-case .case-nav, .demo-crumbs { column-gap: 14px; }
-  .portfolio-case .case-nav .text-link .icon, .demo-crumbs .text-link .icon, .directory-actions .architecture-open .icon { display: none; }
-  .directory-actions a { font-size: 14px; }
+  .portfolio-case .case-nav .text-link .icon, .demo-crumbs .text-link .icon { display: none; }
   .architecture-outcome { padding: 16px 16px 8px; }
 }
 @media (max-width: 370px) {

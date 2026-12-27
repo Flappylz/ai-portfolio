@@ -20,7 +20,7 @@ import { nextVoiceStep } from './voice-progress.js';
 import { visibleControl } from './visible-control.js';
 import { conversationHeading, reviseFootballAnswer, startTextDemo, submitTextTurn, textDemoView } from './text-demo.js';
 import { podcastName, productNames } from './data/product-names.js';
-import { apps, companionProject, voiceScenarios } from './data/projects.js';
+import { companionProject, voiceScenarios } from './data/projects.js';
 import { bindEpisode, stopAiSourcesAudio } from './ai-sources-case.js';
 import { companionView } from './companion/view.js';
 import { bindCompanionEvents } from './companion/dialogue.js';
@@ -624,7 +624,7 @@ function voiceScenarioView(id) {
   </section>`);
 }
 
-function notFoundView() { return shell('<section class="page-intro section-pad portfolio-page"><h1>找不到这个页面</h1><div class="page-actions"><a class="button primary" href="#/projects">查看案例</a><a class="text-link" href="#/">回到首页 →</a></div></section>'); }
+function notFoundView() { return shell('<section class="page-intro section-pad portfolio-page"><h1>找不到这个页面</h1><div class="page-actions"><a class="button primary" href="#/">查看全部作品</a></div></section>'); }
 
 function voiceLog(label, tone) {
   state.voiceLogs.push({ time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), label, tone: tone || 'cyan' });
@@ -1394,7 +1394,6 @@ async function openReading(host, page, id, query, focusMethod) {
     const section = id ? '产品案例' : '';
     document.title = [host.querySelector('h1').textContent.trim(), section, brandName].filter(Boolean).join(' · ');
     bindEpisode(host);
-    restoreCollection(host);
     if (id && page === 'projects') bindArchitecture(host, query);
     if (id === 'ai-sources' && query.get('view') === 'sources') {
       const record = host.querySelector('#episode-record');
@@ -1470,17 +1469,9 @@ function render(preserveScroll = false) {
   const hash = hashParts[0];
   const query = new URLSearchParams(hashParts[1] || '');
   const segments = hash.split('/').filter(Boolean);
-  if (segments[0] === 'about') {
-    history.replaceState(null, '', '#/');
-    return render();
-  }
-  if (segments[0] === 'projects' && segments[1] === 'airline') {
-    window.location.hash = '#/projects';
-    return;
-  }
-  const fallback = directoryFallback(segments, query);
+  const fallback = segments[0] === 'about' ? '#/' : directoryFallback(segments, query);
   if (fallback) {
-    history.replaceState(null, '', fallback);
+    history.replaceState(history.state, '', fallback);
     return render();
   }
   activePage = segments[0] || '';
@@ -1555,7 +1546,7 @@ function render(preserveScroll = false) {
     ? new Map([...app.querySelectorAll(detailSelector)].map((detail) => [detail.dataset.detailKey, detail.open])) : new Map();
   const panels = ['.archive-thread', '.trace-query-results', '.voice-log:not(.trace-query-results)', '.voice-transcript'];
   const scrolls = isDemo() && preserveScroll ? panels.map((selector) => app.querySelector(selector)?.scrollTop || 0) : [];
-  if (!segments.length || (segments[0] === 'apps' && segments.length === 1)) app.innerHTML = shell(appLauncher());
+  if (!segments.length) app.innerHTML = shell(appLauncher());
   else if (nextBank) {
     app.innerHTML = shell(`<div class="section-pad bank-nav"><h1 class="sr-only">对话式银行</h1>${demoReturn('bank', productNames.bank, '', query.get('flow') === 'transfer' ? 'transfer' : 'query')}</div>
       <div data-bank-app><div class="section-pad" role="status">正在打开对话式银行…</div></div>`);
@@ -1578,7 +1569,7 @@ function render(preserveScroll = false) {
     host.innerHTML = `${demoReturn('ai-sources', podcastName)}<h1>${podcastName}</h1><p role="status">正在读取节目…</p>`;
     openSources(host, route);
   }
-  else if ((activePage === 'projects' && segments.length <= 2 && (!segments[1] || apps.some(item => item.id === segments[1]))) ||
+  else if ((activePage === 'projects' && segments.length === 2) ||
            (activePage === 'method' && segments.length === 1)) {
     const focusMethod = !!document.activeElement?.closest('.method-nav');
     app.innerHTML = shell('<section class="section-pad portfolio-page"><p role="status">正在载入内容…</p></section>');

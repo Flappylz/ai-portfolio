@@ -1,7 +1,7 @@
 import { productNames } from './data/product-names.js';
-import { backTo } from './navigation.js';
+import { allWorksLink } from './site-frame.js';
 import { cover } from './cover.js';
-import { accessBadge, accessLegend, applicationLinks, collection, methods } from './portfolio.js';
+import { methods } from './portfolio.js';
 import { icon } from './icons.js';
 import { apps } from './data/projects.js';
 import { aiSourcesCaseView, episodeDate } from './ai-sources-case.js';
@@ -32,11 +32,10 @@ function caseStudyView(item, flow) {
   const route = item.route;
   const [, , methodRoute, methodLabel] = methods.find(([, , , , id]) => id === item.id);
 
-  const [back, label] = backTo('projects');
   const next = apps[(apps.indexOf(item) + 1) % apps.length];
   return `<article class="portfolio-case${sources ? ' ai-sources-case' : ''}">
     <nav class="case-nav" aria-label="案例导航">
-      <a class="case-back secondary-link" data-collection-back="projects" href="${back}">${icon('back')} ${label}</a>
+      ${allWorksLink('case-back secondary-link')}
       <a class="text-link" data-architecture-link href="${item.caseRoute}?view=architecture">技术架构 ${icon('arrow',16)}</a>
       <a class="text-link" href="${asset('evidence/' + item.id + '/')}">验证记录 ${icon('arrow',16)}</a>
     </nav>
@@ -100,19 +99,6 @@ function footballCaseView(sections) {
 }
 
 export function projectsView(id, flow) {
-  if (!id) {
-    const cards = collection(item => `<article class="case-directory-entry" data-case="${item.id}">
-        <div class="case-thumb">${cover(item.id)}</div>
-        <div class="case-card-copy">
-          <div class="case-card-meta"><span class="case-capability">${esc(item.productTitle)}</span>${accessBadge(item.access)}</div>
-          <h2>${esc(item.question)}</h2>
-          <p>${esc(item.responsibility)}</p>
-        </div>
-        <div class="directory-actions">${applicationLinks(item)}</div>
-      </article>`, true, '从一个用户问题出发，看我如何设计、实现和验证。');
-    return `<section class="page-intro section-pad portfolio-page">
-      ${cards}${accessLegend()}</section>`;
-  }
   const selected = apps.find(item => item.id === id);
   if (!selected) return null;
   return `<section class="page-intro section-pad portfolio-page case-detail">
