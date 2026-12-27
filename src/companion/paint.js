@@ -58,8 +58,8 @@ function bands() {
     }
     patch.globalAlpha = 1;
   }
-  return (frame, positions, { ids, weights, pose }) => {
-    if (cached !== frame || frame.videoWidth) {
+  return (frame, positions, { ids, weights, pose }, held) => {
+    if (cached !== frame || (frame.videoWidth && !held)) {
       source.drawImage(frame, 0, 0);
       cached = frame;
     }
@@ -116,9 +116,27 @@ export function canvasPainter(canvas) {
     try { surface = createSurface(); } catch { /* use Canvas */ }
   });
 
-  function paint(frame, pose, now = performance.now(), name, index) {
-    out.drawImage(frame, 0, 0, 768, 1024, 0, 0, 768, 1024);
+  // VideoFrame objects are immutable. A native <video> is not, so keep
+  // the clean patch that matches the last video callback's calibration.
+  // Always restore the original pixels before feathering a new lip shape.
+  let patch;
+  const { x, y, w, h } = roi;
+  function paint(frame, pose, now = performance.now(), name, index, held = false) {
     const shape = mix(pose, now);
+    if (held && frame.videoWidth && patch) out.drawImage(patch.canvas, x, y);
+    else if (held) out.drawImage(frame, x, y, w, h, x, y, w, h);
+    else {
+      out.drawImage(frame, 0, 0, 768, 1024, 0, 0, 768, 1024);
+      if (shape && frame.videoWidth) {
+        if (!patch) {
+          const base = document.createElement('canvas');
+          base.width = w;
+          base.height = h;
+          patch = base.getContext('2d', { alpha: false });
+        }
+        patch.drawImage(frame, x, y, w, h, 0, 0, w, h);
+      }
+    }
     // Upload a real decoded atlas and issue one draw while still listening.
     // The shader runs offscreen; no warm-up pixels or fake motion reach the
     // portrait, and the first syllable does not wait on a cold GPU pipeline.
@@ -127,7 +145,7 @@ export function canvasPainter(canvas) {
     let layer;
     if (surface && positions) {
       try {
-        layer = surface.draw(frame, positions, shape || lipShape());
+        layer = surface.draw(frame, positions, shape || lipShape(), held);
         primed = true;
       } catch { surface.close(); surface = null; }
     }
@@ -138,7 +156,7 @@ export function canvasPainter(canvas) {
     }
     if (!layer) {
       paintBands ||= bands();
-      layer = paintBands(frame, positions, shape);
+      layer = paintBands(frame, positions, shape, held);
     }
     out.drawImage(layer, roi.x, roi.y);
     return true;

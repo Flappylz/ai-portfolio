@@ -139,6 +139,15 @@ export class Portrait {
     return false;
   }
 
+  // A 45 fps atlas can span two or three display updates. While the
+  // mouth is moving, sample the voice again on those intervening ticks.
+  // Never advance video time, calibration or the decoded-frame counter here.
+  updateLips(now, frame) {
+    if (!this.wasSpeaking || now - this.mouthAt < 5) return;
+    this.mouthAt = now;
+    this.wasSpeaking = this.paint(frame, this.sample(), now, this.current.info.name, this.lastSample, true);
+  }
+
   drawNative(now, frame, metadata) {
     const source = this.current;
     const { mediaTime, presentedFrames } = metadata || {};
@@ -161,12 +170,16 @@ export class Portrait {
     } else if (!first) {
       // Some embedded views suppress video callbacks. Keep pulling from
       // the element independently of currentTime and playback quality.
-      if (!source.pulling && now - this.paintedAt < 34) return;
-      if (now - this.paintedAt < 10) return;
+      // A lip update must not reset the missing-video-callback watchdog.
+      // At a clip boundary a missing first callback used to cost three
+      // ticks on a 60 Hz display (2 × 16.7 ms falls just short of 34).
+      // Allow one frame plus a small grace period to establish the clock.
+      const wait = source.notifiedAt == null ? 1000 / source.info.fps + 5 : 34;
+      if (now - this.paintedAt < (source.pulling ? 10 : wait)) return this.updateLips(now, frame);
       source.pulling = true;
     }
     this.lastSample = index;
-    this.paintedAt = now;
+    this.mouthAt = this.paintedAt = now;
     this.wasSpeaking = this.paint(frame, this.sample(), now, source.info.name, index);
     if (!this.canvas.dataset.live) this.canvas.dataset.live = 'true';
     const changed = source.pulling ? this.changedPixels(source) : notified && index !== this.lastIndex;
@@ -228,17 +241,10 @@ export class Portrait {
     if (!frame) return;
     if (this.current.player) return this.drawNative(now, frame);
     const sample = this.current.sampleIndex ?? this.current.index;
-    // A high-refresh display may request the same decoded picture three
-    // times in a row. Sample the voice on the image clock, and refresh a
-    // stalled mouth at most every 34 ms while audio is still active.
-    const due = sample !== this.lastSample;
-    if (!due && now - this.paintedAt < 34) return;
-    const shape = this.sample();
-    if (due || shape?.energy || this.wasSpeaking) {
-      this.lastSample = sample;
-      this.paintedAt = now;
-      this.wasSpeaking = this.paint(frame, shape, now, this.current.info.name, sample);
-    }
+    if (sample === this.lastSample) return this.updateLips(now, frame);
+    this.lastSample = sample;
+    this.mouthAt = this.paintedAt = now;
+    this.wasSpeaking = this.paint(frame, this.sample(), now, this.current.info.name, sample);
     const index = this.current.index;
     const changed = index != null && this.lastIndex !== index;
     // Count only newly presented decoded frames. No credit for display

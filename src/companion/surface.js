@@ -97,9 +97,9 @@ export function createSurface() {
   gl.viewport(0, 0, roi.w, roi.h);
   let last, first = true;
   return {
-    draw(frame, positions, shape) {
+    draw(frame, positions, shape, held = false) {
       if (gl.isContextLost()) throw Error('Surface lost');
-      if (last !== frame || frame.videoWidth) {
+      if (last !== frame || (frame.videoWidth && !held)) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
         if (first && gl.getError() !== gl.NO_ERROR) throw Error('Texture unavailable');
         last = frame;

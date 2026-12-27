@@ -367,7 +367,7 @@ test('闭双唇时保留圆唇、嘴角和下巴的运动，不突然切回静�
   }
 });
 
-test('解码跟随视频结束信号换轨，高刷屏不会反复采样相同的一帧', async () => {
+test('解码跟随视频结束信号换轨，静听时高刷屏不重复采样', async () => {
   const { Portrait } = await import('../src/companion/renderer.js');
   const portrait = Object.create(Portrait.prototype);
   const painted = [];
@@ -379,8 +379,8 @@ test('解码跟随视频结束信号换轨，高刷屏不会反复采样相同�
   Object.assign(portrait, {
     current: { info: { duration: 2 }, ended: true, close() { closed = true; } },
     next, canvas: { dataset: {} }, time: .5, step: 1, total: 0, previous: 22,
-    onGesture() {}, sample() { samples++; return { open: .35, energy: .8 }; },
-    paint(frame, motion, now, name, index) { painted.push([name, index]); return true; },
+    onGesture() {}, sample() { samples++; },
+    paint(frame, motion, now, name, index) { painted.push([name, index]); return false; },
   });
   portrait.animate(42);
   assert.ok(closed);

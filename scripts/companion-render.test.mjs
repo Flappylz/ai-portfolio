@@ -48,9 +48,9 @@ function scene(t, {notify=true, deny=false, codec=false}={}) {
   let samples=0;
   Object.assign(p,{signal:new AbortController().signal,canvas:{dataset:{}},step:0,total:0,previous:null,
     onRate:n=>rates.push(n),onGesture(){},sample(){samples++;return {energy:1}},
-    paint(frame,motion,at,name,index){
+    paint(frame,motion,at,name,index,held=false){
       this.canvas.pixels=(frame.picture%20)*10;
-      painted.push([at,index]);return true;
+      painted.push([at,index,held]);return true;
     },recover(){throw Error('unexpected recovery')}});
   const src=p.next=decodeClip(info,!codec,()=>assert.fail(),(s,n,m)=>p.videoFrame(s,n,m));
   function tick(ms) { now=ms;p.animate(ms) }
@@ -97,7 +97,15 @@ test('45 unique pictures with a counter updated in pairs. No double credit at 12
  assert.equal(s.p.total,180);
  assert.deepEqual(s.rates,[45,45]);
  assert.equal(s.reads,0);
- assert.equal(s.samples,181);
+ const video=s.painted.filter(([, ,held])=>!held);
+ assert.equal(video.length,181);
+ assert.ok(s.samples>=480 && s.samples<=480+181);
+ assert.ok(s.painted.filter(([, ,held])=>held).length>=300);
+ for(let j=1;j<s.painted.length;j++){
+   const [time,index,held]=s.painted[j], previous=s.painted[j-1];
+   assert.ok(time-previous[0]<14);
+   if(held)assert.equal(index,previous[1]);
+ }
 });
 
 test('No rVFC. Clock and quality changes cannot prove pixels, actual changes work at fixed media time', t=>{
@@ -174,8 +182,11 @@ test('Actual FrameQueue, 120Hz sample clock: unique 45Hz frames, release all dec
  // even when accumulated deltas round to 3.999999999999 seconds.
  for(let i=0;i<=481;i++)s.tick(1000*i/120);
  assert.equal(s.callbacks.size,0);assert.equal(s.reads,0);
- assert.equal(s.samples,181);
- assert.deepEqual(s.painted.map(a=>a[1]),Array.from({length:181},(_,i)=>i));
+ // Speaker motion follows the display, only new pictures advance video.
+ assert.equal(s.samples,482);
+ assert.equal(s.painted.length,482);
+ assert.equal(s.painted.filter(a=>a[2]).length,301);
+ assert.deepEqual(s.painted.filter(a=>!a[2]).map(a=>a[1]),Array.from({length:181},(_,i)=>i));
  assert.deepEqual(s.rates,[45,45]);
  assert.equal(s.closed.length,180);
  assert.equal(new Set(s.closed).size,180);
@@ -231,5 +242,57 @@ test('同一口型着色器在静听时只预热一次，显示层和语音状�
   assert.equal(draws, 2);
   assert.equal(flushes, 1);
   assert.equal(canvas.dataset.surface, 'mesh');
+  const vowel = { open: .6, energy: .8 };
+  assert.equal(paint(spoke, vowel, 64, 'speak', 1, true), true);
+  assert.equal(draws, 3);
+  assert.deepEqual(uploads, [first, spoke]);
+  assert.deepEqual(visible.slice(-2), [spoke, offscreen]);
+
+  // A native video can advance between rVFC and rAF. Repeated lip draws
+  // must use the original clean pixels and the matching cached texture.
+  const copies = [], clean = {};
+  clean.getContext = () => ({ canvas: clean, drawImage: (...args) => copies.push(args) });
+  globalThis.document = { createElement: () => clean };
+  const player = { videoWidth: 1408 };
+  paint(player, vowel, 78, 'speak', 2);
+  paint(player, vowel, 86, 'speak', 2, true);
+  paint(player, vowel, 94, 'speak', 2, true);
+  assert.deepEqual(visible.slice(-6), [player, offscreen, clean, offscreen, clean, offscreen]);
+  assert.deepEqual(copies, [[player, 192, 416, 416, 328, 0, 0, 416, 328]]);
+  assert.deepEqual(uploads, [first, spoke, player]);
+  paint(player, vowel, 100, 'speak', 3);
+  assert.equal(copies.length, 2);
+  assert.deepEqual(uploads, [first, spoke, player, player]);
   paint.close();
+});
+
+test('新片段首个原生回调未到，60 Hz 两个刷新周期内开始取画面，嘴部更新不重置等待时钟', t => {
+  const s = scene(t);
+  s.tick(0);
+  s.tick(1000 / 60);
+  assert.equal(s.painted.at(-1)[2], true);
+  assert.equal(s.reads, 0);
+  s.el.picture = 1;
+  s.tick(2000 / 60);
+  assert.equal(s.src.pulling, true);
+  assert.equal(s.painted.at(-1)[2], false);
+  assert.equal(s.reads, 1);
+  s.el.picture = 2;
+  s.tick(50);
+  assert.equal(s.p.total, 1);
+  s.send(52, 2);
+  assert.equal(s.p.total, 1);
+});
+
+test('打断后在同一张底图上收口，静听期停止局部绘制和语音采样', t => {
+  const s = scene(t, { codec: true });
+  const held = [];
+  s.p.paint = (frame, motion, now, key, index, retry) => {
+    held.push([index, Boolean(retry)]);
+    return now < 8;
+  };
+  for (const time of [0, 8, 16, 20, 22, 25, 33, 40]) s.tick(time);
+  assert.deepEqual(held, [[0, false], [0, true], [1, false]]);
+  assert.equal(s.samples, 3);
+  assert.equal(s.p.total, 2);
 });
