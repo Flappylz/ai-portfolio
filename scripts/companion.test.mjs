@@ -162,8 +162,13 @@ test('没有 WebGL 的浏览器保持高清全脸，嘴唇和下巴都取自同�
   assert.equal(atlas.height, 1024);
   for (const [image, x, y, w, h] of draws.slice(2, -2)) {
     assert.equal(image, atlas);
-    assert.ok(x >= 768 && y >= 0 && w > 0 && h > 0 && x + w <= 1408.01 && y + h <= 1024.01);
+    // The gentle onset includes the neutral mouth crop from the same frame.
+    const neutral = x >= 192 && y >= 416 && x + w <= 608.01 && y + h <= 744.01;
+    const pose = x >= 768 && y >= 0 && x + w <= 1408.01 && y + h <= 1024.01;
+    assert.ok(w > 0 && h > 0 && (neutral || pose));
   }
+  assert.ok(draws.slice(2, -2).some(([,x]) => x >= 768));
+  assert.ok(draws.slice(2, -2).some(([,x]) => x < 768));
   assert.deepEqual(draws.at(-1).slice(1), [192, 416]);
   draws.length = 0;
   for (let i = 1; i <= 6; i++) {
@@ -394,4 +399,94 @@ test('解码跟随视频结束信号换轨，静听时高刷屏不重复采样',
   assert.equal(samples, 2);
   assert.equal(portrait.total, 2);
   assert.deepEqual(painted, [['speak', 0], ['speak', 1]]);
+});
+
+test('重读、短闭唇和迟到的元音都保留过渡，停止后不带着上一轮的嘴形重新开口', () => {
+  const poses = [0, .19, .43, .68, 1, .10, .42, .81, .41];
+  const opening = shape => shape
+    ? shape.weights.reduce((sum,w,i) => sum + w * poses[shape.ids[i]], 0) : 0;
+  for (const fps of [30, 45, 60, 90, 120, 144]) {
+    const mix = lipMixer(), step = 1000 / fps;
+    const ah = { open: .7, energy: 1, round: .23 };
+    let t = 0, prior = 0;
+    for (; t < 240; t += step) {
+      const next = opening(mix(ah, t));
+      assert.ok(next >= prior - .00001);
+      assert.ok(next - prior <= Math.max(1000 / 60, step) * .006 + .00001);
+      prior = next;
+    }
+    assert.ok(prior > .52);
+    const mark = t;
+    for (; t < mark + 100; t += step) {
+      const next = opening(mix({ ...ah, touch: 1 }, t));
+      assert.ok(next <= prior + .0001);
+      assert.ok(prior - next < .008 * step);
+      prior = next;
+    }
+    assert.ok(prior < .035, fps + ' Hz did not close');
+    const release = opening(mix(ah, t));
+    assert.ok(release >= prior && release - prior <= step * .006 + .0001);
+    assert.equal(mix(undefined, t + 190), null);
+    assert.ok(opening(mix(ah, t + 1000)) <= .1);
+  }
+});
+
+test('低刷只补算两次显示之间真实经过的口型，闭唇和松开与 120 Hz 同时刻一致', () => {
+  const slow = lipMixer(), reference = lipMixer();
+  const vowel = { open: .58, round: .2, energy: .84 };
+  for (let i = 0; i < 24; i++) {
+    reference(vowel, i * 1000 / 120);
+    slow(vowel, i * 1000 / 120);
+  }
+  const start = 23 * 1000 / 120;
+  for (let j = 0; j < 6; j++) {
+    const poses = [0, 1, 2, 3].map(i => ({ ...vowel, touch: j === 0 && i >= 1 ? 1 : 0 }));
+    let expected;
+    for (let i = 0; i < 4; i++) expected = reference(poses[i], start + (4*j+i+1) * 1000/120);
+    const real = slow({ ...poses[3], history: poses.slice(0, 3) }, start + (j+1) * 1000/30);
+    assert.ok(distribution(expected).every((n,i) => Math.abs(n-distribution(real)[i]) < 1e-6));
+  }
+});
+
+test('后台计时器被节流时能出首帧，正常刷新到达后立即释放备用时钟，挂起后丢弃迟到消息', t => {
+  let now = 0, raf = null, worker;
+  const draws = [], clocks = [];
+  const stub = (key, value) => {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
+  };
+  stub('document', { hidden:false });
+  stub('requestAnimationFrame', cb => { raf = cb; return 1; });
+  stub('cancelAnimationFrame', () => { raf = null; });
+  stub('performance', { now: () => now });
+  stub('Worker', class {
+    constructor() { worker = this; clocks.push(this); }
+    postMessage() {}
+    terminate() { this.disposed = true; }
+  });
+  const clock = frameClock(time => draws.push(time));
+  t.after(() => clock.stop());
+  clock.start();
+  now = 11;
+  worker.onmessage();
+  assert.deepEqual(draws, [11]);
+  now = 17;
+  raf();
+  assert.ok(worker.disposed);
+  const stale = worker;
+  now = 38;
+  stale.onmessage();
+  assert.deepEqual(draws, [11, 17]);
+  clock.stop();
+  now = 51;
+  clock.start();
+  now = 79;
+  stale.onmessage();
+  assert.equal(draws.at(-1), 51);
+  worker.onmessage();
+  assert.equal(draws.at(-1), 79);
+  clock.stop();
+  assert.ok(clocks.every(item => item.disposed));
+  assert.equal(raf, null);
 });

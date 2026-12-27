@@ -280,3 +280,21 @@ test('闭唇由塞音和鼻音共同预测，强圆唇不会被误读成闭口',
   assert.ok(sealConfidence([0, 0, 0, 0, 12, 0]) < .001);
   assert.equal(sealConfidence([1200,1200,1200,1200,1200,1200]), 1/3);
 });
+
+test('低刷新从现有 20 毫秒轨迹中找回短音节，长停顿、打断和新回合不重放历史', async () => {
+  const motion = new SpeechMotion(await parameters());
+  const vowel = { open:.63, round:0, wide:0, energy:.9 };
+  const frames = [0, .02, .04, .06, .08, .10, .12].map((time,i) =>
+    ({ ...vowel, time, touch:i===1 ? 1 : 0 }));
+  motion.frames = frames;
+  assert.equal(motion.sample(0).history, undefined);
+  const pose = motion.sample(1/30);
+  assert.equal(pose.history.length, 3);
+  assert.ok(pose.history[1].touch > .8);
+  assert.ok(pose.history[1].touch > pose.touch);
+  assert.equal(motion.sample(.05).history, undefined);
+  assert.equal(motion.sample(.11).history, undefined);
+  motion.reset();
+  motion.frames = frames;
+  assert.equal(motion.sample(.14).history, undefined);
+});

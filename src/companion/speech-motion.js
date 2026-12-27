@@ -77,6 +77,7 @@ export class SpeechMotion {
 
   reset() {
     this.frames = [];
+    this.sampled = undefined;
     this.fft = new SpeechFeatures();
     this.net.reset();
     this.contact?.reset();
@@ -127,6 +128,22 @@ export class SpeechMotion {
   }
 
   sample(time) {
+    const start = this.sampled;
+    this.sampled = time;
+    const pose = this.poseAt(time);
+    const duration = time - start;
+    // A 30/45 Hz display can miss a whole 20 ms model hop. Recover
+    // intermediate targets from the existing audio timeline. Never run
+    // the network a second time, replay a paused turn or look ahead.
+    if (pose?.energy > 0 && duration > .019 && duration < .046) {
+      const steps = Math.min(5, Math.ceil(duration / .009));
+      pose.history = [];
+      for (let i = 1; i < steps; i++) pose.history.push(this.poseAt(start + duration * i / steps));
+    }
+    return pose;
+  }
+
+  poseAt(time) {
     const frames = this.frames;
     if (!frames.length) return;
     const first = frames[0], last = frames.at(-1);

@@ -29,37 +29,63 @@ export function lipShape(open = 0, form = 0) {
   return { ids: [0, 1, 5], weights: [1, 0, 0] };
 }
 
-export function lipMixer() {
-  let last, jaw = 0, open = 0, form = 0, gap = 0, contact = 0;
-  return (pose, now) => {
-    const elapsedMs = last == null ? 1000 / 60 : Math.max(0, now - last);
-    // A missed frame must not turn one delayed phoneme into a jaw snap.
-    const dt = pose?.energy ? Math.min(elapsedMs, 34) : elapsedMs;
-    last = now;
-    const active = pose?.energy > 0;
-    const target = active ? clamp(pose.open) : 0;
-    const width = active ? (pose.round || 0) - (pose.wide || 0) : 0;
-    // Smooth the articulators *before* projection. Do not average rendered
-    // mouth images over time or retain teeth from a different head pose.
-    // Critically damped system solved in continuous time. A plosive
-    // cannot snap the jaw in one tick, even at a variable screen rate.
-    const elapsed = dt / 21;
+// Two cascaded low-pass stages solved over elapsed time, not over a
+// count of renders. Keep independent inertia for the chin, lip corners
+// and lip contact. The model gives a new target only every 20 ms.
+function articulation() {
+  let drive = 0;
+  return (value, target, elapsed) => {
     const decay = Math.exp(-elapsed);
-    const projected = target + (open - target + elapsed * (jaw - target)) * decay;
-    // A wide vowel can be followed by closure in a single 20 ms network
-    // window. Bound rapid drops only. Keep the normal response intact and
-    // allow a cut or an ended turn to go straight to rest.
-    open = active ? Math.max(projected, open - dt * .0066) : projected;
-    jaw = target + (jaw - target) * decay;
-    form += (width - form) * (1 - Math.exp(-dt / 49));
-    if (open < .005 && !active) { gap = contact = jaw = open = form = 0; return null; }
-    // Contact changes the gap between the lips independently of the jaw.
-    // Keep an onset short, release gradually into the following vowel.
+    const next = target + (value - target + elapsed * (drive - target)) * decay;
+    drive = target + (drive - target) * decay;
+    return next;
+  };
+}
+
+function moveTowards(value, target, dt, close = .006) {
+  return Math.max(value - dt * close, Math.min(value + dt * .006, target));
+}
+
+export function lipMixer() {
+  let last, open = 0, form = 0, gap = 0, contact = 0;
+  let jaw = articulation(), corners = articulation(), lipsTogether = articulation();
+  function advance(pose, dt) {
+    const active = pose?.energy > 0;
+    const aim = active ? clamp(pose.open) : 0;
+    // Taper large excursions without flattening soft syllables or
+    // hard-clamping the whole upper range to a single mouth shape.
+    const projected = jaw(open, aim * (1 - .23 * aim), dt / (active ? 24 : 21));
+    open = active ? moveTowards(open, projected, dt) : projected;
+    const width = active ? (pose.round || 0) - (pose.wide || 0) : 0;
+    form = corners(form, width, dt / 34);
+    if (!active && open < .005) {
+      if (open || gap || form || contact) {
+        jaw = articulation();
+        corners = articulation();
+        lipsTogether = articulation();
+        gap = contact = open = form = 0;
+      }
+      return null;
+    }
+    // Keep the brief closure of /b/, /p/ and /m/, but let the lips ease
+    // apart into the following vowel. Slow the approach near contact.
     const seal = active ? pose.touch || 0 : 0;
-    contact += (seal - contact) * (1 - Math.exp(-dt / (seal > contact ? 10 : 25)));
+    contact = lipsTogether(contact, seal, dt / (seal > contact ? 11 : 21));
     const nextGap = open * (1 - contact);
-    gap = active && (contact > .001 || seal > 0)
-      ? Math.max(gap - .008 * dt, Math.min(gap + .008 * dt, nextGap)) : nextGap;
+    gap = active ? moveTowards(gap, nextGap, dt, .005 + .004 * gap) : nextGap;
+    return true;
+  }
+
+  return (pose, now) => {
+    const elapsed = last == null ? 1000 / 60 : Math.max(0, now - last);
+    last = now;
+    // Use a bounded number of scalar substeps only on slow frames. The
+    // geometry, textures and the visible frame are each drawn just once.
+    const duration = pose?.energy ? Math.min(elapsed, open ? 34 : 1000 / 60) : elapsed;
+    const history = duration > 18 ? pose?.history : null;
+    const dt = duration / (1 + (history?.length || 0));
+    if (history) for (const intermediate of history) advance(intermediate, dt);
+    if (!advance(pose, dt)) return null;
     const lips = lipShape(gap, form);
     // A bilabial consonant brings the lip edges into contact without
     // instantly undoing lip rounding, lifting the cheeks or closing the jaw.
