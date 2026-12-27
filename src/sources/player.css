@@ -47,7 +47,7 @@
 .sources-app :is(.caption-heading,.index-heading) h2 button:hover { color:var(--portfolio-accent); }
 .caption-controls { gap:0; }
 .caption-controls button,.text-find button {
-  position:relative; display:grid; place-items:center; width:36px; height:36px; border-radius:5px;
+  position:relative; display:grid; place-items:center; width:44px; height:44px; border-radius:5px;
   font:450 19px/1 var(--portfolio-font); color:var(--portfolio-copy); background:none; border:0;
 }
 .caption-controls button:disabled,.text-find button:disabled { opacity:.42; }

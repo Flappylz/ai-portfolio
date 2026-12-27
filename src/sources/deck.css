@@ -23,10 +23,10 @@
 }
 .current-track .player-track { grid-area:audio; align-self:center; color:white; }
 .track-shortcuts {
-  position:absolute; right:15px; top:6px; display:flex; align-items:center; gap:10px;
+  position:absolute; right:15px; top:4px; display:flex; align-items:center; gap:10px;
 }
 .track-shortcuts button { display:inline-flex; justify-content:center; align-items:center; gap:6px;
-  height:40px; color:#dceaff; font-size:13px; font-weight:500; padding:0 5px; border-radius:5px; }
+  height:44px; color:#dceaff; font-size:13px; font-weight:500; padding:0 5px; border-radius:5px; }
 .track-shortcuts button:hover { background:#ffffff15; color:white; }
 .track-shortcuts :is([data-read-text],[data-read-notes]) { display:none; }
 .sources-app .track-controls { gap:3px; grid-template-columns:38px 48px 38px minmax(0,1fr) 48px; grid-template-areas:"back play forward timeline rate"; }
