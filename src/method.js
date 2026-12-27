@@ -11,11 +11,13 @@ const number = n => String(n).padStart(2, '0');
 function reference(series, ref) {
   const { demo, caseRoute, id } = series;
   const daily = demo + '/daily/' + episodeDate;
+  if (ref.startsWith('evidence#')) return asset('evidence/' + id + '/' + ref.slice('evidence'.length));
   if (ref.endsWith('Flow')) return caseRoute + '?view=architecture&flow=' + ref.slice(0, -4);
   return {
     case: caseRoute, demo, daily, sources: caseRoute + '?view=sources', topic: demo + '/topic',
     transcript: daily + '?view=transcript', motion: demo + '?flow=motion',
     call: demo.replace('&mode=text', ''), transfer: demo + '?flow=transfer',
+    coffee: demo + '?flow=coffee', handoff: demo + '?flow=handoff',
     evidence: asset('evidence/' + id + '/'), film: asset('evidence/companion/#interview'),
   }[ref];
 }
@@ -93,6 +95,12 @@ function reveal(el) {
   el.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
+// The table of contents and 下一问 often share a destination. Remember the
+// actual control as well as its address so Back restores keyboard focus too.
+function matchingLinks(reader, href) {
+  return [...reader.querySelectorAll('a[href]')].filter(el => el.getAttribute('href') === href);
+}
+
 export function bindMethod(host, focus) {
   const reader = host.querySelector('.method-reader');
   const card = reader.querySelector('.decision-card');
@@ -110,7 +118,8 @@ export function bindMethod(host, focus) {
     const link = event.target.closest('a[href]');
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
         event.altKey || event.shiftKey || link.href === location.href) return;
-    const item = { hash: location.hash, top: scrollY, link: link.getAttribute('href') };
+    const href = link.getAttribute('href');
+    const item = { hash: location.hash, top: scrollY, link: href, at: matchingLinks(reader, href).indexOf(link) };
     history.replaceState({ ...history.state, reader: item }, '');
   });
   jump.addEventListener('click', () => reveal(menu));
@@ -134,9 +143,14 @@ export function bindMethod(host, focus) {
     }
   });
   if (saved?.hash === location.hash && Number.isFinite(saved.top)) {
-    const origin = [...reader.querySelectorAll('a')].find(el => el.getAttribute('href') === saved.link);
+    const matches = matchingLinks(reader, saved.link);
+    const origin = matches[saved.at] || matches[0];
     (origin || card).focus({ preventScroll: true });
     window.scrollTo({ top: saved.top, behavior: 'instant' });
+    if (origin) {
+      const rect = origin.getBoundingClientRect();
+      if (rect.bottom <= 0 || rect.top >= innerHeight) origin.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
   } else if (focus === 'item') {
     // Keep the full directory in sight on wide screens. On a phone, move
     // directly to the answer, with a one-tap return to the directory.

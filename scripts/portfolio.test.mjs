@@ -11,7 +11,7 @@ import { appLauncher, directoryFallback } from '../src/portfolio.js';
 import { methods, questionCount } from '../src/data/method-index.js';
 import { notes } from '../src/data/method-notes.js';
 import { outcomes, scoreExample, compareDrafts, possession } from '../src/method-examples.js';
-import { projectsView, methodView } from '../src/reading.js';
+import { projectsView, methodView, bindMethod } from '../src/reading.js';
 import { apps, companionProject, course, voiceScenarios } from '../src/data/projects.js';
 import { podcastName, productNames } from '../src/data/product-names.js';
 import { replay } from '../src/builder/lab.js';
@@ -567,4 +567,66 @@ test('小关的离线对照、通话实录和连续发音时的浏览器绘制�
     assert.ok(intervalsMs.every(n => n > 0));
     assert.equal(intervalsMs.sort((a,b) => a - b)[Math.floor(.95 * (intervalCount - 1))], p95);
   }
+});
+
+test('方法页指向核验记录时，视频、账本和分段转写能直接定位到文中对应小节', async () => {
+  for (const [topic, q, path, section] of [
+    ['sources', 'coverage', 'ai-sources', 'coverage'],
+    ['companion', 'quality', 'companion', 'interview'],
+    ['companion', 'interrupt', 'companion', 'interrupt'],
+    ['football', 'consent', 'football', 'answers'],
+    ['football', 'speech', 'football', 'pass'],
+    ['bank', 'retry', 'bank', 'retry'],
+  ]) {
+    const html = await readFile('evidence/' + path + '/index.html', 'utf8');
+    assert.equal(html.split('id="' + section + '"').length, 2, section);
+    assert.ok(methodView(topic, q).includes('href="./evidence/' + path + '/#' + section + '"'), q);
+  }
+});
+
+test('目录和下一问的链接相同时，返回后恢复激活的那个控件和原来的阅读位置', t => {
+  const history = { state: { preserved: 1 }, replaceState(value) { this.state = value; } };
+  const hash = '#/method?topic=football&q=scene';
+  const globals = { history, location: { hash, href: 'https://example.org/' + hash }, scrollY: 1250, innerHeight: 568 };
+  const positions = [];
+  const focused = [];
+  const had = new Map();
+  t.after(() => {
+    for (const [key, descriptor] of had) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  for (const [key, value] of Object.entries({ ...globals, window: { scrollTo: pos => positions.push(pos.top) } })) {
+    had.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+  }
+  function visit() {
+    const link = name => ({
+      getAttribute: () => '#/method?topic=football&q=bias',
+      addEventListener() {},
+      focus() { focused.push(name); },
+      getBoundingClientRect() { return { top: 200, bottom: 268 }; },
+    });
+    const anchors = [link('index'), link('next')];
+    const passive = {
+      querySelector() { return this; }, getAttribute() { return hash; }, getClientRects() { return []; },
+      addEventListener() {}, focus() {},
+    };
+    const reader = {
+      querySelector(selector) { return selector === '[data-method-example]' ? null : passive; },
+      addEventListener(type, fn) { this[type] = fn; },
+      querySelectorAll() { return anchors; },
+    };
+    bindMethod({ querySelector: () => reader });
+    return index => reader.click({ target: { closest: () => anchors[index] } });
+  }
+  const leave = visit();
+  leave(1);
+  const again = visit();
+  again(0);
+  visit();
+  assert.deepEqual(focused, ['next', 'index']);
+  assert.deepEqual(positions, [1250, 1250]);
+  assert.equal(history.state.preserved, 1);
 });

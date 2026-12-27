@@ -332,3 +332,27 @@ test('关闭云端辅助后刷新仍只在本机处理，重新开启后可识�
   await d.ask('钱都跑哪儿去了呀')
   assert.equal(requests,1)
 })
+
+test('从方法页直达活动或转人工卡片，只展示信息，不报名、不提交、不请求模型', () => {
+  const original = globalThis.document
+  globalThis.document = {activeElement:null}
+  try {
+    for (const [scenario, wanted] of [['coffee', /海风咖啡日[\s\S]*先报名得 50 积分/], ['handoff', /模拟提交服务工单[\s\S]*模拟转人工/]]) {
+      let calls = 0
+      const device = {dataset:{}}
+      const scroll = {scrollTop:0,scrollHeight:460}
+      const view = {querySelector:key=>key==='.lw-scroll'?scroll:null,contains:()=>false}
+      const root = {
+        querySelector:key=>key==='.lw-app'?view:key==='.lw-device'?device:{},
+        addEventListener(){},removeEventListener(){},remove(){},
+      }
+      const stop = mount({querySelector:()=>root},{scenario, now, resolveIntent:()=>{calls++}})
+      try {
+        assert.equal(device.dataset.page, 'chat')
+        assert.ok(wanted.test(view.innerHTML), scenario)
+        assert.doesNotMatch(view.innerHTML, /已领券，可以|已报名成功|工单编号/)
+        assert.equal(calls,0)
+      } finally { stop() }
+    }
+  } finally { globalThis.document = original }
+})

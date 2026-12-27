@@ -598,7 +598,10 @@ export function mount(host, options) {
   const resume = () => { if (!page.hidden) syncDay() }
   page?.addEventListener('visibilitychange', resume)
   page?.defaultView?.addEventListener('pageshow', resume)
+  // Method links can open a local information card, never enrol or submit.
   if (options?.scenario === 'transfer') ask('给林晓转 200 元')
+  else if (options?.scenario === 'coffee') dispatch('talk', 'offers|coffee')
+  else if (options?.scenario === 'handoff') dispatch('talk', 'human')
   else paint()
   return () => {
     if (disposed) return
