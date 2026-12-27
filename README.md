@@ -1,6 +1,6 @@
 # 冯良泽 · AI 产品经理
 
-[打开作品集](https://fengliangze.pages.dev/) · [下载简历](https://fengliangze.pages.dev/resume/fengliangze-ai-product-manager.pdf?v=ae74e199)
+[打开作品集](https://fengliangze.pages.dev/) · [下载简历](https://fengliangze.pages.dev/resume/fengliangze-ai-product-manager.pdf?v=a55ae75a)
 
 首页的「作品」收录四款应用。每件作品都能直接体验、查看案例或跳到技术架构。案例保留设计取舍和验证记录，AI 实验课有独立入口。旧目录 `#/apps` 和 `#/projects` 都会回到首页，应用、案例详情和架构流程的原链接继续可用。
 

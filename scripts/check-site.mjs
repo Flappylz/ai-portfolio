@@ -96,7 +96,7 @@ if (resume.subarray(0, 5).toString() !== '%PDF-') {
 }
 
 const fileHash = createHash('sha256').update(resume).digest('hex');
-assert.equal(fileHash, 'ae74e19973583856ef5ddba69537b4f79e49c479c9e2957c8ae013231d13aa59');
+assert.equal(fileHash, 'a55ae75aee69e004422e35012bfdb512497da46a2c682b99c072facd0873ddc3');
 const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=' + fileHash.slice(0, 8);
 assert.ok(frame.includes(resumePath), 'Use the current PDF fingerprint for cached links');
 assert.ok((await readFile('README.md', 'utf8')).includes('https://fengliangze.pages.dev/' + resumePath + ')'), 'Keep the README download in sync');

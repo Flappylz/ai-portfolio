@@ -6,7 +6,7 @@ const works = ['', '作品'];
 const method = ['method', '方法'];
 const contact = ['contact', '联系'];
 
-export const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=ae74e199';
+export const resumePath = 'resume/fengliangze-ai-product-manager.pdf?v=a55ae75a';
 
 export function resumeLink(primary = false, base = './') {
   const separate = /^https?:/.test(base) ? ' target="_blank" rel="noopener noreferrer"' : '';
