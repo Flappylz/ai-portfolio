@@ -393,3 +393,39 @@ test('首次揭晓等最后一球结束，通话字幕和回看已读报告不�
   layout.dataset.shot = 'miss';
   assert.equal(holdReport(layout, action), undefined);
 });
+
+test('教练分清描述、追问和真正的选择，文字和语音只播放球员确认的动作', () => {
+  const voice = game();
+  let session = startTextDemo('football');
+  const history = ['可以'];
+  const heard = () => {
+    const coach = reply(history);
+    const clip = advanceCoach(voice, hit(coach.id, coach.text));
+    assert.equal(advanceCoach(voice, tts(coach.text)), undefined);
+    return { coach, clip };
+  };
+  heard();
+  for (const [said, expected] of [
+    ['我回房间休息'], ['我先回房拿东西'], ['我想回房睡觉'],
+    ['这球怎么回防'], ['我觉得队友应该回防'], ['我让队友去反抢'],
+    ['我觉得队友应该回防，我去反抢', 'turnover-b.mp4'],
+    ['队友在右边举手'], ['怎么传给举手的'], ['不传给举手的'],
+    ['我不太想射门，我会传给右边举手的那个', 'counter-a.mp4'],
+    ['我不是很想突破，先护球等机会', 'press-c.mp4'],
+    ['我觉得对方会主动进攻，我先稳住比分', 'lead-b.mp4'],
+    ['我不打算射门，想和队友配合', 'miss-b.mp4'],
+  ]) {
+    const index = session.answers.length;
+    history.push(said);
+    assert.equal(advanceCoach(voice, final(said)), undefined);
+    const { coach, clip } = heard();
+    const next = submit(session, said);
+    assert.equal(next.answers.length, index + (expected ? 1 : 0), said);
+    assert.equal(coach.id, !expected ? 'football.retry_' + (index + 1) :
+      index === 4 ? 'football.result' : 'football.round_' + (index + 1), said);
+    assert.equal(file(clip), expected, said);
+    assert.equal(file(textAction(session, next)), expected, said);
+    session = next;
+  }
+  assert.equal(session.answers.length, 5);
+});

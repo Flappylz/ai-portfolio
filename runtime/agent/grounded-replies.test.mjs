@@ -171,3 +171,21 @@ test('语音纠错只在对应回合和动作范围内生效，描述、否定�
     assert.equal(footballAction(phrase, 2, true).action, undefined, phrase);
   }
 });
+
+test('口误只在动作边界纠正，房间、队友和询问动作的说法不替玩家作答', () => {
+  for (const phrase of ['回房。', '我先回房吧', '丢球先回房', '我先回房，然后再商量', '丢球先回 房。']) {
+    assert.match(reply('football', '好的', phrase).text, /马上回防。第二题/, phrase);
+    assert.equal(footballAction(phrase, 0).action, phrase.includes('商量') ? '商量' : undefined, phrase);
+  }
+  for (const phrase of ['我回房间', '回房休息', '我先回房子里', '回房睡觉', '这球怎么回防', '我想让队友去防守', '我认为对方会主动进攻']) {
+    assert.equal(reply('football', '好的', phrase).id, 'football.retry_1', phrase);
+  }
+  const first = ['好的', '我觉得队友应该回防，我上抢'];
+  assert.match(reply('football', ...first).text, /^你想马上把球抢回来。第二题/);
+  for (const phrase of ['我不太想射门，传给举手的', '把球分给右侧举手的那个', '传给左边那个举手要球的']) {
+    assert.match(reply('football', ...first, phrase).text, /^你把球传给了队友。第三题/, phrase);
+  }
+  for (const phrase of ['那个举手的', '传给举手的吗', '不想传给右侧举手的那个']) {
+    assert.equal(reply('football', ...first, phrase).id, 'football.retry_2', phrase);
+  }
+});

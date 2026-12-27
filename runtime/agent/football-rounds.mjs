@@ -40,7 +40,10 @@ const receiver = new RegExp(
 const widePass = /(?:(?:传|分|把球)?给|(?:传|分)到)[左右](?:侧|路|边|翼)(?:那个|那位|空当)?[啊吧]?(?=$|[,。!?、])/;
 export const shielding = /护(?:住|好|着|一下)?(?:脚下的)?球|把球先?护(?:住|好|在脚下|起来)/;
 const shortPass = /^(?:那|我|会|就|选择?|先|直接|自己|想|要)*(?:传|给他|队友)[吧啊]?$/;
-const passing = anyOf(receiver, widePass, /传球|传给(?:队友|他|别人|空位)|给队友传(?!回)|传出(?:去)?|传过去|分球|传中|横传|直塞|助攻/);
+// A point at the illustration can identify the receiver without saying 队友.
+// Require the pass itself. "队友在举手" only describes the scene.
+const toSignallingPlayer = /(?:把球)?(?:传|分)?给(?:[左右](?:侧|路|边|翼))?(?:那[个位名])?举手(?:要球)?的(?:那[个位名])?(?=$|[啊吧,。!?、])/;
+const passing = anyOf(receiver, widePass, toSignallingPlayer, /传球|传给(?:队友|他|别人|空位)|给队友传(?!回)|传出(?:去)?|传过去|分球|传中|横传|直塞|助攻/);
 const teamwork = /配合|协作|跑位|沟通|商量|(?:提醒|通知|喊|叫)(?:队友)?去?补位|队友重新组织|找队友接应/;
 const defending = /回防|盯防|盯人|协防|防守(?!球员|队员|者)|稳住(?!节奏|球|心态)|保护(?!(?:住|好|着|一下)?球)|回撤|拖时间|守住|守好|撤回|守比分|摆大巴/;
 const attacking = /射门|进攻|突破|[往向]前突|反击|反抢|抢回来|过掉(?:他|对手)|带球(?:[往向]前)?(?:突破|过人)?|直接打|前插|起脚|打门|打远角|打近角|过人|自己来|往前冲|继续压上|上去抢|自己(?:打|射)(?=$|吧|啊|[,。!?、])|再?来一脚/;
@@ -58,7 +61,7 @@ export const footballLanes = [
 
 // Drop a rejected action up to its verb, keeping a boundary so we never join
 // two pieces of a player's answer into a quote they didn't actually say.
-const rejection = /(?:不|没有?|没法|无法|别)(?:是|想|要|会|能|打算|愿意|希望|方便|时间)?(?:选择?)?(?:贸然|直接)?先?(?:自己|主动|就地|向前|往前|继续)?/;
+const rejection = /(?:不|没有?|没法|无法|别)(?:是)?(?:太|很|特别|那么|这么)?(?:想|要|会|能|打算|愿意|希望|方便|时间)?(?:选择?)?(?:贸然|直接)?先?(?:自己|主动|就地|向前|往前|继续)?/;
 const target = /(?:把球)?(?:[给和跟]队友)?/;
 // A negated pass rejects the recipient too. Otherwise “不回传给队友”
 // would leave the valid standalone answer “给队友” in the next clause.
@@ -85,9 +88,9 @@ export function footballLane(text) {
   return first;
 }
 
-const otherPlayer = /^(?:我的|我方|[一两三]名?)?(?:队友(?!(?:配合|沟通)?$)|同伴|对手|对方|对面|后卫|防守球员|防守队员|教练|他们?|两个?人)/;
+const otherPlayer = /^(?:我(?:觉得|认为|估计|猜|担心))?(?:我的|我方|[一两三]名?)?(?:队友(?!(?:配合|沟通)?$)|同伴|对手|对方|对面|后卫|防守球员|防守队员|教练|他们?|两个?人)/;
 const background = anyOf(
-  /^我?(?:[左右](?:边|路|侧)|身后|后边|后面|前面)的?(?:队友|后卫)|^我?(?:会|想|先)?(?:让|叫)(?:队友|后卫)(?:去)?上抢/,
+  /^我?(?:[左右](?:边|路|侧)|身后|后边|后面|前面)的?(?:队友|后卫)|^我?(?:会|想|先)?(?:让|叫)(?:队友|后卫)(?:先|去)?(?:上抢|反抢|回防|盯人|防守|传球|射门)/,
   /^我?(?:刚|上次|上一题|以前|之前|本来|看到|看见|发现|听到|面对|如果|假如|要是|错过)/,
   /^我?(?:正?在|正)(?:带球|进攻|防守|反击)|(?:带球|进攻|防守|反击)(?:途中|的?时)|带球(?:到了?|被|遇到|面对)/,
   /(?:有机会|有角度)(?:自己)?射门|射门没进|有(?:射门|回传|传球)的?机会/,
@@ -140,8 +143,10 @@ export function footballAction(input, round, spoken = false) {
   // Only repair known recognition errors in speech, never in typed evidence.
   let text = compact;
   if (spoken) {
+    // Treat 回房 as a homophone only at a plausible boundary of a move.
+    // A literal sentence such as 我回房间休息 must never advance the clock.
     text = compact.replace(/^(?:(?:嗯+|呃+|好[的啊]?|这个|那就|那么|那)[,。!]*)+/, '')
-      .replace(/[,。!.]+$/, '').replace(/回房(?!睡)/g, '回防');
+      .replace(/[,。!.]+$/, '').replace(/回房(?=[吧啊呀了]?(?:$|[,。!?、]|然后|接着|再|补位|盯人|守住|稳住|保护))/g, '回防');
     if (round === 2) {
       text = text.replace(/回船(?=$|给|吧|再|[,。])/, '回传').replace(/互助球/, '护住球');
     }
@@ -159,7 +164,7 @@ export function footballAction(input, round, spoken = false) {
     .replace(/(?:球队|队友)的?位置(?:比较|更)?好[时,]?|反击的?时(?:候)?/g, ',');
   const [first, ...other] = positive.split('还是');
   if ((other.length && firstMove(first) && other.some(firstMove)) ||
-    /什么叫|什么意思|(?:上抢|回传|突破|护球)的意思|怎么(?:选|做|回传|护球|突破)|选哪个|可不可以|应不应该|能不能|会怎样|吗[。!]*$|\?/.test(text)) {
+    /什么叫|什么意思|(?:上抢|回传|突破|护球)的意思|怎么(?:选|做|上抢|反抢|回防|回传|护球|突破|传球|传给|射门|稳住|配合)|选哪个|可不可以|应不应该|能不能|会怎样|吗[。!]*$|\?/.test(text)) {
     return { question: true };
   }
   if (/不知道|不确定|不清楚|没有?想好|或者|都可以|都行/.test(text)) return {};
